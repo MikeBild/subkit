@@ -100,7 +100,7 @@ for(const [index,id] of ids.entries()) {
  test(`AC-${index+1}: the catalog criterion is the English criterion the verdict checks`,()=>{
   const journey=catalog.journeys.find(entry=>entry.id===id);
   expect(journey.criteria).toEqual([expected[index]]);expect(journey.expected).toBe(expected[index]);
-  expect(JSON.stringify(journey)).not.toMatch(/[äöüßÄÖÜ]/);
+  expect(JSON.stringify(journey)).not.toMatch(/[\u00e4\u00f6\u00fc\u00df\u00c4\u00d6\u00dc]/);
  });
  test(`AC-${index+1}: observed correct behavior passes`,async()=>{
   const result=await exercise(index,ports());
