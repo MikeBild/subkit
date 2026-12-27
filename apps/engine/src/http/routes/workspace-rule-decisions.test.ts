@@ -7,7 +7,10 @@ import { upsertCredential } from "../../credentials/service.ts";
 import { withTenantScope } from "../../db/index.ts";
 import { auditLog, events, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { saveExternalPolicy } from "../../identity/index.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { createHttpTestServer, type HttpTestServer } from "../tests/setup.ts";
+
+const nextUuid = createDeterministicUuidFactory(0x9a7e3);
 
 let ctx: HttpTestServer;
 let mock: Server;
@@ -103,7 +106,7 @@ test("AC-3: one held and two let-through calls show 1 and 2 on the deciding row"
 
   await ctx.db.insert(auditLog).values([
     {
-      id: crypto.randomUUID(),
+      id: nextUuid(),
       ts: new Date(Date.now() - 8 * 24 * 60 * 60_000), // allow-wall-clock: outside the 7-day window
       tenant_id: ctx.tenantId,
       actor_type: "system",
@@ -114,8 +117,8 @@ test("AC-3: one held and two let-through calls show 1 and 2 on the deciding row"
       metadata: { rule_id: ruleId, outcome: "allowed" },
     },
     {
-      id: crypto.randomUUID(),
-      tenant_id: crypto.randomUUID(),
+      id: nextUuid(),
+      tenant_id: nextUuid(),
       actor_type: "system",
       action: AuditAction.WORKSPACE_APPROVAL_RULE_DECIDED,
       resource_type: "connector",

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { auditLog, users } from "../../db/schema/index.ts";
 import { sha256Hex } from "../../identity/api-key.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { browserSessionHeaders, createSecondaryTenant } from "../tests/setup.ts";
 import {
   approvalRow,
@@ -14,6 +15,8 @@ import {
 } from "../tests/tool-approvals-fixtures.ts";
 
 setupToolApprovals();
+
+const nextUuid = createDeterministicUuidFactory(0x9a7e1);
 
 const apiKeyHeaders = () => ({
   authorization: `Bearer ${server.apiKey}`,
@@ -56,7 +59,7 @@ async function memberHeaders(): Promise<Record<string, string>> {
     .insert(users)
     .values({
       tenant_id: server.tenantId,
-      email: `member-${crypto.randomUUID()}@proposal-link.test.local`,
+      email: `member-${nextUuid()}@proposal-link.test.local`,
       role_id: await builtinRoleId(server.db, "member"),
     })
     .returning();
@@ -141,6 +144,6 @@ describe("POST /v1/workspace/approval-rules/proposals/{id}/link", () => {
     expect((await openLink(other.approval_id, admin)).status).toBe(409);
     expect((await approvalRow(other.approval_id))?.portal_token_sha256).toBe(before);
 
-    expect((await openLink(crypto.randomUUID(), admin)).status).toBe(409);
+    expect((await openLink(nextUuid(), admin)).status).toBe(409);
   });
 });
