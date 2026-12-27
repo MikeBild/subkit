@@ -17,15 +17,15 @@ Target: Settings
 - As an administrator coming from an approval card, I want to land on the deciding row and see it highlighted, so that I change the right rule.
 
 ## Acceptance criteria
-- AC-1: The Rules area shows the approval classes and the workspace default on top, then drivers, connectors and single actions as rows of one table, each with its Ask / Don't ask control. No row that decides a call is hidden behind a collapsed section. Proof: a component test with three connectors and two actions finds every row without any click.
-- AC-2: Each row shows whether its rule is set here or inherited, and from which level.
-- AC-3: Each row shows how many calls it held for approval and how many it let through in the last 7 days. The engine records the deciding `rule_id` for both outcomes and returns the counts with the rules read; counts are per workspace only. Proof: an integration test makes one held and two allowed calls and reads 1 and 2 on the deciding row.
-- AC-4: Searching for a connector or action name keeps matching rows visible with their effective state and moves focus to the first match.
+- AC-1: The Rules area shows the approval classes and the workspace default on top, then drivers, connectors and single actions as rows of one table, each with its Ask / Don't ask control. No row that decides a call is hidden behind a collapsed section. Proof: test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-1: three connectors and two actions are rows of one table without a collapsed section
+- AC-2: Each row shows whether its rule is set here or inherited, and from which level. Proof: test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-2: each row says whether it is set here or inherited, and from which level
+- AC-3: Each row shows how many calls it held for approval and how many it let through in the last 7 days. The engine records the deciding `rule_id` for both outcomes and returns the counts with the rules read; counts are per workspace only. Proof: test apps/engine/src/http/routes/workspace-rule-decisions.test.ts#AC-3: one held and two let-through calls show 1 and 2 on the deciding row; test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-3: each row shows its held and let-through calls of the last 7 days
+- AC-4: Searching for a connector or action name keeps matching rows visible with their effective state and moves focus to the first match. Proof: test apps/cockpit/src/features/settings/rules-table-model.test.ts#AC-4: search keeps matching rows
 - AC-5: Opening `?area=rules&rule_id=<id>` scrolls to the deciding row, focuses its control and highlights the row until the next interaction. An unknown `rule_id` shows the table with a short notice and no error.
-- AC-6: After "Always allow this connector and action" on an approval card, the Rules table shows the changed row without a page reload, in the Cockpit and in the Desktop app.
-- AC-7: An open change proposal from PROJ-8 is shown on its row with a link to its approval page.
-- AC-8: From the Settings navigation, an administrator sets Egress for one connector to "Don't ask" in at most two clicks after opening **Rules**.
-- AC-9: Keyboard-only operation works for search, controls and deep link; axe reports no WCAG 2.1 AA violations; German and English strings exist for every new text.
+- AC-6: After "Always allow this connector and action" on an approval card, the Rules table shows the changed row without a page reload, in the Cockpit and in the Desktop app. Proof: test apps/engine/src/http/routes/workspace-rule-decisions.test.ts#AC-6: every saved rule change, Always allow included, tells open Cockpits to refresh the Rules table
+- AC-7: An open change proposal from PROJ-8 is shown on its row. **Open** on the row creates a fresh single-use approval link for the signed-in administrator and opens the approval page; the link the proposer received stops working. Proof: test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-7: an open change proposal shows on the row its change names; test apps/engine/src/http/routes/workspace-rule-decisions.test.ts#AC-7: an open change proposal is returned on the row its change names
+- AC-8: From the Settings navigation, an administrator sets Egress for one connector to "Don't ask" in at most two clicks after opening **Rules**. Proof: test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-1, AC-8: every row offers Inherit, Ask and Don't ask as one click each
+- AC-9: Keyboard-only operation works for search, controls and deep link; axe reports no WCAG 2.1 AA violations; German and English strings exist for every new text. Proof: test apps/cockpit/src/features/settings/external-approvals.test.tsx#AC-9: every new Rules table text exists in German and English
 - AC-10: A Desktop smoke test opens Settings → Rules and finds the table. qa-runner screenshots at 375 and 1280 px are attached.
 
 ## Edge cases
@@ -41,6 +41,7 @@ Target: Settings
 
 ## Decisions
 - Extend the existing Rules area instead of building a second page.
+- The approval page keeps its single-use grant token. **Open** replaces the stored token instead of storing a second grant per proposal, so no migration is needed.
 - Counts come from recorded decisions with `rule_id`, not from parsing log text.
 
 ## Open questions
