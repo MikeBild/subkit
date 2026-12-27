@@ -112,6 +112,8 @@ export const readKnowledgeTool: ConversationTool = {
     }
 
     const chunks: {
+      id: string;
+      fingerprint: string;
       ordinal: number;
       title: string | null;
       path: string | null;
@@ -120,7 +122,14 @@ export const readKnowledgeTool: ConversationTool = {
     let usedChars = 0;
     for (const c of result.chunks) {
       if (chunks.length > 0 && usedChars + c.content.length > READ_KNOWLEDGE_MAX_CHARS) break;
-      chunks.push({ ordinal: c.ordinal, title: c.title, path: c.path, content: c.content });
+      chunks.push({
+        id: c.id,
+        fingerprint: c.fingerprint,
+        ordinal: c.ordinal,
+        title: c.title,
+        path: c.path,
+        content: c.content,
+      });
       usedChars += c.content.length;
       if (usedChars >= READ_KNOWLEDGE_MAX_CHARS) break;
     }

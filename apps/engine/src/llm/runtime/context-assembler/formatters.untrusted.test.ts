@@ -14,6 +14,7 @@ const KNOWLEDGE: IncludedKnowledgeChunk = {
   rank: 1,
   tokens: 4,
   fetched_at: "2026-11-20T08:00:00Z",
+  fingerprint: "f1",
 };
 
 const DOC: IncludedChunk = {

@@ -87,6 +87,7 @@ export interface IncludedKnowledgeChunk {
   rank: number;
   tokens: number;
   fetched_at: string | null;
+  fingerprint: string;
 }
 
 export interface AuthoringPromptHint {

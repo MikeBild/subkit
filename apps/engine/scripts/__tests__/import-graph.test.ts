@@ -13,6 +13,7 @@ import {
   referencesSource,
   runPool,
   selectAffected,
+  selectWithinBudget,
   sourceReferenceKey,
   summarize,
   testInvocation,
@@ -231,6 +232,7 @@ describe("parseAffectedArgs", () => {
     expect(parseAffectedArgs([], {})).toEqual({
       list: false,
       depth: null,
+      directFrom: null,
       workers: 4,
       range: null,
     });
@@ -241,10 +243,17 @@ describe("parseAffectedArgs", () => {
       parseAffectedArgs(["--list", "--depth", "0", "main..HEAD"], {
         SUBKIT_TEST_WORKERS: "2",
       }),
-    ).toEqual({ list: true, depth: 0, workers: 2, range: "main..HEAD" });
+    ).toEqual({
+      list: true,
+      depth: 0,
+      directFrom: null,
+      workers: 2,
+      range: "main..HEAD",
+    });
     expect(parseAffectedArgs(["--workers", "8"], {})).toEqual({
       list: false,
       depth: null,
+      directFrom: null,
       workers: 8,
       range: null,
     });
@@ -268,6 +277,38 @@ describe("parseAffectedArgs", () => {
     });
     expect(parseAffectedArgs([], { SUBKIT_TEST_WORKERS: "x" })).toEqual({
       error: "SUBKIT_TEST_WORKERS must be a positive integer",
+    });
+  });
+});
+
+describe("selectWithinBudget", () => {
+  const select = (depth: number) => {
+    const tests = Array.from({ length: depth === 1 ? 2 : 5 }, (_, i) => `t${i}.test.ts`);
+    return { tests, reasons: new Map(tests.map((t) => [t, `depth ${depth}`])) };
+  };
+
+  test("keeps the requested depth below the limit and without a limit", () => {
+    for (const limit of [6, null]) {
+      const result = selectWithinBudget(select, 2, limit);
+      expect(result).toMatchObject({ depth: 2, wide: null });
+      expect(result.selection.tests).toHaveLength(5);
+    }
+  });
+
+  test("selects direct tests only from the limit on and reports the full count", () => {
+    const result = selectWithinBudget(select, 2, 5);
+    expect(result).toMatchObject({ depth: 1, wide: 5 });
+    expect(result.selection.tests).toHaveLength(2);
+  });
+
+  test("a selection that is direct already stays as it is", () => {
+    expect(selectWithinBudget(select, 1, 1)).toMatchObject({ depth: 1, wide: null });
+  });
+
+  test("--direct-from reads a positive integer", () => {
+    expect(parseAffectedArgs(["--direct-from", "800"], {})).toMatchObject({ directFrom: 800 });
+    expect(parseAffectedArgs(["--direct-from", "0"], {})).toEqual({
+      error: "--direct-from needs a positive integer",
     });
   });
 });

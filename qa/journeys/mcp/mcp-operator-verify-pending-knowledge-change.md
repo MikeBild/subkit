@@ -7,8 +7,10 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic user-owned credential and isolated tenant with the documented admin-mode override. Default product-mode discovery does not expose the same tools.  
 **When:** Request a rename through MCP, observe the confirmation envelope and read the unchanged name independently over HTTP. Completion and approval were outside the scope.  
 **Read back through:** Released MCP and public HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14499-mcp`
 
 **Then (acceptance criteria):**
 
-1. Die Umbenennung fordert eine Bestätigung an. Solange sie aussteht, liefert ein unabhängiger HTTP-Abruf unter derselben Quellen-ID den bisherigen Namen.
+1. The rename requests a confirmation. While the confirmation is pending, an independent HTTP read under the same source ID returns the previous name.
+
+Harness: [`qa/mcp/qa14499/journey.mjs`](../../../qa/mcp/qa14499/journey.mjs)

@@ -7,6 +7,9 @@ export const SENSITIVE_LIVE_VERIFICATION_HANDOFF =
 
 export const SCHEMA_ONLY_NOTE = "Structure checked, content not checked.";
 
+export const SENSITIVE_OUTCOME_NOTE =
+  "This execution carries sensitive data, so step contents, previews and scope shapes are withheld. `outcome` is the recorded failure structure: failed step and kind, cause class, error code, model schema violations (path and rule), step counts. Name that recorded cause in plain language and the next step. If `outcome` records no cause, say the cause is not visible in chat; do not speculate about another cause.";
+
 const SENSITIVE_UNSUPPORTED_NEXT_ACTIONS = ["inspect_workflow_draft", "validate_draft"];
 
 export function sensitiveExecutionUnsupported(message?: string): ToolResult {

@@ -403,6 +403,7 @@ export async function loadKnowledgeChunks(
       rank: h.rank,
       tokens: countTokens(h.snippet),
       fetched_at: h.fetched_at,
+      fingerprint: h.fingerprint,
     }));
   } catch (err) {
     logger.debug({

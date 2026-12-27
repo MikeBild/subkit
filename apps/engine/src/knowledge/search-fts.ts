@@ -40,6 +40,7 @@ type KnowledgeFtsRow = {
   snippet: string;
   rank: number | string;
   fetched_at: Date | string | null;
+  fingerprint: string;
 };
 
 export async function domainTaggedSourceIds(
@@ -94,6 +95,7 @@ export async function runKnowledgeFts(
       ks.description AS source_description,
       kc.title,
       kc.path,
+      kc.fingerprint,
       COALESCE(ks.last_refreshed_at, ks.updated_at) AS fetched_at,
       ts_headline(
         ${config}::regconfig,
@@ -120,6 +122,7 @@ export async function runKnowledgeFts(
     title: r.title,
     path: r.path,
     snippet: r.snippet,
+    fingerprint: r.fingerprint,
     rank: typeof r.rank === "string" ? parseFloat(r.rank) : r.rank,
     fetched_at:
       r.fetched_at instanceof Date

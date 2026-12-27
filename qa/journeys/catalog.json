@@ -648,6 +648,7 @@
         "release"
       ],
       "cases": [
+        "chat-first-11-tray-capture-to-inbox-to-chat",
         "chat-first-11-tray-capture-offline-queued",
         "chat-first-13-desktop-tray-report-problem",
         "desktop-allow-app",
@@ -6933,6 +6934,40 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14496-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14496/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-integration-audit-finds-http-edit-by-trace",
+        "mcp-integration-audit-isolates-subscription-resource"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14499-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14499/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-operator-invoke-and-verify-execution",
+        "mcp-operator-verify-pending-knowledge-change"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14492-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6951,6 +6986,22 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14495-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14495/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-share-existing-file-with-second-owner"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14486-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6966,6 +7017,57 @@
         "cli-reopen-observation-after-disconnected-workflow-follow",
         "cli-replace-file-at-inline-byte-cap-preserving-history",
         "cli-resave-identical-workflow-definition-without-version-rotation"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14497-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14497/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-reserve-fixed-workflow-id-for-admin",
+        "cli-result-download-list-distinguishes-uploaded-input",
+        "cli-retain-last-complete-local-copy-during-interrupted-download"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-ui27-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui27/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-runtime-log-window-recovers-after-limit-overflow"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14498-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14498/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-vault-reveal-requires-confirmation-and-audits",
+        "cli-workflow-result-prefers-declared-markdown-over-fallback"
       ],
       "cleanupReceipt": true
     }
@@ -7738,40 +7840,55 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Try to create a fixed workflow UUID as a member. Read the UUID and slug independently, create a normal workflow as the member, then reserve the exact UUID as an administrator.",
       "expected": "A member can create an ordinary workflow but receives 403 forbidden for a chosen ID. The rejected ID and slug remain unused. An administrator can then create exactly that ID.",
-      "readback": "The member received 403 forbidden and no row was created. Normal member creation and administrator creation of the chosen UUID both returned 201. Independent HTTP read back the exact ID and slug.",
+      "readback": "Live run on main (launcher-qa14497-cli): the member's workflows create with the chosen ID answered 403 forbidden and the independent reader then read 404 for that ID and no workflow with its slug. The member's ordinary create and the administrator's create of the chosen ID both answered 201, and the reader read back exactly that ID and slug.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 40
+        "path": "qa/cli/qa14497/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A member can create an ordinary workflow but receives 403 forbidden for a chosen ID. The rejected ID and slug remain unused. An administrator can then create exactly that ID."
-      ]
+      ],
+      "suite": "launcher-qa14497-cli"
     },
     {
       "id": "cli-result-download-list-distinguishes-uploaded-input",
       "surface": "cli",
       "persona": "Workspace member retrieving a generated workflow file",
-      "goal": "Den erzeugten Workflow-Beleg über die CLI vom Eingabeanhang unterscheiden",
+      "goal": "Distinguish the generated workflow result file from the uploaded input attachment through the CLI",
+      "action": "Upload an input attachment, run an approved workflow whose request step sends it and receives a generated receipt, then read the execution with executions get as a member and download the file it lists under Output files.",
+      "readback": "Live run on main (launcher-qa14497-cli): the member's executions get listed only the generated receipt under Output files, not the uploaded attachment, and files download wrote the generated bytes. The independent reader saw the execution input reference the uploaded attachment and the listed file hold the generated receipt.",
       "channel": "CLI",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Den erzeugten Workflow-Beleg über die CLI vom Eingabeanhang unterscheiden"
+        "Through the CLI, the generated workflow result file can be distinguished from the uploaded input attachment"
       ],
-      "issue": 620
+      "issue": 620,
+      "suite": "launcher-qa14497-cli",
+      "source": {
+        "path": "qa/cli/qa14497/cases.mjs",
+        "line": 1
+      }
     },
     {
       "id": "cli-retain-last-complete-local-copy-during-interrupted-download",
       "surface": "cli",
       "persona": "CLI operator refreshing an approved local export",
       "goal": "Preserve the last complete local export when refreshing it over an interrupted connection",
+      "action": "Download an approved export with files download --output, replace it on the Engine, refresh the local copy over a connection cut after 64 KiB, then refresh again over a healthy connection.",
+      "readback": "Live run on main (launcher-qa14497-cli): the interrupted refresh exited 1 and the local export kept the exact bytes of the last complete copy; the healthy refresh then wrote the replacement, which matched the independent reader's content.",
       "channel": "CLI",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Preserve the last complete local export when refreshing it over an interrupted connection"
       ],
-      "issue": 592
+      "issue": 592,
+      "suite": "launcher-qa14497-cli",
+      "source": {
+        "path": "qa/cli/qa14497/cases.mjs",
+        "line": 1
+      }
     },
     {
       "id": "cli-retire-active-profile-and-continue-in-surviving-workspace",
@@ -7881,16 +7998,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Request a diagnostic log window with limit 2001, then repeat at 2000. Compare the controlled log entry through a second administrator.",
       "expected": "Limit 2001 receives HTTP 400 bad_request and returns no log entries. Limit 2000 returns the controlled retained HTTP log entry, which an independent administrator can read back.",
-      "readback": "The invalid CLI and HTTP requests returned 400 bad_request. Both corrected requests returned HTTP 200 and showed the exact controlled path. The refused CLI request printed zero rows.",
+      "readback": "Live run on main (launcher-ui27-cli): subkit logs --limit 2001 --json made one log window request that answered HTTP 400 bad_request, exited 1 and printed no row; the reader's own limit 2001 request also answered 400 bad_request without entries. At limit 2000 the CLI exited 0 and printed the controlled http request.completed entry for the owner's workflow read, and the separately invited administrator read back the same entry (same timestamp and path) over HTTP.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 173
+        "path": "qa/cli/ui27/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Limit 2001 receives HTTP 400 bad_request and returns no log entries. Limit 2000 returns the controlled retained HTTP log entry, which an independent administrator can read back."
-      ]
+      ],
+      "suite": "launcher-ui27-cli"
     },
     {
       "id": "cli-share-existing-file-with-second-owner",
@@ -7903,13 +8021,14 @@
       "readback": "Both HTTP owner-scoped inventories contained the same file ID. The tenant inventory had one stored object, and its content hash matched the synthetic original.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14495/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Attach one existing file to two real resources without duplicating the object or changing its bytes."
-      ]
+      ],
+      "suite": "launcher-qa14495-cli"
     },
     {
       "id": "cli-support-consume-documented-ndjson-logs",
@@ -8051,16 +8170,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Add a synthetic value via stdin. Attempt reveal without confirmation, then explicitly confirm and read item activity and audit history over HTTP.",
       "expected": "A secret is masked in metadata, reveal without confirmation discloses nothing and adds no reveal event, and the confirmed reveal records exactly one correlated event.",
-      "readback": "HTTP metadata withheld the value. Refusal returned no secret and no reveal event. The confirmed value matched and HTTP returned one reveal in item activity and one matching audit entry.",
+      "readback": "Live run on main (launcher-qa14498-cli): vault add from stdin printed no value and the independent administrator read HTTP metadata naming only the token field. vault reveal without --yes exited 1, printed no value and sent no reveal request; item activity and the audit log held no reveal. The confirmed reveal printed the stored value, and HTTP then returned exactly one reveal in item activity and the same single audit entry, recorded for the CLI caller and their API key within the reveal.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14498/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A secret is masked in metadata, reveal without confirmation discloses nothing and adds no reveal event, and the confirmed reveal records exactly one correlated event."
-      ]
+      ],
+      "suite": "launcher-qa14498-cli"
     },
     {
       "id": "cli-workflow-result-prefers-declared-markdown-over-fallback",
@@ -8070,16 +8190,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Run an approved workflow with a declared text/markdown field and a competing result_markdown field, then reopen the stored report through a separate authenticated HTTP identity.",
       "expected": "When a successful run emits both a declared text/markdown field and result_markdown, the stored report is the declared field.",
-      "readback": "The CLI saw both fields in the execution output. The independent HTTP reader saw the declared multilingual text as the stored Markdown result with no truncation.",
+      "readback": "Live run on main (launcher-qa14498-cli): the CLI run output carried both the declared summary and result_markdown. The separately invited administrator reopened the succeeded run over HTTP and read the declared multilingual summary as result_markdown with result_markdown_truncated false; executions result --json showed the same text.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round4.mjs",
-        "line": 111
+        "path": "qa/cli/qa14498/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "When a successful run emits both a declared text/markdown field and result_markdown, the stored report is the declared field."
-      ]
+      ],
+      "suite": "launcher-qa14498-cli"
     },
     {
       "id": "connector-cli-maintain-saved-metadata",
@@ -23992,7 +24113,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1604
+        "line": 1607
       },
       "status": "automated",
       "criteria": [
@@ -35819,13 +35940,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: {\"httpTrace\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"match\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 132
+        "path": "qa/mcp/qa14496/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement."
-      ]
+      ],
+      "suite": "launcher-qa14496-mcp"
     },
     {
       "id": "mcp-integration-audit-isolates-subscription-resource",
@@ -35838,13 +35960,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 102
+        "path": "qa/mcp/qa14496/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Selecting one subscription resource returns its creation and edit but excludes the other subscription."
-      ]
+      ],
+      "suite": "launcher-qa14496-mcp"
     },
     {
       "id": "mcp-integration-audit-reopens-exact-subscription-event",
@@ -36189,13 +36312,19 @@
       "goal": "Run a workflow from MCP and verify the resulting execution across interfaces",
       "given": "Synthetic user-owned credential and isolated tenant with the documented admin-mode override. Default product-mode discovery does not expose the same tools.",
       "action": "Invoke the published synthetic transform via MCP. Discover exactly one new execution and independently confirm matching execution and workflow IDs and succeeded state over MCP and HTTP.",
-      "expected": "Ein MCP-Aufruf erzeugt genau eine erfolgreiche Ausführung des ausgewählten Workflows. MCP und HTTP liefern dieselben Ausführungs- und Workflow-IDs.",
-      "readback": "Der Transformationsaufruf lieferte eine Zahl. MCP und HTTP zeigten für die Ausführung d3a4b860-c52e-42fd-ace4-ac54c6dbf422 des Workflows af441b47-3a2f-46af-8f18-b2b7f849f583 jeweils „succeeded“.",
+      "expected": "One MCP call creates exactly one successful execution of the selected workflow. MCP and HTTP return the same execution and workflow IDs.",
+      "readback": "The transform call returned a number. MCP and HTTP both showed execution d3a4b860-c52e-42fd-ace4-ac54c6dbf422 of workflow af441b47-3a2f-46af-8f18-b2b7f849f583 as \"succeeded\".",
       "channel": "Released MCP and public HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/mcp/qa14499/journey.mjs",
+        "line": 1
+      },
+      "status": "known-failing",
+      "reason": "One MCP run_workflow call on the published synthetic transform creates no execution. The independent HTTP read of the workflow shows its version current with an approved dev execution authority that is ready for a new run, yet run_workflow (workflow qa14499-synthetic-transform, environment dev) from the admin-mode operator (credential scope mcp:admin) answers status needs_confirm with reason class guard, rule write_gate, scope builtin, an approval link and a tool_call_id, instead of starting the run; list_executions over MCP and GET /v1/executions?workflow_id= over HTTP show no new execution. The transform writes nothing and its version holds an approved authority. The documentation says run_workflow starts a saved workflow and a short run answers right away, and that only a write asks a person unless a valid approval of the workflow covers it (apps/engine/src/http/reference/mcp-clients.en.md, \"Read, run, write\"). Observed on main@ec3e98f2f after the harness waited for server.public_base_url to become active (local release v14.19.0-main.e05220dea627).",
       "criteria": [
-        "Ein MCP-Aufruf erzeugt genau eine erfolgreiche Ausführung des ausgewählten Workflows. MCP und HTTP liefern dieselben Ausführungs- und Workflow-IDs."
-      ]
+        "One MCP call creates exactly one successful execution of the selected workflow. MCP and HTTP return the same execution and workflow IDs."
+      ],
+      "suite": "launcher-qa14499-mcp"
     },
     {
       "id": "mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies",
@@ -36244,13 +36373,18 @@
       "goal": "Verify that a proposed MCP knowledge rename has no effect before confirmation",
       "given": "Synthetic user-owned credential and isolated tenant with the documented admin-mode override. Default product-mode discovery does not expose the same tools.",
       "action": "Request a rename through MCP, observe the confirmation envelope and read the unchanged name independently over HTTP. Completion and approval were outside the scope.",
-      "expected": "Die Umbenennung fordert eine Bestätigung an. Solange sie aussteht, liefert ein unabhängiger HTTP-Abruf unter derselben Quellen-ID den bisherigen Namen.",
-      "readback": "MCP gab für die Umbenennung eine Bestätigungsanforderung zurück. Die unabhängige HTTP-Abfrage der Quelle fd7e2de6-0f51-4271-846f-03e90cd14205 lieferte Status 200 und bestätigte den ursprünglichen Namen. Eine spätere Freigabe war außerhalb dieses Falls.",
+      "expected": "The rename requests a confirmation. While the confirmation is pending, an independent HTTP read under the same source ID returns the previous name.",
+      "readback": "MCP returned a confirmation request for the rename. The independent HTTP read of source fd7e2de6-0f51-4271-846f-03e90cd14205 answered status 200 and confirmed the original name. A later approval was outside the scope of this case.",
       "channel": "Released MCP and public HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/mcp/qa14499/journey.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Die Umbenennung fordert eine Bestätigung an. Solange sie aussteht, liefert ein unabhängiger HTTP-Abruf unter derselben Quellen-ID den bisherigen Namen."
-      ]
+        "The rename requests a confirmation. While the confirmation is pending, an independent HTTP read under the same source ID returns the previous name."
+      ],
+      "suite": "launcher-qa14499-mcp"
     },
     {
       "id": "mcp-product-doc-search-bounds-snippets-and-result-count",
@@ -38232,13 +38366,18 @@
       "expected": "The capture appears in the Inbox and the chat opens with it as context.",
       "readback": "Intake item and conversation read back over the HTTP API.",
       "channel": "Desktop (Swift suite in qa/desktop) and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      },
+      "status": "automated",
       "tier": "regression",
       "criteria": [
         "The tray shows connection state, Inbox count, open, capture, pause, settings and quit",
         "The capture appears in the Inbox within seconds",
-        "“Im Chat besprechen” opens a conversation with the item as reference"
-      ]
+        "“Review in chat” opens a conversation with the item as an @ reference"
+      ],
+      "suite": "desktop-nightly"
     },
     {
       "id": "chat-first-11-tray-capture-offline-queued",
@@ -39090,7 +39229,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2067
+        "line": 2142
       },
       "suite": "desktop-nightly"
     },
@@ -39155,7 +39294,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2105
+        "line": 2180
       },
       "suite": "desktop-nightly"
     },
@@ -39176,7 +39315,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2120
+        "line": 2195
       },
       "suite": "desktop-nightly"
     },
@@ -39197,7 +39336,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2171
+        "line": 2246
       },
       "suite": "desktop-nightly"
     },
@@ -39218,7 +39357,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2185
+        "line": 2260
       },
       "suite": "desktop-nightly"
     },
@@ -39239,7 +39378,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2199
+        "line": 2274
       },
       "suite": "desktop-nightly"
     }

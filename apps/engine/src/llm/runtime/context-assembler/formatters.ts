@@ -8,7 +8,7 @@ import type {
 } from "../../../skills/conventions.ts";
 import type { Skill } from "../../../skills/types.ts";
 import type { PriorWorkflowRef } from "../../../workflows/prior-workflows.ts";
-import { countTokens } from "../../accounting/index.ts";
+import { countTokens } from "../../accounting/count.ts";
 import type {
   AssembleContextParams,
   AuthoringPromptHint,

@@ -6,6 +6,7 @@ import { setConfigKey } from "../../config/loader.ts";
 import { auditLog } from "../../db/schema/audit.ts";
 import { connectors, users } from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
 
 let suite: McpTestSuite;
@@ -186,7 +187,7 @@ test("edge: a connector deleted before approval answers 422", async () => {
   const proposal = await propose("/v1/workspace/approval-rules", rules(2, "allow"));
   await suite.http.db
     .update(connectors)
-    .set({ deleted_at: new Date() })
+    .set({ deleted_at: new Date(getTestNow()) })
     .where(eq(connectors.id, connectorId));
   const refused = await decide(proposal.approval_url, "approve");
   expect(refused.status).toBe(422);

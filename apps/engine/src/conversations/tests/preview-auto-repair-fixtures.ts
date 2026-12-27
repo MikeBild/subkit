@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach } from "bun:test";
+import { evaluate } from "../../execution/jsonata-engine.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "./setup.ts";
@@ -66,9 +67,15 @@ export const BRANCH_STEPS = [
   },
 ];
 
+async function spawnBothSandboxLanesBeforeTimedVerification(): Promise<void> {
+  await evaluate("1", null);
+  await evaluate("1", null);
+}
+
 export function usePreviewAutoRepairSetup(): void {
   beforeAll(async () => {
     ctx = await createConversationTestCtx("preview-auto-repair");
+    await spawnBothSandboxLanesBeforeTimedVerification();
   });
 
   afterAll(async () => {

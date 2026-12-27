@@ -1,0 +1,110 @@
+{
+ "accessibility_trusted": true,
+ "captures": {},
+ "finished": "2026-12-25T03:10:40Z",
+ "pid": 4242,
+ "schema_version": 1,
+ "started": "2026-12-25T03:10:01Z",
+ "status": "completed",
+ "steps": [
+  {
+   "assert": false,
+   "detail": {},
+   "index": 0,
+   "label": "signed app window",
+   "ok": true,
+   "op": "attach",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 1,
+   "label": "welcome visible",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 2,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 3,
+   "label": "connect form",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 4,
+   "ok": true,
+   "op": "set_field",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 5,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {},
+   "index": 6,
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 7,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 8,
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 9,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {},
+   "index": 10,
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 11,
+   "ok": true,
+   "op": "screenshot",
+   "seconds": 0.5
+  }
+ ]
+}

@@ -226,6 +226,7 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         })),
       );
       singleton.cachePrefixes.push(wirePromptCachePrefix(options));
+      singleton.prompts.push(options.prompt);
       const lastUser = findLastUserText(options.prompt);
       singleton.calls.push({
         model: modelId,
