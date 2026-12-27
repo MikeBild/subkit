@@ -162,3 +162,34 @@ describe("PROJ-10: Run rows in the Rules table", () => {
     }
   });
 });
+
+function cells(rowHtml: string): string[] {
+  return [...rowHtml.matchAll(/<(td|th)\b[^>]*>/g)].map((match) => match[0]);
+}
+
+describe("PROJ-10: Run rows never widen the Rules table past its panel", () => {
+  test("AC-1, AC-3: every text cell of a Run row breaks a long target, also in the asks-again reason", async () => {
+    for (const locale of ["en", "de"] as const) {
+      const run = row(await render(locale, [asksAgain]), CHANGED);
+      const [name, state, control, effects] = cells(run);
+      expect(cells(run)).toHaveLength(4);
+      expect(state).toContain('data-testid="approval-run-state"');
+      expect(effects).toContain('data-testid="approval-run-effects"');
+      expect(control).not.toContain("data-testid");
+      for (const cell of [name, state, effects]) expect(cell).toContain("[overflow-wrap:anywhere]");
+    }
+  });
+
+  test("AC-1: the table stacks by the width of its own panel and scrolls instead of clipping", async () => {
+    const html = await render("de", [confirmed, asksAgain]);
+    const table = html.indexOf('<table id="approval-rules-table"');
+    expect(table).toBeGreaterThan(-1);
+    const wrapper = html.slice(html.lastIndexOf("<div", table), table);
+    expect(wrapper).toContain('data-testid="approval-rules-frame"');
+    expect(wrapper).toContain("@container/rules");
+    expect(wrapper).toContain("overflow-x-auto");
+    const tableHtml = html.slice(table, html.indexOf("</table>", table));
+    expect(tableHtml).not.toContain("max-md:");
+    expect(tableHtml).toContain("@max-[52rem]/rules:block");
+  });
+});
