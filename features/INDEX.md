@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-27
+Next free ID: UI-28
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -51,6 +51,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
 | QA-14 | Automate 3 mcp journeys | Spec ready | features/QA-14-automate-3-mcp-journeys |
 | QA-15 | Automate 2 http journeys | Spec ready | features/QA-15-automate-2-http-journeys |
+| QA-9 | Automate 2 desktop journeys | Spec ready | features/QA-9-automate-2-desktop-journeys |
 | QA-11 | Automate 2 desktop journeys | Spec ready | features/QA-11-automate-2-desktop-journeys |
 | QA-16 | Automate 3 cli journeys | Spec ready | features/QA-16-automate-3-cli-journeys |
 | QA-17 | Automate 3 mcp journeys | Spec ready | features/QA-17-automate-3-mcp-journeys |
@@ -79,4 +80,14 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14493 | Automate 3 mcp journeys | Spec ready | features/QA-14493-automate-3-mcp-journeys |
 | QA-14492 | Automate 3 cli journeys | Spec ready | features/QA-14492-automate-3-cli-journeys |
 | QA-14494 | Automate 2 http journeys | Spec ready | features/QA-14494-automate-2-http-journeys |
+| UI-27 | Automate 1 cli journeys | Spec ready | features/UI-27-automate-1-cli-journeys |
+| QA-14495 | Automate 2 cli journeys | Spec ready | features/QA-14495-automate-2-cli-journeys |
+| QA-14497 | Automate 3 cli journeys | Spec ready | features/QA-14497-automate-3-cli-journeys |
+| QA-14496 | Automate 2 mcp journeys | Spec ready | features/QA-14496-automate-2-mcp-journeys |
+| QA-14486 | Automate 4 cli journeys | Spec ready | features/QA-14486-automate-4-cli-journeys |
+| PROJ-8 | Read approval rules on every surface and propose changes that an administrator confirms in the browser | Spec ready | features/PROJ-8-read-approval-rules-on-every-surface-and-propose |
+| PROJ-11 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-11-the-engine-audit-rejects-import-cycles-and-envir |
+| PROJ-7 | A late scheduled result delivered to the chat says why, and agent task schedules report missed runs | Spec ready | features/PROJ-7-a-late-scheduled-result-delivered-to-the-chat-sa |
+| QA-14498 | Automate 2 cli journeys | Spec ready | features/QA-14498-automate-2-cli-journeys |
+| QA-14499 | Automate 2 mcp journeys | Spec ready | features/QA-14499-automate-2-mcp-journeys |
 | PROJ-12 | Knowledge a chat already returned is not preloaded again | Built | features/PROJ-12-knowledge-a-chat-already-returned-is-not-preload |

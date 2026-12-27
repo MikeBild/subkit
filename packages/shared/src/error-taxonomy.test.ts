@@ -36,6 +36,14 @@ describe("error taxonomy", () => {
     expect(classifyErrorCode("transform_error")).toEqual({ cause: "step_error", remedy: "patch" });
   });
 
+  test("bug #1675: a model answer that misses its output_schema is not an external-system error", () => {
+    expect(classifyErrorCode("model_output_invalid")).toEqual({
+      cause: "model_output_mismatch",
+      remedy: "patch",
+    });
+    expect(classifyErrorCode("connector_disabled")?.cause).not.toBe("model_output_mismatch");
+  });
+
   test("repair remedies are part of the remedy vocabulary", () => {
     for (const remedy of REPAIR_REMEDIES) expect(REMEDIES).toContain(remedy);
   });

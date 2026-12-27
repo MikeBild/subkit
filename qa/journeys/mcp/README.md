@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 151 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 155 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -87,8 +87,8 @@
 | [mcp-inspect-schedule-authority-without-granting-or-starting](mcp-inspect-schedule-authority-without-granting-or-starting.md) | Inspect schedule readiness without granting or starting anything | automated |
 | [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | automated |
 | [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | automated |
-| [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | spec only |
-| [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | spec only |
+| [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | automated |
+| [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | automated |
 | [mcp-integration-audit-reopens-exact-subscription-event](mcp-integration-audit-reopens-exact-subscription-event.md) | MCP can reopen an event by its exact audit ID, retaining the resource and action without substituting another event. | spec only |
 | [mcp-integration-audit-selects-multiple-actions](mcp-integration-audit-selects-multiple-actions.md) | A comma-separated audit action filter returns the edit and deletion, excluding both creation events. | spec only |
 | [mcp-knowledge-detail-reconciles-persisted-workflow-binding](mcp-knowledge-detail-reconciles-persisted-workflow-binding.md) | Verify MCP identifies the independently saved workflow-specific context. | automated |
@@ -106,10 +106,10 @@
 | [mcp-operating-figures-follow-connector-enable-cycle](mcp-operating-figures-follow-connector-enable-cycle.md) | The enabled connector count follows disable and enable operations and matches the HTTP figures. | automated |
 | [mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug](mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug.md) | Find workflow dependencies by connector ID and slug | automated |
 | [mcp-operator-resolves-confluence-page-from-pasted-url](mcp-operator-resolves-confluence-page-from-pasted-url.md) | Identify a pasted page and discover matching API templates. | automated |
-| [mcp-operator-invoke-and-verify-execution](mcp-operator-invoke-and-verify-execution.md) | Run a workflow from MCP and verify the resulting execution across interfaces | spec only |
+| [mcp-operator-invoke-and-verify-execution](mcp-operator-invoke-and-verify-execution.md) | Run a workflow from MCP and verify the resulting execution across interfaces | known failing |
 | [mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies](mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies.md) | Rank only the selected connector template recipes from MCP summary metadata, checked against the independent HTTP catalog. | automated |
 | [mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape](mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape.md) | Recover from an unknown recipe slug using the returned alternatives, then inspect the selected recipe prerequisites and step shape without creating any workflows. | automated |
-| [mcp-operator-verify-pending-knowledge-change](mcp-operator-verify-pending-knowledge-change.md) | Verify that a proposed MCP knowledge rename has no effect before confirmation | spec only |
+| [mcp-operator-verify-pending-knowledge-change](mcp-operator-verify-pending-knowledge-change.md) | Verify that a proposed MCP knowledge rename has no effect before confirmation | automated |
 | [mcp-product-doc-search-bounds-snippets-and-result-count](mcp-product-doc-search-bounds-snippets-and-result-count.md) | The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters. | automated |
 | [mcp-product-doc-search-recovers-from-empty-results](mcp-product-doc-search-recovers-from-empty-results.md) | A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session. | automated |
 | [mcp-product-doc-search-reports-released-chapter-digest](mcp-product-doc-search-reports-released-chapter-digest.md) | MCP document hits identify the exact localized release chapter by SHA-256 and bundle path. | automated |

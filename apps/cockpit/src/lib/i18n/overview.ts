@@ -168,8 +168,8 @@ export const overviewEn = {
     "{subject} was paused automatically after failing several times in a row",
   "overview.reason.schedule_timezone_invalid":
     "{subject} never starts because the time zone “{timezone}” is unknown",
-  "overview.reason.schedule_runs_missed": "A planned run of {subject} did not happen",
-  "overview.reason.schedule_runs_missedCount": "{count} planned runs of {subject} did not happen",
+  "overview.reason.schedule_runs_missed": "{subject} missed a planned run",
+  "overview.reason.schedule_runs_missedCount": "{subject} missed {count} planned runs",
   "overview.reason.other": "{subject} needs you",
   "overview.reason.otherWithoutSubject": "Something needs you",
   "overview.withCause": "{sentence}: {cause}",
@@ -558,9 +558,8 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
     "{subject} wurde nach mehreren Fehlern in Folge automatisch pausiert",
   "overview.reason.schedule_timezone_invalid":
     "{subject} startet nie, weil die Zeitzone „{timezone}“ unbekannt ist",
-  "overview.reason.schedule_runs_missed": "Ein geplanter Run von {subject} ist ausgefallen",
-  "overview.reason.schedule_runs_missedCount":
-    "{count} geplante Runs von {subject} sind ausgefallen",
+  "overview.reason.schedule_runs_missed": "{subject} hat einen geplanten Run verpasst",
+  "overview.reason.schedule_runs_missedCount": "{subject} hat {count} geplante Runs verpasst",
   "overview.reason.other": "{subject} braucht dich",
   "overview.reason.otherWithoutSubject": "Etwas braucht dich",
   "overview.withCause": "{sentence}: {cause}",

@@ -101,7 +101,16 @@ export {
   getAiSetupOperation,
   putAiSelectionOperation,
 } from "./operations/ai-setup.ts";
-export { getApprovalClasses, putApprovalClasses } from "./operations/approval-classes.ts";
+export {
+  ClassesUpdateSchema,
+  getApprovalClasses,
+  putApprovalClasses,
+} from "./operations/approval-classes.ts";
+export { applyApprovalProposal } from "./operations/approval-proposal-apply.ts";
+export {
+  type ApprovalProposalArgs,
+  WORKSPACE_APPROVAL_CHANGE_TOOL,
+} from "./operations/approval-proposals.ts";
 export {
   acceptApprovalRuleOperation,
   dismissApprovalRuleOperation,
@@ -212,7 +221,13 @@ export {
   resolveExecutionWriteOperation,
   submitExternalMcpTaskInputOperation,
 } from "./operations/executions.ts";
-export { getExternalApprovals, putExternalApprovals } from "./operations/external-approvals.ts";
+export {
+  applyRulesProposal,
+  getEffectiveApproval,
+  getExternalApprovals,
+  putExternalApprovals,
+  RulesUpdateSchema,
+} from "./operations/external-approvals.ts";
 export {
   createExternalMcpEventBindingOperation,
   deleteExternalMcpEventBindingOperation,
@@ -279,7 +294,7 @@ export {
   updateOwnProfileOperation,
   updateWorkspaceOperation,
 } from "./operations/identity-workspace.ts";
-export type { Operation, OperationScope } from "./operations/index.ts";
+export type { Operation, OperationScope, Rejection } from "./operations/index.ts";
 export { actorOfPrincipal, defineOperation, isRejection, reject } from "./operations/index.ts";
 export type { DiscardItemsInput } from "./operations/intake.ts";
 export {

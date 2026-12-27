@@ -27,6 +27,7 @@ let originalStdoutWrite: typeof process.stdout.write;
 let originalStderrWrite: typeof process.stderr.write;
 let capturedStdout: string;
 let capturedRequests: CapturedRequest[];
+let inboxItems: Record<string, unknown>[];
 
 beforeEach(() => {
   tmpHome = mkdtempSync(join(tmpdir(), "subkit-inbox-json-"));
@@ -36,6 +37,7 @@ beforeEach(() => {
   process.env.SUBKIT_API_KEY = "wf_live_test_key_xxxxxxxxxxxxxxxxxxxxx";
   delete process.env.SUBKIT_PROFILE;
   capturedRequests = [];
+  inboxItems = [INBOX_ITEM];
   originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -43,7 +45,7 @@ beforeEach(() => {
     capturedRequests.push({ method, path: `${url.pathname}${url.search}` });
     const responseBody = url.pathname.endsWith("/ack")
       ? { acked: 1 }
-      : { items: [INBOX_ITEM], cursor: 7 };
+      : { items: inboxItems, cursor: 7 };
     return new Response(JSON.stringify(responseBody), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -100,5 +102,31 @@ describe("notifications inbox --json emits exactly one JSON document (#513)", ()
     const [listRequest] = capturedRequests;
     expect(listRequest?.path).toContain("limit=5");
     expect(listRequest?.path).not.toContain("since=");
+  });
+});
+
+describe("notifications inbox shows the late-run note", () => {
+  const LATE = "Ran 3 hours later than planned. 2 earlier planned runs were merged into this one.";
+  const lateItem = {
+    ...INBOX_ITEM,
+    id: 8,
+    actionable: true,
+    event_type: "execution.succeeded",
+    event_payload: { execution_id: "00000000-0000-4000-8000-0000000000e1", late_run: LATE },
+  };
+
+  test("the table carries the sentence of a late run once", async () => {
+    inboxItems = [INBOX_ITEM, lateItem];
+    await runNotifications(["inbox", "list"]);
+    expect(capturedStdout.split(LATE)).toHaveLength(2);
+  });
+
+  test("a table without a late run keeps its columns, --json keeps the payload", async () => {
+    await runNotifications(["inbox", "list"]);
+    expect(capturedStdout).not.toContain("note");
+    inboxItems = [lateItem];
+    capturedStdout = "";
+    await runNotifications(["inbox", "list", "--json"]);
+    expect(parseSingleJsonDocument(capturedStdout)).toEqual([lateItem]);
   });
 });

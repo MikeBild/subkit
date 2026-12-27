@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 98 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 99 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -88,7 +88,7 @@
 | [desktop-vault-ticket-single-use-not-in-command-or-log](desktop-vault-ticket-single-use-not-in-command-or-log.md) |  | automated |
 | [desktop-website-with-path-refused](desktop-website-with-path-refused.md) | A website entry with a path is refused with an explanation | automated |
 | [person-signs-in-to-desktop-app-by-confirming-in-browser](person-signs-in-to-desktop-app-by-confirming-in-browser.md) | The person signs SubKit Desktop in by confirming the request in the browser where they are signed in, and the app gets its own Cockpit session as a desktop device of that person. | automated |
-| [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
+| [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | automated |
 | [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | automated |
 | [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | automated |
 | [desktop-chat-offers-browser-with-no-allowed-website](desktop-chat-offers-browser-with-no-allowed-website.md) | The chat can use the browser on the person's Mac although no website was allowed | automated |

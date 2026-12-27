@@ -23,12 +23,13 @@ PRODUCT_ASSERTIONS = {
 ARTIFACT_SUFFIXES = (".png", ".jpg", ".json", ".jsonl", ".log", ".txt")
 
 
-def failed_stage(result: dict, transcripts: list[dict]) -> str:
+def failed_stage(result: dict, transcripts: list[dict], names: list[str] | None = None) -> str:
     for index, transcript in enumerate(transcripts):
         if transcript.get("status") not in (None, "completed"):
             step = transcript.get("failed_step") or {}
             label = f" {step['label']}" if step.get("label") else ""
-            return f"phase {index} step {step.get('index')} ({step.get('op')}{label}): {transcript.get('status')}"
+            leg = names[index] if names and index < len(names) else f"phase {index}"
+            return f"{leg} step {step.get('index')} ({step.get('op')}{label}): {transcript.get('status')}"
     failed = [a["name"] for a in result.get("assertions") or [] if a.get("passed") is False]
     if failed:
         return "readback: " + "; ".join(failed)
@@ -62,9 +63,11 @@ def artifacts(folder: Path) -> list[str]:
                   if p.is_file() and p.suffix in ARTIFACT_SUFFIXES and p.name != "script.json")
 
 
-def diagnose(result: dict, transcripts: list[dict], folder: Path | None = None) -> dict:
+def diagnose(result: dict, transcripts: list[dict], folder: Path | None = None,
+             names: list[str] | None = None) -> dict:
+    """`names` labels each transcript ("phase 0", "phase 0 continued", ...) when they are not one per phase."""
     kind = fault(result, transcripts)
-    diagnosis = {"fault": kind, "stage": failed_stage(result, transcripts)}
+    diagnosis = {"fault": kind, "stage": failed_stage(result, transcripts, names)}
     if kind != "none":
         diagnosis["filing"] = "candidate" if kind == "product" else "review_required"
         if folder is not None:

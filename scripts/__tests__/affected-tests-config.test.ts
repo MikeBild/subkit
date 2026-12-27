@@ -14,6 +14,12 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
     expect(affected).not.toContain("--depth 3");
   });
 
+  test("a wide change runs its direct tests only, so the check fits an acceptance run", () => {
+    expect(affected).toContain("--direct-from 800 ");
+    expect(read("scripts/affected-tests.ts")).toContain("selectWithinBudget(");
+    expect(read("scripts/affected-tests.md")).toContain("--direct-from 800");
+  });
+
   test("the depth choice, the type-only rule and the Docker skip are documented next to the script", () => {
     const doc = read("scripts/affected-tests.md");
     expect(doc).toContain("--depth 2");
