@@ -126,6 +126,17 @@ export function runWorkflowToolCoverage(
   });
 }
 
+export async function directRunAuthorityCovered(
+  ctx: Pick<ToolContext, "db" | "tenant_id" | "getDraft">,
+  tool: string,
+  args: Record<string, unknown>,
+  askBeforeWriting: boolean,
+): Promise<boolean> {
+  if (tool !== "run_workflow") return false;
+  const coverage = await runWorkflowToolCoverage(ctx, askBeforeWriting, args, {});
+  return coverage.covered;
+}
+
 export interface RuleCoverSubject {
   readonly tenant_id: string;
   readonly workflow_id: string;

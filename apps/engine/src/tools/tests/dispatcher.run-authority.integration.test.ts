@@ -66,10 +66,23 @@ describe("bug #1739: MCP run_workflow honours the workflow's approved execution 
     const result = await runOverMcp(f, principal);
 
     expect(asked(result.body)).toBe(false);
+    expect(result.isError).toBe(false);
     const rows = await f.rows();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.workflow_id).toBe(f.workflow.id);
+    expect(JSON.stringify(result.body)).toContain(rows[0]?.id ?? "missing execution");
     expect(await f.reserved()).toBe(1);
+  });
+
+  test("an approved authority covers a write-free workflow over MCP", async () => {
+    const f = await fixture({ maxRuns: 2, readLabel: true });
+    const principal = await operator(f);
+
+    const result = await runOverMcp(f, principal);
+
+    expect(asked(result.body)).toBe(false);
+    expect(result.isError).toBe(false);
+    expect(await f.rows()).toHaveLength(1);
   });
 
   test("an approved authority also covers a person who chose to ask before writing", async () => {

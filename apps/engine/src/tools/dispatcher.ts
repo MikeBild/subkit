@@ -5,6 +5,7 @@ import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
   checkBeforeGate,
   describeToolExecutionFailure,
+  directRunAuthorityCovered,
   prepareGate,
   runConfirmGate,
   toolFailureEnvelope,
@@ -425,6 +426,16 @@ async function dispatchTenantTool(
         tenant_id: deps.principal.tenant_id,
         principal: deps.principal,
       });
+      const coverCtx = executionCtx(deps, invocation, entry.descriptor.name);
+      const authorityCovered =
+        claimed === null &&
+        coverCtx !== undefined &&
+        (await directRunAuthorityCovered(
+          coverCtx,
+          entry.descriptor.name,
+          execArgs,
+          askBeforeWriting,
+        ));
       const externalCall = await connectorToolCall(
         deps.db,
         deps.principal.tenant_id,
@@ -442,6 +453,7 @@ async function dispatchTenantTool(
         args: execArgs,
         ...(policyMeta !== undefined ? { meta: policyMeta } : {}),
         ...(askBeforeWriting ? { ask_before_writing: true } : {}),
+        ...(authorityCovered ? { authority_covered: true } : {}),
         db: deps.db,
         tenant_id: deps.principal.tenant_id,
         principal: deps.principal,
