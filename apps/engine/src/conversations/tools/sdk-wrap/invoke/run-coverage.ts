@@ -10,6 +10,7 @@ import { logger } from "../../../../logging/index.ts";
 import type { ToolPolicies } from "../../../../tools/types.ts";
 import { workflowExecutionEnvironment } from "../../../../workflows/execution-environment.ts";
 import { resolveWorkflowByIdOrSlug } from "../../../../workflows/lookup.ts";
+import { runRuleIdFor } from "../../../../workflows/persistence/run-rules.ts";
 import type { WorkspaceRuleCover } from "../../../confirmation.ts";
 import { WORKFLOW_TOOL_PREFIX } from "../../authoring-palette.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
@@ -124,6 +125,40 @@ export function runWorkflowToolCoverage(
       hold_writes: args.execute_writes !== undefined && args.execute_writes !== true,
     };
   });
+}
+
+/** The Run row a `run_workflow` confirmation names; undefined for any other tool or no target. */
+export async function runWorkflowRuleId(
+  ctx: Pick<ToolContext, "db" | "tenant_id"> & Partial<Pick<ToolContext, "getDraft">>,
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<string | undefined> {
+  if (tool !== "run_workflow") return undefined;
+  try {
+    const ref = nonEmptyString(args.workflow);
+    const getDraft = ctx.getDraft;
+    const target: RunTargetRef = getDraft
+      ? await runWorkflowTargetRef({ db: ctx.db, tenant_id: ctx.tenant_id, getDraft }, ref)
+      : ref
+        ? await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, ref).then((found) =>
+            found ? { kind: "matched" as const, id: found.id } : { kind: "unmatched" as const },
+          )
+        : { kind: "absent" };
+    if (target.kind !== "matched") return undefined;
+    const environment =
+      args.environment === "dev" || args.environment === "prod"
+        ? args.environment
+        : await workflowExecutionEnvironment(ctx.db, ctx.tenant_id, target.id);
+    return await runRuleIdFor(ctx.db, ctx.tenant_id, target.id, environment);
+  } catch (error) {
+    logger.warn({
+      module: "conversation_tool",
+      action: "run_rule.unresolved",
+      msg: "could not name the Run row of a workflow run; the confirmation keeps its guard reason",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }
 
 export interface RuleCoverSubject {

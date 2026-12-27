@@ -22,6 +22,7 @@ import {
   connectorAccessLevel,
   PRODUCT_PERMISSIONS,
 } from "../rbac/evaluator.ts";
+import { runRuleIdForRef } from "../workflows/persistence/run-rules.ts";
 import {
   type ApprovalAuditResource,
   approvalAuditResource,
@@ -433,8 +434,15 @@ async function dispatchTenantTool(
         deps.conversationCtx?.workflow_id,
         deps.conversationCtx?.task_run?.task_id,
       );
+      const runRuleId =
+        entry.descriptor.name === "run_workflow"
+          ? await runRuleIdForRef(deps.db, deps.principal.tenant_id, execArgs).catch(
+              () => undefined,
+            )
+          : undefined;
       const gate = await runConfirmGate({
         ...(externalCall ? { external_call: externalCall } : {}),
+        ...(runRuleId ? { run_rule_id: runRuleId } : {}),
         verified_claim: claimed !== null,
         tool: entry.descriptor.name,
         category: entry.descriptor.category,

@@ -9,7 +9,7 @@ import { completedRun, createRunWorkflow } from "../../../execution/use-cases/ru
 import { logger } from "../../../logging/index.ts";
 import { recordConversationToolCall } from "../../../observability/instrumentation.ts";
 import { stripConfirmMarkers } from "../../../tools/approval.ts";
-import { policyDecide } from "../../../tools/policy.ts";
+import { policyDecide, runConfirmationReason } from "../../../tools/policy.ts";
 import { sampleWorkflowOutputForLlm } from "../../../tools/truncate.ts";
 import type { ToolPolicies } from "../../../tools/types.ts";
 import {
@@ -17,6 +17,7 @@ import {
   type WorkflowToolDescriptor,
 } from "../../../workflows/catalog.ts";
 import { workflowExecutionEnvironment } from "../../../workflows/execution-environment.ts";
+import { runRuleIdFor } from "../../../workflows/persistence/run-rules.ts";
 import { openRunResultCard } from "../../cards/run-result.ts";
 import {
   type GateRecordInput,
@@ -354,6 +355,11 @@ async function executeSyntheticRun(
         actor_id: ctx.actor_id,
         record_surface: gateRecordInput.record_surface,
         decision,
+        confirmation_reason: runConfirmationReason(
+          await runRuleIdFor(db, ctx.tenant_id, entry.workflow_id, environment).catch(
+            () => entry.workflow_id,
+          ),
+        ),
       });
       approvalId = opened.approval_id;
       approvalUrl = opened.approval_url;

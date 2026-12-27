@@ -50,7 +50,7 @@ export type ConfirmReason = ToolModeRule | "held_writes";
 export interface ConfirmationReason {
   readonly class: string;
   readonly rule_id: string;
-  readonly scope: "workspace" | "driver" | "connector" | "action" | "builtin";
+  readonly scope: "workspace" | "driver" | "connector" | "action" | "builtin" | "workflow";
   readonly change_url: string;
 }
 

@@ -37,6 +37,7 @@ import {
   type PolicyDecideInput,
   type PolicyDecision,
   policyDecide,
+  runConfirmationReason,
 } from "../tools/policy.ts";
 import type {
   ConfirmationReason,
@@ -241,6 +242,8 @@ export interface ConfirmGateInput extends PolicyDecideInput {
   readonly actor_id: string | null;
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly precheck: (() => Promise<ToolPrecheck>) | null;
+  /** A workflow run: the approval (or workflow) id its confirmation names as the Run row. */
+  readonly run_rule_id?: string;
   readonly pause_blocked: boolean;
   readonly confirmation_kind: string | null;
   readonly environment?: string;
@@ -784,9 +787,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         scope: decidingRule?.scope ?? "workspace",
         change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
       }
-    : decision.rule === "write_gate" && approvalClass && isSwitchableApprovalClass(approvalClass)
-      ? approvalClassReason(approvalClass)
-      : builtinConfirmationReason(decision.rule);
+    : input.run_rule_id
+      ? runConfirmationReason(input.run_rule_id)
+      : decision.rule === "write_gate" && approvalClass && isSwitchableApprovalClass(approvalClass)
+        ? approvalClassReason(approvalClass)
+        : builtinConfirmationReason(decision.rule);
 
   if (!input.principal) {
     logger.warn({
@@ -869,6 +874,7 @@ export async function openHeldWritesApproval(p: {
   readonly actor_id: string | null;
   readonly record_surface: ConversationSurface;
   readonly decision: PolicyDecision;
+  readonly confirmation_reason?: ConfirmationReason;
 }): Promise<{ approval_id: string; approval_url: string | null; record: GateRecord }> {
   const recordInput: GateRecordInput = {
     approval_tool: p.tool,
@@ -899,6 +905,7 @@ export async function openHeldWritesApproval(p: {
       surface: "chat",
       via: "chat",
       reason: "held_writes",
+      ...(p.confirmation_reason ? { confirmation_reason: p.confirmation_reason } : {}),
       execution_mode: p.environment,
       args: p.args,
       prepared_execution_id: p.prepared_execution_id,

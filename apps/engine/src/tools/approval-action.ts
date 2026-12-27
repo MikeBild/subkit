@@ -58,7 +58,7 @@ export const ApprovalActionSchema = z
       .object({
         class: z.string(),
         rule_id: z.string(),
-        scope: z.enum(["workspace", "driver", "connector", "action", "builtin"]),
+        scope: z.enum(["workspace", "driver", "connector", "action", "builtin", "workflow"]),
         change_url: z.string(),
       })
       .strict()

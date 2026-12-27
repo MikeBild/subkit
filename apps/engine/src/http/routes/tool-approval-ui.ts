@@ -95,6 +95,14 @@ export function approvalReason(
         label: copy.openWorkspaceApprovals,
       },
     };
+  if (action.confirmation_reason?.class === "run")
+    return {
+      text: action.reason === "held_writes" ? copy.reasonHeldWrites : copy.reasonRun,
+      link: {
+        href: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(action.confirmation_reason.rule_id)}`,
+        label: copy.openRunRule,
+      },
+    };
   switch (action.reason) {
     case "ask_before_writing":
       return {

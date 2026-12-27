@@ -182,6 +182,16 @@ export function approvalClassReason(approvalClass: string): ConfirmationReason {
   };
 }
 
+/** A workflow run that asks: the Run row of its approval, or of the workflow when none exists. */
+export function runConfirmationReason(rule_id: string): ConfirmationReason {
+  return {
+    class: "run",
+    rule_id,
+    scope: "workflow",
+    change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(rule_id)}`,
+  };
+}
+
 export function confirmEnvelopeFor(p: {
   readonly tool: string;
   readonly pending_output: Record<string, unknown> | null;
