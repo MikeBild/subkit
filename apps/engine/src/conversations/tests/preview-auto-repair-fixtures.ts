@@ -67,14 +67,15 @@ export const BRANCH_STEPS = [
   },
 ];
 
+async function spawnBothSandboxLanesBeforeTimedVerification(): Promise<void> {
+  await evaluate("1", null);
+  await evaluate("1", null);
+}
+
 export function usePreviewAutoRepairSetup(): void {
   beforeAll(async () => {
     ctx = await createConversationTestCtx("preview-auto-repair");
-    // Candidate verification has a 500 ms budget that includes a cold sandbox worker spawn.
-    // Start both lanes of the default pool here (sequential jobs alternate lanes) so a loaded
-    // test runner does not turn a spawn delay into a rejected candidate.
-    await evaluate("1", null);
-    await evaluate("1", null);
+    await spawnBothSandboxLanesBeforeTimedVerification();
   });
 
   afterAll(async () => {
