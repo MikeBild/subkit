@@ -89,3 +89,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-11 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-11-the-engine-audit-rejects-import-cycles-and-envir |
 | PROJ-7 | A late scheduled result delivered to the chat says why, and agent task schedules report missed runs | Spec ready | features/PROJ-7-a-late-scheduled-result-delivered-to-the-chat-sa |
 | QA-14498 | Automate 2 cli journeys | Spec ready | features/QA-14498-automate-2-cli-journeys |
+| QA-14499 | Automate 2 mcp journeys | Spec ready | features/QA-14499-automate-2-mcp-journeys |
