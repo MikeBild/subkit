@@ -30,6 +30,20 @@ function given(index,discovery) {
  const leaked=adminOnlyTools[index].filter(tool=>discovery.product.includes(tool));
  assert.deepEqual(leaked,[],'default product-mode discovery must not list '+leaked.join(', '));
 }
+// Runtime settings take effect on the Engine's config tick (about one second after the PUT), and approval
+// links are built from server.public_base_url. No MCP call may go out before the public origin is active,
+// or a confirmation envelope comes back without its approval link for a reason that is not SubKit's.
+//   resource()  the `resource` the Engine's OAuth protected-resource document names right now
+export async function awaitPublicOrigin({resource,base,pause,timeoutMs=20000,intervalMs=250,now=Date.now}) {
+ const want=base+'/mcp',deadline=now()+timeoutMs;
+ let seen,polls=0;
+ do {
+  polls++;seen=await resource();
+  if(seen===want) return {polls};
+  await pause(intervalMs);
+ } while(now()<deadline);
+ throw new Error('server.public_base_url did not become active within '+timeoutMs+' ms: the protected-resource document names '+JSON.stringify(seen??null)+' instead of '+JSON.stringify(want));
+}
 // Pure verdict over the recorded observations.
 export function judge(index,a) {
  try {

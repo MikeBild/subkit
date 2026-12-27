@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {Client} from '../../exploratory/mcp-member-task/client.mjs';
-import {ids,expected,exercise,readerPrincipal,writerPrincipal} from './cases.mjs';
+import {ids,expected,exercise,awaitPublicOrigin,readerPrincipal,writerPrincipal} from './cases.mjs';
 const env=process.env;
 const started=new Date().toISOString(),http=[],secrets=[],attempts=[],executions=[];
 const selected=env.QA_ONLY?env.QA_ONLY.split(/[ ,]+/):ids;
@@ -63,6 +63,9 @@ try {
  ownerKey=(await api('/v1/identity/api-keys',{key:boot.api_key,method:'POST',body:{owner_kind:'user',owner_id:boot.user_id,name:'Synthetic fixture writer',expires_at:new Date(Date.now()+3600000).toISOString()}})).plaintext_key;
  // Approval links name the Engine's public address.
  await api('/v1/settings/server.public_base_url',{key:ownerKey,as:writerPrincipal,method:'PUT',body:{value:env.QA_BASE}});
+ // The setting applies on the Engine's next config tick; wait for it before the first MCP call.
+ await awaitPublicOrigin({base:env.QA_BASE,pause:sleep,
+  resource:async()=>(await send('/.well-known/oauth-protected-resource',{as:'anonymous'})).result?.resource});
  // Separate people: the MCP operator and the independent HTTP reader. The owner only creates them and writes fixtures.
  const operator=await identity('qa14499-mcp-operator','admin');
  const reader=await identity('qa14499-http-reader','admin');

@@ -1,7 +1,8 @@
 import {test,expect} from 'bun:test';
 import catalog from '../journeys/catalog.json';
 import {selectedCases} from './core/plan.ts';
-import {exercise,judge,ids,expected,readerPrincipal,writerPrincipal,usedTools} from '../mcp/qa14499/cases.mjs';
+import {readFileSync} from 'node:fs';
+import {exercise,judge,ids,expected,readerPrincipal,writerPrincipal,usedTools,awaitPublicOrigin} from '../mcp/qa14499/cases.mjs';
 const productTools=['find_workflow','run_workflow','list_executions','get_execution','get_knowledge_source','whoami','confirm_tool_call'];
 const adminToolset=[...productTools,'update_knowledge_source','delete_workflow'].sort();
 // In-memory Engine HTTP, browser session and MCP ports with documented behaviour; each fault breaks one part of it.
@@ -169,4 +170,24 @@ test('AC-1: an execution that existed before the call is not counted as new',()=
  const result=judge(0,{discovery:{admin:adminToolset,product:productTools},workflow:{id:'wf',version_id:'v'},published:{current_version_id:'v',dev:'approved'},
   invoked:{status:'needs_confirm',reason:{rule_id:'write_gate'}},before:{mcp:[old],http:[old]},after:{mcp:[old],http:[old]}});
  expect(result.status).toBe('failed');expect(result.diagnostic).toContain('shows 0');
+});
+// Acceptance round 1: the approval link is built from server.public_base_url, which applies on the Engine's
+// config tick after the PUT. The harness waits for the active origin before its first MCP call.
+test('setup: the public origin wait polls until the Engine names the configured origin',async()=>{
+ let polls=0,slept=0;
+ const result=await awaitPublicOrigin({base:'http://127.0.0.1:4100',pause:async()=>{slept++;},
+  resource:async()=>++polls<4?'http://localhost:3000/mcp':'http://127.0.0.1:4100/mcp'});
+ expect(result.polls).toBe(4);expect(slept).toBe(3);
+});
+test('setup: a public origin that never becomes active stops the run with the observed origin',async()=>{
+ let clock=0;
+ const waiting=awaitPublicOrigin({base:'http://127.0.0.1:4100',timeoutMs:1000,intervalMs:250,now:()=>clock,
+  pause:async ms=>{clock+=ms;},resource:async()=>undefined});
+ await expect(waiting).rejects.toThrow(/did not become active within 1000 ms.*null.*127\.0\.0\.1:4100\/mcp/);
+});
+test('setup: the journey waits for the public origin after setting it and before any MCP call',()=>{
+ const source=readFileSync(new URL('../mcp/qa14499/journey.mjs',import.meta.url),'utf8');
+ const put=source.indexOf("'/v1/settings/server.public_base_url'"),wait=source.indexOf('await awaitPublicOrigin('),mcp=source.indexOf('await connect(');
+ expect(put).toBeGreaterThan(0);expect(wait).toBeGreaterThan(put);expect(mcp).toBeGreaterThan(wait);
+ expect(source).toContain("'/.well-known/oauth-protected-resource'");
 });
