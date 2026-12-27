@@ -12,11 +12,11 @@ Target: Chat
 - As a workspace owner, I want a long chat about one topic not to pay twice for the same knowledge text.
 
 ## Acceptance criteria
-- AC-1: Before the preload adds a chunk, it checks whether the same chunk (same chunk id and same stored fingerprint, `knowledge_chunks.fingerprint`) appears in a `search_knowledge` or `read_knowledge` tool result in the history that the turn will send. Both tool results carry the `id` and `fingerprint` of each chunk. Such chunks are left out of the preload, even when the tool result showed only an excerpt. Proof: an integration test with one turn that calls `search_knowledge` and a second turn whose preload would return the same chunk; the second prompt contains the chunk once.
-- AC-2: When chunks are left out, the preload adds one line: "N matching knowledge passages are already in this conversation above."
-- AC-3: After compaction removed the tool result, the chunk is preloaded again.
-- AC-4: A chunk whose source changed since the tool result (different fingerprint or chunk id) is preloaded again.
-- AC-5: The check works on the history that is actually sent to the model in this turn, so it needs no extra state in the database.
+- AC-1: Before the preload adds a chunk, it checks whether the same chunk (same chunk id and same stored fingerprint, `knowledge_chunks.fingerprint`) appears in a `search_knowledge` or `read_knowledge` tool result in the history that the turn will send. Both tool results carry the `id` and `fingerprint` of each chunk. Such chunks are left out of the preload, even when the tool result showed only an excerpt; the second prompt contains the chunk once. Proof: test apps/engine/src/conversations/tests/knowledge-in-history.integration.test.ts#AC-1/AC-2: after search_knowledge returned the chunk, the next prompt holds it once; test apps/engine/src/conversations/tests/knowledge-in-history.integration.test.ts#AC-1: a read_knowledge result also counts as already in the conversation
+- AC-2: When chunks are left out, the preload adds one line: "N matching knowledge passages are already in this conversation above." Proof: test apps/engine/src/llm/runtime/context-assembler/knowledge-in-history.test.ts#AC-2: the line counts every passage left out, once
+- AC-3: After compaction removed the tool result, the chunk is preloaded again. Proof: test apps/engine/src/conversations/tests/knowledge-in-history.integration.test.ts#AC-3: after compaction removed the tool result, the chunk is preloaded again
+- AC-4: A chunk whose source changed since the tool result (different fingerprint or chunk id) is preloaded again: the next prompt contains its passage. Proof: test apps/engine/src/conversations/tests/knowledge-in-history.integration.test.ts#AC-4: after the source changed, the chunk is preloaded again; test apps/engine/src/llm/runtime/context-assembler/knowledge-in-history.test.ts#AC-4: a different fingerprint or chunk id keeps the chunk
+- AC-5: The check works on the history that is actually sent to the model in this turn, so it needs no extra state in the database. Proof: test apps/engine/src/knowledge/core/in-history.test.ts#AC-1: search_knowledge hits in a replayed, framed result count with id and fingerprint
 
 ## Edge cases
 - A tool result truncated by the output cap: count only the chunks whose entry survived the cap whole.
