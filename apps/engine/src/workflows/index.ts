@@ -121,6 +121,7 @@ export {
 export * from "./owned-resources.ts";
 export {
   loadWorkflowAuthorityEnvironments,
+  runRuleIdFor,
   type WorkflowAuthorityEnvironments,
 } from "./persistence/authority-environment-summary.ts";
 export {
@@ -129,7 +130,6 @@ export {
   type WorkflowCollectionInput,
   type WorkflowFacets,
 } from "./persistence/collection.ts";
-export { readRunRules, runRuleIdFor } from "./persistence/run-rules.ts";
 export { prepareReportAuthority } from "./prepare-report-authority.ts";
 export { prepareWorkflowSave } from "./prepare-save.ts";
 export * from "./prior-workflows.ts";

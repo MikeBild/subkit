@@ -7,6 +7,7 @@ import {
   describeToolExecutionFailure,
   prepareGate,
   runConfirmGate,
+  runWorkflowRuleId,
   toolFailureEnvelope,
 } from "../conversations/public/tool-contract.ts";
 import type { ToolContext, ToolPrecheck, ToolResult } from "../conversations/tools/index.ts";
@@ -22,7 +23,6 @@ import {
   connectorAccessLevel,
   PRODUCT_PERMISSIONS,
 } from "../rbac/evaluator.ts";
-import { runRuleIdForRef } from "../workflows/persistence/run-rules.ts";
 import {
   type ApprovalAuditResource,
   approvalAuditResource,
@@ -434,12 +434,11 @@ async function dispatchTenantTool(
         deps.conversationCtx?.workflow_id,
         deps.conversationCtx?.task_run?.task_id,
       );
-      const runRuleId =
-        entry.descriptor.name === "run_workflow"
-          ? await runRuleIdForRef(deps.db, deps.principal.tenant_id, execArgs).catch(
-              () => undefined,
-            )
-          : undefined;
+      const runRuleId = await runWorkflowRuleId(
+        { db: deps.db, tenant_id: deps.principal.tenant_id },
+        entry.descriptor.name,
+        execArgs,
+      );
       const gate = await runConfirmGate({
         ...(externalCall ? { external_call: externalCall } : {}),
         ...(runRuleId ? { run_rule_id: runRuleId } : {}),

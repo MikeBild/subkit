@@ -229,6 +229,8 @@ export async function recordWorkspaceRuleApproval(
     );
 }
 
+export { runConfirmationReason };
+
 export interface ConfirmGateInput extends PolicyDecideInput {
   readonly db: Db;
   readonly tenant_id: string;
@@ -242,7 +244,6 @@ export interface ConfirmGateInput extends PolicyDecideInput {
   readonly actor_id: string | null;
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly precheck: (() => Promise<ToolPrecheck>) | null;
-  /** A workflow run: the approval (or workflow) id its confirmation names as the Run row. */
   readonly run_rule_id?: string;
   readonly pause_blocked: boolean;
   readonly confirmation_kind: string | null;

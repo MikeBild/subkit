@@ -182,7 +182,6 @@ export function approvalClassReason(approvalClass: string): ConfirmationReason {
   };
 }
 
-/** A workflow run that asks: the Run row of its approval, or of the workflow when none exists. */
 export function runConfirmationReason(rule_id: string): ConfirmationReason {
   return {
     class: "run",

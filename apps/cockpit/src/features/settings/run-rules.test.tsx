@@ -130,9 +130,22 @@ describe("PROJ-10: Run rows in the Rules table", () => {
 
   test("AC-7: the Run row reads in German", async () => {
     const run = row(await render("de", [asksAgain]), CHANGED);
-    expect(run).toContain("Run · Invoice sync · Version 3");
-    expect(run).toContain("Fragt erneut: schreibt an ein neues Ziel: https://chat.example/post");
-    expect(run).toContain("Bestätigt von ehemaliges Mitglied");
+    const de = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
+      translate("de", key, values);
+    expect(run).toContain(de("approvalSettings.runs.name", { name: "Invoice sync", version: "3" }));
+    expect(run).toContain(
+      de("approvalSettings.runs.asksAgain", {
+        reason: de("approvalSettings.runs.reason.new_write", {
+          target: "https://chat.example/post",
+        }),
+      }),
+    );
+    expect(run).toContain(
+      de("approvalSettings.runs.confirmedBy", { person: de("approvalSettings.runs.formerMember") }),
+    );
+    expect(de("approvalSettings.runs.name", { name: "x", version: "3" })).not.toBe(
+      translate("en", "approvalSettings.runs.name", { name: "x", version: "3" }),
+    );
   });
 
   test("AC-7: every new Run row text exists in German and English", async () => {

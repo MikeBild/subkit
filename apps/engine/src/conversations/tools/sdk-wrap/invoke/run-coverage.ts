@@ -7,11 +7,11 @@ import {
 } from "../../../../execution/index.ts";
 import { type RunCoverageSubject, readRunCoverage } from "../../../../execution/run-coverage.ts";
 import { logger } from "../../../../logging/index.ts";
-import type { ToolPolicies } from "../../../../tools/types.ts";
+import type { ConfirmationReason, ToolPolicies } from "../../../../tools/types.ts";
 import { workflowExecutionEnvironment } from "../../../../workflows/execution-environment.ts";
+import { runRuleIdFor } from "../../../../workflows/index.ts";
 import { resolveWorkflowByIdOrSlug } from "../../../../workflows/lookup.ts";
-import { runRuleIdFor } from "../../../../workflows/persistence/run-rules.ts";
-import type { WorkspaceRuleCover } from "../../../confirmation.ts";
+import { runConfirmationReason, type WorkspaceRuleCover } from "../../../confirmation.ts";
 import { WORKFLOW_TOOL_PREFIX } from "../../authoring-palette.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
 import { taskRunMarkerOf } from "../task-run-guard.ts";
@@ -127,7 +127,41 @@ export function runWorkflowToolCoverage(
   });
 }
 
-/** The Run row a `run_workflow` confirmation names; undefined for any other tool or no target. */
+async function runTarget(
+  ctx: Pick<ToolContext, "db" | "tenant_id"> & Partial<Pick<ToolContext, "getDraft">>,
+  ref: string | undefined,
+): Promise<RunTargetRef> {
+  if (ctx.getDraft)
+    return runWorkflowTargetRef(
+      { db: ctx.db, tenant_id: ctx.tenant_id, getDraft: ctx.getDraft },
+      ref,
+    );
+  if (!ref) return { kind: "absent" };
+  const found = await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, ref);
+  return found ? { kind: "matched", id: found.id } : { kind: "unmatched" };
+}
+
+export async function heldRunReason(
+  db: Executor,
+  tenant_id: string,
+  workflow_id: string,
+  environment: "dev" | "prod",
+): Promise<ConfirmationReason> {
+  try {
+    return runConfirmationReason(await runRuleIdFor(db, tenant_id, workflow_id, environment));
+  } catch (error) {
+    logger.warn({
+      module: "conversation_tool",
+      action: "run_rule.unresolved",
+      msg: "could not find the approval of a held workflow run; its confirmation names the workflow",
+      tenant_id,
+      workflow_id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return runConfirmationReason(workflow_id);
+  }
+}
+
 export async function runWorkflowRuleId(
   ctx: Pick<ToolContext, "db" | "tenant_id"> & Partial<Pick<ToolContext, "getDraft">>,
   tool: string,
@@ -136,14 +170,7 @@ export async function runWorkflowRuleId(
   if (tool !== "run_workflow") return undefined;
   try {
     const ref = nonEmptyString(args.workflow);
-    const getDraft = ctx.getDraft;
-    const target: RunTargetRef = getDraft
-      ? await runWorkflowTargetRef({ db: ctx.db, tenant_id: ctx.tenant_id, getDraft }, ref)
-      : ref
-        ? await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, ref).then((found) =>
-            found ? { kind: "matched" as const, id: found.id } : { kind: "unmatched" as const },
-          )
-        : { kind: "absent" };
+    const target = await runTarget(ctx, ref);
     if (target.kind !== "matched") return undefined;
     const environment =
       args.environment === "dev" || args.environment === "prod"

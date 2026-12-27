@@ -1,7 +1,13 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { DriverEnum } from "../../connectors/index.ts";
-import { type Executor, type ScopedTx, withTenantScope } from "../../db/index.ts";
+import {
+  type Executor,
+  type RunRulePorts,
+  readRunRules,
+  type ScopedTx,
+  withTenantScope,
+} from "../../db/index.ts";
 import {
   connectorBaseUrls,
   effectiveApproval,
@@ -16,7 +22,10 @@ import {
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
-import { readRunRules } from "../../workflows/index.ts";
+import {
+  loadWorkflowAuthorityEnvironments,
+  previewWorkflowAuthority,
+} from "../../workflows/index.ts";
 import { IdParam } from "../common-schemas.ts";
 import {
   isBrowserSession,
@@ -66,6 +75,11 @@ async function withConnectorUrls<R extends z.infer<typeof ApprovalRuleRowSchema>
   });
 }
 const path = "/v1/workspace/approval-rules";
+const RUN_RULE_PORTS: RunRulePorts = {
+  prodSummary: async (db, tenant_id, workflow) =>
+    (await loadWorkflowAuthorityEnvironments(db, tenant_id, workflow)).prod,
+  currentManifest: async (db, input) => (await previewWorkflowAuthority(input, db)).manifest,
+};
 const RunRuleSchema = z
   .object({
     rule_id: z.string().uuid().describe("The approval id; `?rule_id=` lands on this row."),
@@ -171,7 +185,7 @@ export const getExternalApprovals = defineOperation<null, View>({
     return {
       ...(await externalPolicyView(scope.db, scope.tenant_id)),
       proposals: await readOpenRuleProposals(scope.db, scope.tenant_id),
-      runs: await readRunRules(scope.db, scope.tenant_id),
+      runs: await readRunRules(scope.db, scope.tenant_id, RUN_RULE_PORTS),
     };
   },
   http: {
