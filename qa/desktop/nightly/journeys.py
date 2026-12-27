@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import tray_capture
 import update_source
 
 GUIDE = "apps/engine/src/http/reference/subkit-desktop.en.md"
@@ -72,6 +73,8 @@ class Journey:
     # Documented promise this journey covers: {"chapter", "section", "line"} of a reference chapter.
     doc: dict | None = None
     blocked: str | None = None
+    # Independent HTTP readback through the bundled Engine fixture, run after the phases; fills ctx.readback.
+    readback: Callable | None = None
     # Read the effect back over the Engine's HTTP API with QA_SIGNIN_READBACK_KEY (tray_journeys.py).
     http_readback: bool = False
     # Keep the app running after the continuation and read the device back over GET /v1/devices with
@@ -1663,6 +1666,78 @@ journey(
              shot("relaunch-signed-in.png", screen=True), {"op": "tray_close"}]],
     continuation=[text("Device registered", timeout=30, assert_=True), shot("device-registered.png")],
     check=check_signin_is_session_without_password)
+
+
+def when(capture, steps):
+    """Steps run.py runs only when the driver captured `capture` as true earlier in the same continuation."""
+    return [{**step, "when": capture} for step in steps]
+
+
+def onboarding_after_signin():
+    """The end of first-run setup after the browser sign-in, driven by what SubKit shows.
+
+    Some releases ask about notifications and diagnostics before “Device registered”; v14.18.6 goes straight to
+    the final step (“Step 4 of 4”, “Device registered”, hosted run 51761157137). These pages are setup, not a
+    criterion: decline and assert them only when they are shown (run.py run_continuation), otherwise skip them.
+    """
+    decline = press("Not now", roles=["AXRadioButton", "AXButton"])
+    return [text("Allow notifications", "Device registered", timeout=30, assert_=True,
+                 label="setup resumed after the browser sign-in"),
+            {"op": "probe_text", "any": ["Allow notifications"], "timeout": 1, "as": "notifications_page"},
+            *when("notifications_page", [decline, press("Next"), text("Diagnostics", timeout=15, assert_=True),
+                                         decline, press("Next")]),
+            text("Device registered", timeout=30, assert_=True), shot("device-registered.png")]
+
+
+# QA-9: capture from the tray, find it in the Inbox and review it in a chat (owner answer on #1396: the
+# documented Inbox action "Review in chat", read back over HTTP with a person-owned reader key).
+COLLECT = "apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md"
+
+journey(
+    id=tray_capture.CASE_ID,
+    title="Capture from the tray and continue in the chat",
+    persona="Desktop user signed in to a workspace",
+    action="Sign in, relaunch, read the menu bar menu, capture a quick note from the tray, open it in the Inbox and "
+           "select Review in chat on the item.",
+    expected="The tray shows connection state, Inbox count, open, capture, pause, settings and quit; the capture "
+             "appears in the Inbox within seconds; Review in chat opens a conversation with the item as an @ reference.",
+    basis=[(GUIDE, 96, "| **Inbox (3)** | Opens your inbox."),
+           (GUIDE, 97, "| **Quick note …** | Opens a note for your inbox (⌥ Space). |"),
+           (GUIDE, 121, "A small window asks “What do you want to capture?”."),
+           (GUIDE, 124, "Press ⌘ ↩ or select **Into the inbox**."),
+           (GUIDE, 126, "The note waits there for your review"),
+           (COLLECT, 58, "Click an item. On the **Content** tab"),
+           (COLLECT, 95, "Open the item and select **Review**."),
+           (COLLECT, 85, "Select **Review in chat**. The chat shows the item as an `@` reference.")],
+    signin_fixture=True, timeout=360, readback=tray_capture.collect,
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
+             press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")],
+            [attach(), {"op": "sleep", "seconds": 5}, {"op": "tray_open", "as": "menu_signed_in"},
+             shot("tray-signed-in.png", screen=True), {"op": "tray_close"},
+             {"op": "tray_press", "any": ["Quick note …"], "contains": False},
+             text("What do you want to capture?", timeout=10, assert_=True, label="quick note window"),
+             {"op": "type", "text": "{capture_text}"}, {"op": "mark", "as": "capture_at"},
+             {"op": "key", "key": "return", "modifiers": ["cmd"]},
+             # "Note in the inbox" is only the title of a silent macOS notification (shell-ui.ts announceSent),
+             # never text in a SubKit window. A sent note closes the window (SENT_CLOSE_MS); a failed send keeps it
+             # open with an alert. The Inbox step and the HTTP readback then prove the note arrived.
+             {**absent("What do you want to capture?", settle=4), "label": "note sent, quick note window closed"},
+             shot("note-sent.png", screen=True),
+             {"op": "tray_press", "any": ["Inbox"], "contains": True},
+             text("{capture_text}", timeout=tray_capture.WITHIN_SECONDS, assert_=True, label="capture in the Inbox"),
+             shot("inbox-capture.png"), press("{capture_text}", contains=True, click=True),
+             # The item opens on Content; “Review in chat” lives only in the Review tab panel (inbox.tsx), so the
+             # journey selects that tab the way a person does (pointer click: Radix activates on pointer down).
+             {**press(tray_capture.REVIEW_TAB, timeout=15, roles=["AXRadioButton", "AXTab"], contains=True,
+                      click=True), "label": "item opened, Review tab"},
+             text(tray_capture.REVIEW_IN_CHAT, timeout=15, assert_=True, contains=False, label="Review tab open"),
+             {"op": "mark", "as": "chat_at"}, press(tray_capture.REVIEW_IN_CHAT, roles=["AXButton"]),
+             text("{capture_text}", timeout=15, assert_=True, label="chat shows the item reference"),
+             press("Send message", roles=["AXButton"], timeout=15), {"op": "sleep", "seconds": 3},
+             shot("chat-with-reference.png")]],
+    continuation=onboarding_after_signin(),
+    check=tray_capture.check_tray_capture)
 
 
 # The file run.py puts into the journey folder; its text is what a read step would bring into SubKit.
