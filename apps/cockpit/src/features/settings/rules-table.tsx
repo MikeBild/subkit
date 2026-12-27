@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { approvalRuleId } from "./external-approvals-model";
 import {
@@ -118,7 +119,9 @@ export function RulesTable({
   proposals,
   highlighted,
   disabled,
+  openingProposal,
   onChoose,
+  onOpenProposal,
 }: {
   entries: readonly RulesTableEntry[];
   rules: readonly TableRule[];
@@ -126,7 +129,9 @@ export function RulesTable({
   proposals: Readonly<Record<string, readonly RuleProposal[]>>;
   highlighted: string | null;
   disabled: boolean;
+  openingProposal: string | null;
   onChoose: (target: RowTarget, choice: RuleChoice) => void;
+  onOpenProposal: (approval_id: string) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -180,7 +185,7 @@ export function RulesTable({
                   {open.map((proposal) => (
                     <span
                       key={proposal.approval_id}
-                      className="mt-1 block text-xs text-muted-foreground"
+                      className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                       title={proposal.summary}
                       data-testid="approval-rule-proposal"
                       data-approval-id={proposal.approval_id}
@@ -188,6 +193,19 @@ export function RulesTable({
                       {t("approvalSettings.table.proposal", {
                         via: proposal.proposed_via.toUpperCase(),
                       })}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={t("approvalSettings.table.openProposalLabel", {
+                          summary: proposal.summary,
+                        })}
+                        disabled={openingProposal !== null}
+                        onClick={() => onOpenProposal(proposal.approval_id)}
+                        data-testid="approval-rule-proposal-open"
+                      >
+                        {t("approvalSettings.table.openProposal")}
+                      </Button>
                     </span>
                   ))}
                   {!egress && extra ? <div className="pt-1">{extra}</div> : null}

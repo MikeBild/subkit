@@ -31,6 +31,12 @@ export const approvalSettingsEn = {
   "approvalSettings.table.unknownRule":
     "The rule from your link no longer exists. The table shows the current rules.",
   "approvalSettings.table.proposal": "Change proposal from {via} waits for an administrator",
+  "approvalSettings.table.openProposal": "Open",
+  "approvalSettings.table.openProposalLabel": "Open the approval page for: {summary}",
+  "approvalSettings.table.proposalClosed":
+    "This change proposal is no longer open. Reload the page to see the current rules.",
+  "approvalSettings.table.proposalFailed":
+    "The approval page could not be opened. Try again in a moment.",
   "approvalSettings.offered.title": "Saved from chat",
   "approvalSettings.confirmed.title": "Confirmed workflows",
   "approvalSettings.confirmed.hint":
@@ -103,6 +109,12 @@ export const approvalSettingsDe: Record<keyof typeof approvalSettingsEn, string>
   "approvalSettings.table.unknownRule":
     "Die Regel aus deinem Link gibt es nicht mehr. Die Tabelle zeigt die aktuellen Regeln.",
   "approvalSettings.table.proposal": "Änderungsvorschlag über {via} wartet auf einen Administrator",
+  "approvalSettings.table.openProposal": "Öffnen",
+  "approvalSettings.table.openProposalLabel": "Freigabeseite öffnen für: {summary}",
+  "approvalSettings.table.proposalClosed":
+    "Dieser Änderungsvorschlag ist nicht mehr offen. Lade die Seite neu, um die aktuellen Regeln zu sehen.",
+  "approvalSettings.table.proposalFailed":
+    "Die Freigabeseite ließ sich nicht öffnen. Versuche es gleich noch einmal.",
   "approvalSettings.offered.title": "Aus dem Chat",
   "approvalSettings.confirmed.title": "Bestätigte Workflows",
   "approvalSettings.confirmed.hint":

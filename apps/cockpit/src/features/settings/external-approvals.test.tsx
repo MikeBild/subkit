@@ -224,10 +224,14 @@ describe("PROJ-9: one Rules table", () => {
       },
     });
     const row = html.slice(html.indexOf(`data-rule-id="${id}"`));
-    expect(row.slice(0, row.indexOf("</tr>"))).toContain(
-      "Change proposal from MCP waits for an administrator",
+    const cells = row.slice(0, row.indexOf("</tr>"));
+    expect(cells).toContain("Change proposal from MCP waits for an administrator");
+    expect(cells).toContain('data-testid="approval-rule-proposal-open"');
+    expect(cells).toContain(
+      'aria-label="Open the approval page for: Egress · Alpha Mail: default → ask"',
     );
     expect(html.match(/data-testid="approval-rule-proposal"/g)).toHaveLength(1);
+    expect(html.match(/data-testid="approval-rule-proposal-open"/g)).toHaveLength(1);
   });
 
   test("edge case: a workspace without connectors shows the default rows and a short empty state", async () => {

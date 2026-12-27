@@ -11,6 +11,7 @@ import {
   httpRuleTarget,
   ruleCoverageLines,
 } from "./external-approvals-model";
+import { openProposal, type ProposalOpenOutcome } from "./proposal-link";
 import { RulesTable, ruleControlId } from "./rules-table";
 import { rulesTableRows, type TableRow } from "./rules-table-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
@@ -172,6 +173,8 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [invalid, setInvalid] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [unknownRule, setUnknownRule] = useState(false);
+  const [openingProposal, setOpeningProposal] = useState<string | null>(null);
+  const [proposalOutcome, setProposalOutcome] = useState<ProposalOpenOutcome | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const linked = useRef(false);
   const loaded = view !== undefined;
@@ -452,6 +455,15 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
             {t("approvalSettings.table.unknownRule")}
           </p>
         ) : null}
+        {proposalOutcome && proposalOutcome.kind !== "opened" ? (
+          <p role="alert" className={HELP} data-testid="approval-rules-proposal-error">
+            {t(
+              proposalOutcome.kind === "closed"
+                ? "approvalSettings.table.proposalClosed"
+                : "approvalSettings.table.proposalFailed",
+            )}
+          </p>
+        ) : null}
         {view.catalog.length === 0 ? (
           <p className={HELP} data-testid="approval-rules-no-connectors">
             {t("approvalSettings.table.noConnectors")}
@@ -473,6 +485,15 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
             proposals={view.proposals ?? {}}
             highlighted={highlighted}
             disabled={save.isPending}
+            openingProposal={openingProposal}
+            onOpenProposal={(id) => {
+              setOpeningProposal(id);
+              setProposalOutcome(null);
+              void openProposal(id).then((outcome) => {
+                setOpeningProposal(null);
+                setProposalOutcome(outcome);
+              });
+            }}
             onChoose={(target, choice) => {
               const rules = current.rules.filter(
                 (r) => approvalRuleId(r) !== approvalRuleId(target),
