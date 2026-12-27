@@ -60,6 +60,35 @@ describe("AC-3/AC-4: a proposal reads as old mode → new mode per row", () => {
     );
   });
 
+  test("a workspace-wide row and adopted resources are named in the summary", () => {
+    const before = [rule({ class: "egress", mode: "ask" })];
+    const after = [rule({ class: "egress", mode: "allow" })];
+    expect(
+      summarizeApprovalChange({
+        kind: "rules",
+        base_revision: 1,
+        rules: after,
+        adopt: ["workflow-a", "workflow-b"],
+        changes: ruleRowChanges(before, after),
+      }),
+    ).toBe(
+      "Egress for the whole workspace: ask → allow without asking; Apply the rules to 2 existing resource(s)",
+    );
+  });
+
+  test("a driver-wide row names every connector of the driver", () => {
+    const after = [rule({ area: "http", mode: "allow" })];
+    expect(
+      summarizeApprovalChange({
+        kind: "rules",
+        base_revision: 1,
+        rules: after,
+        adopt: [],
+        changes: ruleRowChanges([], after),
+      }),
+    ).toBe("Rule for every http connector: default → allow without asking");
+  });
+
   test("an empty change says so", () => {
     expect(
       summarizeApprovalChange({
