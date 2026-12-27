@@ -319,6 +319,17 @@ export function selectAffected(
   return { tests: [...reasons.keys()].sort(), reasons };
 }
 
+export function selectWithinBudget(
+  select: (depth: number) => Selection,
+  depth: number,
+  directFrom: number | null,
+): { selection: Selection; depth: number; wide: number | null } {
+  const selection = select(depth);
+  if (directFrom === null || depth <= 1 || selection.tests.length < directFrom)
+    return { selection, depth, wide: null };
+  return { selection: select(1), depth: 1, wide: selection.tests.length };
+}
+
 export function selectRuntimeAffected(input: SelectInput): Selection {
   return selectAffected({ ...input, textReferences: "outside-type-imports" });
 }
@@ -395,6 +406,7 @@ export async function runPool<T, R>(
 interface AffectedArgs {
   list: boolean;
   depth: number | null;
+  directFrom: number | null;
   workers: number;
   range: string | null;
 }
@@ -404,11 +416,17 @@ export function parseAffectedArgs(
   env: Readonly<Record<string, string | undefined>>,
 ): AffectedArgs | { error: string } {
   const workersRaw = env.SUBKIT_TEST_WORKERS ?? "4";
-  const out: AffectedArgs = { list: false, depth: null, workers: Number(workersRaw), range: null };
+  const out: AffectedArgs = {
+    list: false,
+    depth: null,
+    directFrom: null,
+    workers: Number(workersRaw),
+    range: null,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     if (arg === "--list") out.list = true;
-    else if (arg === "--depth" || arg === "--workers") {
+    else if (arg === "--depth" || arg === "--workers" || arg === "--direct-from") {
       const value = Number(argv[i + 1]);
       if (!Number.isInteger(value) || value < (arg === "--depth" ? 0 : 1)) {
         return {
@@ -416,6 +434,7 @@ export function parseAffectedArgs(
         };
       }
       if (arg === "--depth") out.depth = value;
+      else if (arg === "--direct-from") out.directFrom = value;
       else out.workers = value;
       i += 1;
     } else if (arg.startsWith("--")) return { error: `unknown option: ${arg}` };
