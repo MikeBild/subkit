@@ -184,6 +184,8 @@ export function SettingsPage() {
     select: (state) => state.location.searchStr,
   });
   const { permissions } = session;
+  const rulesTableShown =
+    session.principal.role_name === "admin" && permissions.includes("rbac:write");
   const isOwner = session.principal.is_owner;
   const origin = session.tenant.origin;
   const access = useMemo(() => ({ permissions, isOwner, origin }), [permissions, isOwner, origin]);
@@ -570,7 +572,7 @@ export function SettingsPage() {
             <>
               <RulesArea
                 workspace={
-                  session.principal.role_name === "admin" && permissions.includes("rbac:write") ? (
+                  rulesTableShown ? (
                     <>
                       <ApprovalClasses key={`classes-${tenantId}`} tenant={tenantId} />
                       <ExternalApprovals key={tenantId} tenant={tenantId} />
@@ -578,7 +580,9 @@ export function SettingsPage() {
                   ) : undefined
                 }
               />
-              {permissions.includes("workflow:read") ? <ConfirmedWorkflows /> : null}
+              {permissions.includes("workflow:read") && !rulesTableShown ? (
+                <ConfirmedWorkflows />
+              ) : null}
               {permissions.includes("execution:read") ? <HeldRuns /> : null}
               <ConfirmPlaces />
             </>,

@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { absolute, workflowHref } from "@/app/links";
 import { Button } from "@/components/cockpit/patterns";
+import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { approvalRuleId } from "./external-approvals-model";
 import {
@@ -10,6 +12,7 @@ import {
   type TableRow,
   type TableRule,
 } from "./rules-table-model";
+import { type AskAgainReason, type RunRule, visibleTargets } from "./run-rules-model";
 
 export const RULES_TABLE_ID = "approval-rules-table";
 const CELL = "px-2 py-2 align-middle max-md:block max-md:px-0 max-md:py-0.5";
@@ -106,6 +109,200 @@ function stateText(state: RowState, egress: boolean, t: ReturnType<typeof useI18
   return `${where} · ${mode}`;
 }
 
+type Translate = ReturnType<typeof useI18n>["t"];
+
+export function runReasonText(reason: AskAgainReason, t: Translate): string {
+  const key = `approvalSettings.runs.reason.${reason.kind}` as TranslationKey;
+  if (reason.kind === "new_write" || reason.kind === "new_read")
+    return t(key, { target: reason.target });
+  if (reason.kind === "new_version") return t(key, { version: String(reason.version ?? "–") });
+  return t(key);
+}
+
+export function runRowName(run: RunRule, t: Translate): string {
+  return t("approvalSettings.runs.name", {
+    name: run.workflow_name,
+    version: String(run.version ?? "–"),
+  });
+}
+
+function EffectList({
+  label,
+  items,
+  name,
+  collapsible,
+}: {
+  label: string;
+  items: readonly string[];
+  name: string;
+  collapsible: boolean;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { shown, more } = visibleTargets(items, open || !collapsible);
+  return (
+    <span className="block [overflow-wrap:anywhere]" data-testid="approval-run-effect">
+      {label}: {shown.length === 0 ? t("approvalSettings.runs.nothing") : shown.join(", ")}
+      {more > 0 ? (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+            aria-expanded={false}
+            aria-label={t("approvalSettings.runs.moreLabel", {
+              count: String(items.length),
+              name,
+            })}
+            onClick={() => setOpen(true)}
+            onFocus={() => setOpen(true)}
+            data-testid="approval-run-more"
+          >
+            {t("approvalSettings.runs.more", { count: String(more) })}
+          </button>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+function RunRows({
+  runs,
+  highlighted,
+  disabled,
+  onRevoke,
+}: {
+  runs: readonly RunRule[];
+  highlighted: string | null;
+  disabled: boolean;
+  onRevoke: (run: RunRule) => void;
+}) {
+  const { t, dateTime } = useI18n();
+  const when = (date: string) => (dateTime ? dateTime(date) : date);
+  return (
+    <tbody className="max-md:block" data-testid="approval-run-rows">
+      <tr className="border-b max-md:block">
+        <th
+          scope="rowgroup"
+          colSpan={4}
+          className="px-2 pt-4 pb-1 text-left font-medium max-md:block max-md:px-0"
+        >
+          {t("approvalSettings.runs.group")}
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t("approvalSettings.runs.groupHint")}
+          </span>
+        </th>
+      </tr>
+      {runs.map((run) => {
+        const name = runRowName(run, t);
+        const lit = highlighted === run.rule_id;
+        const facts = [
+          t("approvalSettings.runs.confirmedBy", {
+            person: run.confirmed_by ?? t("approvalSettings.runs.formerMember"),
+          }),
+          run.since ? t("approvalSettings.runs.since", { date: when(run.since) }) : null,
+          run.until
+            ? t("approvalSettings.runs.until", { date: when(run.until) })
+            : t("approvalSettings.runs.untilRevoked"),
+          run.max_runs !== null && run.remaining_runs !== null
+            ? t("approvalSettings.runs.remaining", {
+                count: String(run.remaining_runs),
+                max: String(run.max_runs),
+              })
+            : null,
+        ].filter((fact): fact is string => fact !== null);
+        return (
+          <tr
+            key={run.rule_id}
+            className={`border-b max-md:grid max-md:gap-1 max-md:py-2 ${lit ? "bg-muted ring-2 ring-ring/60 ring-inset" : ""}`}
+            data-testid="approval-run-row"
+            data-rule-id={run.rule_id}
+            data-run-state={run.state}
+            data-highlighted={lit ? "true" : undefined}
+          >
+            <th scope="row" className={`${CELL} text-left font-normal [overflow-wrap:anywhere]`}>
+              <a
+                className="font-medium underline underline-offset-2"
+                href={absolute(workflowHref(run.workflow_id))}
+              >
+                {name}
+              </a>
+              <span
+                className="block text-xs text-muted-foreground"
+                data-testid="approval-run-facts"
+              >
+                {facts.join(" · ")}
+              </span>
+            </th>
+            <td className={`${CELL} text-muted-foreground`} data-testid="approval-run-state">
+              {run.state === "confirmed"
+                ? t("approvalSettings.runs.confirmed")
+                : t("approvalSettings.runs.asksAgain", {
+                    reason: run.reasons.map((reason) => runReasonText(reason, t)).join("; "),
+                  })}
+            </td>
+            <td className={CELL}>
+              <fieldset
+                id={`approval-rule-${encodeURIComponent(run.rule_id)}`}
+                aria-label={name}
+                tabIndex={-1}
+                className="m-0 inline-flex min-w-0 border-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                data-testid="approval-run-control"
+              >
+                {run.state === "confirmed" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={t("approvalSettings.runs.revokeItem", { name })}
+                    onClick={() => onRevoke(run)}
+                    data-testid="approval-run-revoke"
+                  >
+                    {t("workflowApprovals.revoke")}
+                  </Button>
+                ) : (
+                  <a
+                    className="text-sm underline underline-offset-2"
+                    href={absolute(workflowHref(run.workflow_id))}
+                    data-testid="approval-run-open"
+                  >
+                    {t("approvalSettings.runs.open")}
+                  </a>
+                )}
+              </fieldset>
+            </td>
+            <td
+              className={`${CELL} text-xs text-muted-foreground`}
+              aria-label={t("approvalSettings.runs.counts")}
+              data-testid="approval-run-effects"
+            >
+              <EffectList
+                label={t("approvalSettings.runs.reads")}
+                items={run.reads}
+                name={name}
+                collapsible={false}
+              />
+              <EffectList
+                label={t("approvalSettings.runs.writes")}
+                items={run.writes}
+                name={name}
+                collapsible={false}
+              />
+              <EffectList
+                label={t("approvalSettings.runs.targets")}
+                items={run.targets}
+                name={name}
+                collapsible
+              />
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  );
+}
+
 export interface RulesTableEntry {
   readonly row: TableRow;
   readonly label: string;
@@ -122,7 +319,11 @@ export function RulesTable({
   openingProposal,
   onChoose,
   onOpenProposal,
+  runs = [],
+  onRevokeRun = () => {},
 }: {
+  runs?: readonly RunRule[];
+  onRevokeRun?: (run: RunRule) => void;
   entries: readonly RulesTableEntry[];
   rules: readonly TableRule[];
   decisions: Readonly<Record<string, RuleCounts>>;
@@ -234,6 +435,9 @@ export function RulesTable({
           }),
         )}
       </tbody>
+      {runs.length > 0 ? (
+        <RunRows runs={runs} highlighted={highlighted} disabled={disabled} onRevoke={onRevokeRun} />
+      ) : null}
     </table>
   );
 }
