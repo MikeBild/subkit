@@ -3,6 +3,7 @@ import {
   getApprovalClasses,
   getEffectiveApproval,
   getExternalApprovals,
+  openApprovalProposal,
   putApprovalClasses,
   putExternalApprovals,
 } from "../../api/index.ts";
@@ -20,6 +21,7 @@ export function registerApprovalRuleRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, getExternalApprovals);
   toHonoRoute(app, getEffectiveApproval);
   toHonoRoute(app, putExternalApprovals);
+  toHonoRoute(app, openApprovalProposal);
   toHonoRoute(app, getApprovalClasses);
   toHonoRoute(app, putApprovalClasses);
   toHonoRoute(app, listApprovalRulesOperation);

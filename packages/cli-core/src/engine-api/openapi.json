@@ -55030,6 +55030,27 @@
           "egress"
         ]
       },
+      "WorkspaceApprovalProposalLink": {
+        "type": "object",
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approval_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "approval_url",
+          "expires_at"
+        ]
+      },
       "WorkspaceApprovalClasses": {
         "type": "object",
         "properties": {
@@ -97137,6 +97158,73 @@
           },
           "422": {
             "description": "Unknown target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace/approval-rules/proposals/{id}/link": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Create a fresh single-use link to the approval page of an open change proposal",
+        "description": "Only an administrator in a browser session of the same workspace, only for a proposal that is still open. The link is single-use and replaces the stored token, so earlier links to this proposal stop working. Opening the page approves nothing.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceApprovalProposalLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator browser session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "proposal_not_open: the proposal was decided, expired or does not exist in this workspace",
             "content": {
               "application/json": {
                 "schema": {

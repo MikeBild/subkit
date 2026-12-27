@@ -225,6 +225,7 @@ export {
   applyRulesProposal,
   getEffectiveApproval,
   getExternalApprovals,
+  openApprovalProposal,
   putExternalApprovals,
   RulesUpdateSchema,
 } from "./operations/external-approvals.ts";

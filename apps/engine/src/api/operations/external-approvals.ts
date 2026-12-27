@@ -16,13 +16,15 @@ import {
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
+import { IdParam } from "../common-schemas.ts";
 import {
   isBrowserSession,
   proposeApprovalChange,
   readOpenRuleProposals,
+  reissueProposalLink,
 } from "./approval-proposals.ts";
 import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
-import { readingAdministrator } from "./workspace-approvals-access.ts";
+import { applyingAdministrator, readingAdministrator } from "./workspace-approvals-access.ts";
 
 const validMcpOperation = (operation: string) =>
   /^[\w.-]{1,128}$/.test(operation) ||
@@ -403,6 +405,70 @@ export const getEffectiveApproval = defineOperation<EffectiveInput, EffectiveApp
       "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs. A connector that existed before the rules were first saved and was not adopted follows the default for the operational class (`decided_by: not_adopted`).",
     errors: { 403: "Administrator required", 422: "Unknown target" },
     toInput: ({ query }) => query as EffectiveInput,
+    toBody: (v) => v,
+  },
+});
+
+const proposalLinkOutput = z
+  .object({
+    approval_id: z.string().uuid(),
+    approval_url: z.string().url(),
+    expires_at: z.string(),
+  })
+  .openapi("WorkspaceApprovalProposalLink");
+type ProposalLink = z.infer<typeof proposalLinkOutput>;
+
+export const openApprovalProposal = defineOperation<{ id: string }, ProposalLink>({
+  id: "workspace.external_approvals.proposal_link",
+  summary: "Create a fresh single-use link to the approval page of an open change proposal",
+  permission: "rbac:write",
+  effect: "write",
+  audit: AuditAction.APPROVAL_LINK_REISSUED,
+  async handler(scope, { id }) {
+    const person = applyingAdministrator(scope.principal, scope.tenant_id);
+    if (isRejection(person)) return person;
+    const link = await reissueProposalLink(scope.db, scope.tenant_id, id);
+    if (!link.ok)
+      return link.error === "proposal_not_open"
+        ? reject.conflict(
+            "This change proposal is no longer open. Reload the Rules table.",
+            undefined,
+            "proposal_not_open",
+          )
+        : reject.status(
+            503,
+            "approval_link_unavailable",
+            "The approval page cannot be linked because the public engine URL is not configured.",
+          );
+    await auditAwait(
+      {
+        tenant_id: scope.tenant_id,
+        actor_id: person.id,
+        actor_type: "user",
+        action: AuditAction.APPROVAL_LINK_REISSUED,
+        resource_type: "tool_approval",
+        resource_id: id,
+        result: "success",
+        metadata: { reason: "rules_table_open" },
+      },
+      scope.db,
+    );
+    return { approval_id: id, approval_url: link.approval_url, expires_at: link.expires_at };
+  },
+  http: {
+    method: "post",
+    path: `${path}/proposals/{id}/link`,
+    tags,
+    params: IdParam,
+    response: proposalLinkOutput,
+    description:
+      "Only an administrator in a browser session of the same workspace, only for a proposal that is still open. The link is single-use and replaces the stored token, so earlier links to this proposal stop working. Opening the page approves nothing.",
+    errors: {
+      401: "Unauthorized",
+      403: "Administrator browser session required",
+      409: "proposal_not_open: the proposal was decided, expired or does not exist in this workspace",
+    },
+    toInput: ({ param }) => ({ id: (param as { id: string }).id }),
     toBody: (v) => v,
   },
 });

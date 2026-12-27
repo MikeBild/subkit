@@ -175,6 +175,7 @@ interface MintedApprovalGrantUrl {
 interface MintApprovalGrantUrlInput {
   readonly db: Executor;
   readonly approval: { readonly id: string; readonly tenant_id: string };
+  readonly tool?: string;
 }
 
 export async function mintApprovalGrantUrl(
@@ -194,6 +195,7 @@ export async function mintApprovalGrantUrl(
         and(
           eq(toolApprovals.id, approval.id),
           eq(toolApprovals.tenant_id, approval.tenant_id),
+          ...(input.tool ? [eq(toolApprovals.tool, input.tool)] : []),
           isNull(toolApprovals.granted_at),
           isNull(toolApprovals.declined_at),
           isNull(toolApprovals.consumed_at),

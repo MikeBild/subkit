@@ -77,6 +77,7 @@ export {
   runMigrationsFromUrl,
   SQUASHED_CHAIN_HEAD_TAG,
 } from "./migrate.ts";
+export { readOpenApprovals } from "./open-approvals.ts";
 export {
   admitPersistentRateLimits,
   consumePersistentRateLimits,

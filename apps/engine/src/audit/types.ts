@@ -301,6 +301,7 @@ export const AuditAction = {
   NOTIFICATION_INBOX_UNREAD: "notification.inbox_unread",
 
   APPROVAL_REQUESTED: "approval.requested",
+  APPROVAL_LINK_REISSUED: "approval.link_reissued",
   APPROVAL_GRANTED: "approval.granted",
   APPROVAL_DECLINED: "approval.declined",
   APPROVAL_APPROVED: "approval.approved",

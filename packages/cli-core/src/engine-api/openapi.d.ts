@@ -30899,6 +30899,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspace/approval-rules/proposals/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a fresh single-use link to the approval page of an open change proposal
+         * @description Only an administrator in a browser session of the same workspace, only for a proposal that is still open. The link is single-use and replaces the stored token, so earlier links to this proposal stop working. Opening the page approves nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceApprovalProposalLink"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Administrator browser session required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description proposal_not_open: the proposal was decided, expired or does not exist in this workspace */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspace/approval-classes": {
         parameters: {
             query?: never;
@@ -47461,6 +47529,13 @@ export interface components {
                     mode: "ask" | "allow";
                 } | null;
             };
+        };
+        WorkspaceApprovalProposalLink: {
+            /** Format: uuid */
+            approval_id: string;
+            /** Format: uri */
+            approval_url: string;
+            expires_at: string;
         };
         WorkspaceApprovalClasses: {
             /**
