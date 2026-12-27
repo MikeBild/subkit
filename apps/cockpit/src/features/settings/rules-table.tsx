@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { absolute, workflowHref } from "@/app/links";
 import { Button } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
@@ -126,7 +126,7 @@ export function runRowName(run: RunRule, t: Translate): string {
   });
 }
 
-function EffectList({
+export function EffectList({
   label,
   items,
   name,
@@ -139,26 +139,31 @@ function EffectList({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const listId = useId();
+  const toggles = collapsible && visibleTargets(items, false).more > 0;
   const { shown, more } = visibleTargets(items, open || !collapsible);
   return (
-    <span className="block [overflow-wrap:anywhere]" data-testid="approval-run-effect">
+    <span id={listId} className="block [overflow-wrap:anywhere]" data-testid="approval-run-effect">
       {label}: {shown.length === 0 ? t("approvalSettings.runs.nothing") : shown.join(", ")}
-      {more > 0 ? (
+      {toggles ? (
         <>
           {" "}
           <button
             type="button"
             className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
-            aria-expanded={false}
-            aria-label={t("approvalSettings.runs.moreLabel", {
-              count: String(items.length),
-              name,
-            })}
-            onClick={() => setOpen(true)}
-            onFocus={() => setOpen(true)}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-label={
+              open
+                ? t("approvalSettings.runs.fewerLabel", { name })
+                : t("approvalSettings.runs.moreLabel", { count: String(items.length), name })
+            }
+            onClick={() => setOpen((value) => !value)}
             data-testid="approval-run-more"
           >
-            {t("approvalSettings.runs.more", { count: String(more) })}
+            {open
+              ? t("approvalSettings.runs.fewer")
+              : t("approvalSettings.runs.more", { count: String(more) })}
           </button>
         </>
       ) : null}

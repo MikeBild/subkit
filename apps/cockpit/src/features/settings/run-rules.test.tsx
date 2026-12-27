@@ -102,7 +102,7 @@ describe("PROJ-10: Run rows in the Rules table", () => {
     expect(run).toContain('data-testid="approval-run-revoke"');
   });
 
-  test("edge: many targets show the first three and +n more with the full list on click or focus", async () => {
+  test("edge: many targets show the first three and +n more with the full list on click", async () => {
     const run = row(await render("en", [confirmed]), APPROVAL);
     expect(run).toContain(
       "Targets: https://crm.example/contacts, https://mail.example/send, https://chat.example/post",
