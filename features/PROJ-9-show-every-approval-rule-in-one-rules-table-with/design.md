@@ -15,6 +15,9 @@ New / changed
 - `GET /v1/workspace/approval-rules` answers `decisions: { [rule_id]: { held, allowed } }` for the last 7 days.
 - Cockpit: the Rules editor becomes one always-open table (no `<details>`), each row with level/inherited text, Ask / Don't ask control, held / let-through counts, deep-link highlight, unknown-id notice, open-proposal link.
 - Chat card "Always allow": also invalidates the external-approvals query so the table refreshes.
+- AC-7 link: `POST /v1/workspace/approval-rules/proposals/{id}/link` (`openApprovalProposal`). Only an administrator browser session of the same workspace (`applyingAdministrator`). It calls `mintApprovalGrantUrl` with `tool: workspace_approval_change`, so only a still-open change proposal of this workspace gets a new token; the update replaces `portal_token_sha256`, so the proposer's link stops working and only the hash is stored. Answers `{ approval_id, approval_url, expires_at }`, `409 proposal_not_open` otherwise, and audits `approval.link_reissued`. The approval page stays the only place that decides; opening it decides nothing.
+- Cockpit: **Open** on the proposal line of a row calls the endpoint (`proposal-link.ts`, `openProposal`) and opens the returned approval page; a closed proposal or a failure shows a short notice above the table.
+- The open-proposal query lives in `db/open-approvals.ts` (`readOpenApprovals`), exported through `db/index.ts` and importing only the schema and the tenant scope, so `api/operations/approval-proposals.ts` holds no drizzle import (`vendor_sdk_in_adapters`) and no new file joins the engine's import cycle.
 
 ## Types and functions (pure core)
 
@@ -49,7 +52,9 @@ rulesTableRows(view, search): Row[]   // classes/default first, then driver → 
 - `http/routes/workspace-rule-decisions.test.ts` — AC-3: one held and two allowed calls through `POST /v1/connectors/{id}/call`, `GET /v1/workspace/approval-rules` reads `{ held: 1, allowed: 2 }` on the deciding row; another workspace sees nothing; records older than 7 days are not counted.
 - Cockpit `external-approvals.test.tsx` — AC-1 (three connectors, two actions, every row without a click), AC-2, AC-3 (counts on the row), AC-4 (search keeps matches, focus to first), AC-5 (highlight, unknown-id notice), AC-7, AC-8, AC-9 (German and English keys).
 - Cockpit `policy` test — AC-6: Always allow invalidates the external-approvals query.
-- Desktop smoke — AC-10.
+- `http/routes/workspace-proposal-link.test.ts` — AC-7: Open mints a fresh single-use link, the proposer's link stops working, opening approves nothing; only an administrator browser session of the same workspace; no link for a decided proposal, another kind of approval or an unknown id.
+- Cockpit `proposal-link.test.ts` — AC-7: Open requests the link and opens it; closed and failed outcomes open nothing.
+- Desktop smoke — AC-10: journey `desktop-settings-rules-shows-rules-table` (suite `desktop-nightly`, hosted macOS runner): Only on this Mac, Settings → Rules, the table's columns, and the bundled Engine answered `GET /v1/workspace/approval-rules`.
 
 ## Decisions
 - Counts come from a dedicated audit action with `rule_id` and `outcome`, not from parsing log text and not from the encrypted approval preview.

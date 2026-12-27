@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 98 automated. Generated from `qa/journeys/catalog.json`.
+102 journeys, 99 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -56,6 +56,7 @@
 | [desktop-local-capabilities-off-by-default](desktop-local-capabilities-off-by-default.md) | Local capabilities are off until the user turns them on | automated |
 | [desktop-local-capabilities-switch-on-persists](desktop-local-capabilities-switch-on-persists.md) | Turning on local use of this Mac is stored and survives a relaunch | automated |
 | [desktop-local-workspace-runs-engine-and-database-without-server](desktop-local-workspace-runs-engine-and-database-without-server.md) | Only on this Mac runs a workspace with its own database and engine, without a server | automated |
+| [desktop-settings-rules-shows-rules-table](desktop-settings-rules-shows-rules-table.md) | Settings → Rules in Desktop shows every approval rule in one table | automated |
 | [desktop-menu-bar-lists-documented-entries](desktop-menu-bar-lists-documented-entries.md) | The menu bar icon offers the documented entries while signed out | automated |
 | [desktop-off-limits-folder](desktop-off-limits-folder.md) | Marking a folder off limits stores it as never usable | automated |
 | [desktop-operator-tests-local-http-and-https-connectors](desktop-operator-tests-local-http-and-https-connectors.md) | Connect local HTTP and private-CA HTTPS services in Desktop | automated |

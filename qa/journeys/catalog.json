@@ -688,6 +688,7 @@
         "desktop-local-capabilities-off-by-default",
         "desktop-local-capabilities-switch-on-persists",
         "desktop-local-workspace-runs-engine-and-database-without-server",
+        "desktop-settings-rules-shows-rules-table",
         "desktop-menu-bar-lists-documented-entries",
         "desktop-off-limits-folder",
         "desktop-operator-tests-local-http-and-https-connectors",
@@ -23979,6 +23980,26 @@
         "With **Only on this Mac**, the database and the engine run on your Mac, without a server: the Cockpit opens, the bundled Engine under the profile answers it, the data folder holds the workspace data and no profile points at a server."
       ],
       "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-settings-rules-shows-rules-table",
+      "surface": "desktop",
+      "persona": "Workspace administrator in Desktop",
+      "goal": "Settings → Rules in Desktop shows every approval rule in one table",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
+      "action": "Start the signed app on an empty profile, select Get started, Only on this Mac, finish setup, open Settings and select Rules.",
+      "expected": "Settings → Rules shows one table with the columns Rule, Where it is set, Ask before a call and Last 7 days, and the bundled Engine answers its read of the workspace rules.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 1603
+      },
+      "status": "automated",
+      "criteria": [
+        "Settings → Rules shows one table with the columns Rule, Where it is set, Ask before a call and Last 7 days, and the bundled Engine answers its read of the workspace rules."
+      ],
+      "suite": "desktop-nightly",
+      "issue": 1681
     },
     {
       "id": "desktop-menu-bar-lists-documented-entries",

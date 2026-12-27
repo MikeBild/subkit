@@ -1589,6 +1589,40 @@ journey(
     check=check_local_workspace_without_server)
 
 
+RULES_GUIDE = "apps/engine/src/http/reference/when-subkit-asks.en.md"
+
+
+def check_rules_table_in_desktop(ctx):
+    log = ctx.profile / "local/default/logs/engine.log"
+    reads = [r for r in completed_requests(log.read_text(errors="replace").splitlines() if log.is_file() else [])
+             if r["method"] == "GET" and r["path"] == "/v1/workspace/approval-rules"]
+    return [ok("the bundled Engine answered the Rules table's read of the workspace rules",
+               any(r["status"] == 200 for r in reads), {"log": str(log), "reads": reads[:5]})]
+
+
+journey(
+    id="desktop-settings-rules-shows-rules-table",
+    title="Settings → Rules in Desktop shows every approval rule in one table",
+    persona="Workspace administrator in Desktop",
+    action="Start the signed app on an empty profile, select Get started, Only on this Mac, finish setup, open "
+           "Settings and select Rules.",
+    expected="Settings → Rules shows one table with the columns Rule, Where it is set, Ask before a call and "
+             "Last 7 days, and the bundled Engine answers its read of the workspace rules.",
+    basis=[(RULES_GUIDE, 17, "As an administrator, open **Settings → Team & costs → Rules**."),
+           (RULES_GUIDE, 17, "one table lists the workspace default, every driver, every connector and its single actions")],
+    timeout=150,
+    phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
+             text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
+             field_(["Your name"], "Rules Table QA"), press("Next"),
+             {**press("Done", timeout=60, roles=["AXButton"]), "ocr": False}, attach(), {**press("Not now", timeout=4), "optional": True},
+             text("Settings", timeout=20, assert_=True, label="local Cockpit open"),
+             press("Settings", roles=["AXButton"]), press("Rules"),
+             text("Add or change a rule", timeout=20, assert_=True, label="Rules area open"),
+             all_text("Where it is set", "Ask before a call", "Last 7 days", timeout=20),
+             shot("rules-table.png")]],
+    check=check_rules_table_in_desktop)
+
+
 CREDENTIAL_KEYS = ("password", "passwd", "client_secret")
 
 
