@@ -9,6 +9,7 @@ import {
   tasks,
 } from "../db/schema/index.ts";
 import { hasBuiltinAdminRole } from "../rbac/evaluator.ts";
+import { type MissedTaskRuns, readMissedTaskRuns } from "../scheduler/public/missed-runs.ts";
 import { isTaskGrantExpiringSoon, taskGrantStatus } from "../tasks/core/grant.ts";
 import { nextTaskStart } from "../tasks/core/schedule.ts";
 import type { Candidate } from "./attention-readers.ts";
@@ -67,6 +68,7 @@ interface Finding {
   since: Date | null;
   deadline: Date | null;
   detail: string | null;
+  missed_runs?: number;
 }
 
 const GRANT_REFUSALS: Record<string, string> = {
@@ -86,9 +88,9 @@ function candidateOf(task: TaskRow, finding: Finding): Candidate {
       kind: "task",
       subject: { kind: "task", id: task.id, name: task.name, environment: task.environment },
       reason: finding.reason,
-      trigger: null,
+      trigger: finding.missed_runs === undefined ? null : { kind: "schedule", name: null },
       cause_class: null,
-      counts: {},
+      counts: finding.missed_runs === undefined ? {} : { missed_runs: finding.missed_runs },
       since: finding.since?.toISOString() ?? null,
       deadline: finding.deadline?.toISOString() ?? null,
       detail: finding.detail,
@@ -101,6 +103,24 @@ function candidateOf(task: TaskRow, finding: Finding): Candidate {
         },
       ],
     },
+  };
+}
+
+function scheduledAndRunning(task: TaskRow): boolean {
+  return task.paused_at === null && (task.schedule_cron !== null || task.schedule_run_at !== null);
+}
+
+export function missedRunsFinding(missed: MissedTaskRuns): Finding {
+  return {
+    reason: "schedule_runs_missed",
+    class: "failing",
+    severity: "notice",
+    verb: "open",
+    permission: "task:read",
+    since: new Date(missed.since),
+    deadline: null,
+    detail: missed.reasons.join(", ") || null,
+    missed_runs: missed.count,
   };
 }
 
@@ -131,7 +151,7 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
   if (visible.length === 0) return [];
   const ids = visible.map((task) => task.id);
 
-  const [latestRuns, readyRuns, grants] = await Promise.all([
+  const [latestRuns, readyRuns, grants, missedRuns] = await Promise.all([
     db
       .selectDistinctOn([taskRuns.task_id], {
         task_id: taskRuns.task_id,
@@ -179,6 +199,11 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
           isNull(taskGrants.revoked_at),
         ),
       ),
+    readMissedTaskRuns(
+      db,
+      scope.tenant_id,
+      visible.flatMap((task) => (scheduledAndRunning(task) ? [task.id] : [])),
+    ),
   ]);
 
   const waitingConversations = latestRuns.flatMap((run) =>
@@ -232,6 +257,7 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
           )
         : null;
     const grantStatus = grant ? taskGrantStatus(grant, task.fingerprint, now) : null;
+    const missed = missedRuns.get(task.id);
 
     let finding: Finding | null = null;
     if (
@@ -311,6 +337,8 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
         deadline: grant.valid_until,
         detail: null,
       };
+    } else if (missed && scheduledAndRunning(task)) {
+      finding = missedRunsFinding(missed);
     }
     if (finding) candidates.push(candidateOf(task, finding));
   }

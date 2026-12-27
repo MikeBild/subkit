@@ -209,7 +209,7 @@ export const EVENT_CATALOG = {
       workflow_id: "00000000-0000-4000-8000-000000000002",
       duration_ms: 1234,
     },
-    actionable: NOT_ACTIONABLE,
+    actionable: (payload) => typeof readField(payload, "late_run") === "string",
     resource: pointsAt("execution", "execution_id"),
   },
   "execution.failed": {

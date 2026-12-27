@@ -1,18 +1,24 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { DriverEnum } from "../../connectors/index.ts";
-import { type Executor, withTenantScope } from "../../db/index.ts";
+import { type Executor, type ScopedTx, withTenantScope } from "../../db/index.ts";
 import {
   connectorBaseUrls,
+  effectiveApproval,
   externalPolicyView,
   httpOperation,
   lockApprovalWorkspace,
+  operationWrites,
+  type ProposalSurface,
+  readConnectorParticipation,
   readExternalPolicy,
+  ruleRowChanges,
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
-import { requireBrowserSession } from "./browser-session.ts";
-import { defineOperation, isRejection, reject } from "./index.ts";
+import { isBrowserSession, proposeApprovalChange } from "./approval-proposals.ts";
+import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
+import { readingAdministrator } from "./workspace-approvals-access.ts";
 
 const validMcpOperation = (operation: string) =>
   /^[\w.-]{1,128}$/.test(operation) ||
@@ -25,7 +31,7 @@ const validMcpOperation = (operation: string) =>
   ].includes(operation);
 const RELATIVE_HTTP_OPERATION = /^(GET|HEAD|POST|PUT|PATCH|DELETE) (\/\S*)$/;
 
-async function withConnectorUrls<R extends z.infer<typeof rule>>(
+async function withConnectorUrls<R extends z.infer<typeof ApprovalRuleRowSchema>>(
   db: Executor,
   tenant: string,
   rules: readonly R[],
@@ -54,7 +60,7 @@ async function withConnectorUrls<R extends z.infer<typeof rule>>(
 }
 const path = "/v1/workspace/approval-rules";
 const tags = ["settings"];
-const rule = z.object({
+export const ApprovalRuleRowSchema = z.object({
   class: z.literal("egress").optional(),
   area: z.enum(["workspace", ...DriverEnum.options] as const),
   connector_id: z.string().uuid().nullable(),
@@ -65,7 +71,7 @@ const output = z
   .object({
     tenant_id: z.string().uuid(),
     revision: z.number().int(),
-    rules: z.array(rule),
+    rules: z.array(ApprovalRuleRowSchema),
     areas: z.array(DriverEnum),
     catalog: z.array(
       z.object({
@@ -81,10 +87,10 @@ const output = z
     uses: z.record(z.string(), z.number().int().nonnegative()),
   })
   .openapi("WorkspaceExternalApprovals");
-const update = z.object({
+export const RulesUpdateSchema = z.object({
   expected_tenant_id: z.string().uuid(),
   revision: z.number().int().nonnegative(),
-  rules: z.array(rule).max(4096),
+  rules: z.array(ApprovalRuleRowSchema).max(4096),
   adopt: z.array(z.string().uuid()).max(4096),
 });
 type View = z.infer<typeof output>;
@@ -93,14 +99,8 @@ export const getExternalApprovals = defineOperation<null, View>({
   permission: "rbac:write",
   effect: "read",
   handler: async (scope) => {
-    if (!scope.principal) return reject.unauthorized();
-    const person = requireBrowserSession(
-      scope.principal,
-      "Workspace approvals require an administrator session",
-    );
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    if (!person.roles.includes("admin") || person.tenant_id !== scope.tenant_id)
-      return reject.status(403, "forbidden", "Tenant administrator required");
     return externalPolicyView(scope.db, scope.tenant_id);
   },
   http: {
@@ -108,98 +108,269 @@ export const getExternalApprovals = defineOperation<null, View>({
     path,
     tags,
     response: output,
+    description:
+      "Administrators read the rules with any credential: a browser session, an API key or an MCP OAuth token.",
     errors: { 403: "Administrator required" },
     toInput: () => null,
     toBody: (v) => v,
   },
 });
-export const putExternalApprovals = defineOperation<z.infer<typeof update>, View>({
+type RulesUpdate = z.infer<typeof RulesUpdateSchema>;
+type Policy = Awaited<ReturnType<typeof readExternalPolicy>>;
+type Rule = z.infer<typeof ApprovalRuleRowSchema>;
+interface ValidRulesChange {
+  readonly rules: Rule[];
+  readonly adopted: string[];
+  readonly names: ReadonlyMap<string, string>;
+}
+export interface ProposalProvenance {
+  readonly proposal_id: string;
+  readonly proposed_by: string;
+  readonly proposed_via: ProposalSurface;
+}
+
+async function validateRulesChange(
+  tx: Executor,
+  tenant: string,
+  current: Policy,
+  input: Pick<RulesUpdate, "rules" | "adopt">,
+): Promise<ValidRulesChange | Rejection> {
+  const view = await externalPolicyView(tx, tenant);
+  const rules = await withConnectorUrls(tx, tenant, input.rules);
+  for (const [i, r] of rules.entries()) {
+    if (rules.slice(0, i).some((other) => sameAction(other, r)))
+      return reject.unprocessable("Duplicate approval rule");
+    const connector = view.catalog.find((c) => c.id === r.connector_id && c.area === r.area);
+    if ((r.connector_id && !connector) || (r.operation && !connector))
+      return reject.unprocessable("Unknown approval target");
+    if (r.operation && r.area === "http") {
+      const match = /^(GET|HEAD|POST|PUT|PATCH|DELETE) (https?:\/\/\S+)$/.exec(r.operation);
+      if (
+        !match ||
+        !connector?.origin ||
+        httpOperation(connector.origin, match[1]!, match[2]!) !== r.operation
+      )
+        return reject.unprocessable("Use an exact HTTP method and URL on the connector origin.");
+    }
+    if (
+      r.operation &&
+      r.area !== "mcp" &&
+      r.area !== "http" &&
+      !connector?.operations.includes(r.operation)
+    )
+      return reject.unprocessable("Unknown driver operation");
+    if (r.operation && r.area === "mcp" && !validMcpOperation(r.operation))
+      return reject.unprocessable("Invalid MCP tool");
+  }
+  if (input.adopt.some((id) => !view.legacy.some((r) => r.id === id)))
+    return reject.unprocessable("Unknown existing resource");
+  const adopted = [...new Set([...current.adopted, ...input.adopt])];
+  if (adopted.length > 65536) return reject.unprocessable("Too many existing resources selected");
+  return { rules, adopted, names: new Map(view.catalog.map((c) => [c.id, c.name])) };
+}
+
+async function saveRulesChange(
+  tx: ScopedTx,
+  tenant: string,
+  actor_id: string,
+  current: Policy,
+  valid: ValidRulesChange,
+  adopt: readonly string[],
+  provenance?: ProposalProvenance,
+) {
+  const values = {
+    legacy_before: current.legacy_before,
+    revision: current.revision + 1,
+    rules: valid.rules,
+    adopted: valid.adopted,
+  };
+  await saveExternalPolicy(tx, tenant, values);
+  await auditAwait(
+    {
+      tenant_id: tenant,
+      actor_id,
+      actor_type: "user",
+      action: AuditAction.WORKSPACE_EXTERNAL_APPROVALS_CHANGED,
+      resource_type: "tenant",
+      resource_id: tenant,
+      result: "success",
+      before: { revision: current.revision, rules: current.rules },
+      after: { revision: values.revision, rules: values.rules, adopted: [...adopt] },
+      ...(provenance ? { metadata: { ...provenance } } : {}),
+    },
+    tx,
+  );
+  return externalPolicyView(tx, tenant);
+}
+
+export async function applyRulesProposal(
+  db: Executor,
+  tenant: string,
+  approver_id: string,
+  change: { base_revision: number; rules: readonly Rule[]; adopt: readonly string[] },
+  provenance: ProposalProvenance,
+): Promise<View | Rejection> {
+  return withTenantScope(db, tenant, async (tx) => {
+    await lockApprovalWorkspace(tx, tenant);
+    const current = await readExternalPolicy(tx, tenant);
+    if (current.revision !== change.base_revision)
+      return reject.conflict(
+        "Workspace approvals changed after this proposal. Propose the change again.",
+        { revision: current.revision, base_revision: change.base_revision },
+        "proposal_stale",
+      );
+    const valid = await validateRulesChange(tx, tenant, current, {
+      rules: [...change.rules],
+      adopt: [...change.adopt],
+    });
+    if (isRejection(valid)) return valid;
+    return saveRulesChange(tx, tenant, approver_id, current, valid, change.adopt, provenance);
+  });
+}
+
+export const putExternalApprovals = defineOperation<RulesUpdate, View>({
   id: "workspace.external_approvals.put",
   permission: "rbac:write",
   effect: "write",
   audit: AuditAction.WORKSPACE_EXTERNAL_APPROVALS_CHANGED,
   async handler(scope, input) {
-    if (!scope.principal) return reject.unauthorized();
-    const person = requireBrowserSession(
-      scope.principal,
-      "Workspace approvals require an administrator session",
-    );
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    if (!person.roles.includes("admin") || person.tenant_id !== scope.tenant_id)
-      return reject.status(403, "forbidden", "Tenant administrator required");
     const tenant = scope.tenant_id;
     if (input.expected_tenant_id !== tenant)
       return reject.conflict("The active workspace changed. Reload before saving.");
-    return withTenantScope(scope.db, tenant, async (tx) => {
+    const outcome = await withTenantScope(scope.db, tenant, async (tx) => {
       await lockApprovalWorkspace(tx, tenant);
       const current = await readExternalPolicy(tx, tenant);
       if (current.revision !== input.revision)
         return reject.conflict("Workspace approvals changed. Reload before saving.");
-      const view = await externalPolicyView(tx, tenant);
-      const rules = await withConnectorUrls(tx, tenant, input.rules);
-      for (const [i, r] of rules.entries()) {
-        if (rules.slice(0, i).some((other) => sameAction(other, r)))
-          return reject.unprocessable("Duplicate approval rule");
-        const connector = view.catalog.find((c) => c.id === r.connector_id && c.area === r.area);
-        if ((r.connector_id && !connector) || (r.operation && !connector))
-          return reject.unprocessable("Unknown approval target");
-        if (r.operation && r.area === "http") {
-          const match = /^(GET|HEAD|POST|PUT|PATCH|DELETE) (https?:\/\/\S+)$/.exec(r.operation);
-          if (
-            !match ||
-            !connector?.origin ||
-            httpOperation(connector.origin, match[1]!, match[2]!) !== r.operation
-          )
-            return reject.unprocessable(
-              "Use an exact HTTP method and URL on the connector origin.",
-            );
-        }
-        if (
-          r.operation &&
-          r.area !== "mcp" &&
-          r.area !== "http" &&
-          !connector?.operations.includes(r.operation)
-        )
-          return reject.unprocessable("Unknown driver operation");
-        if (r.operation && r.area === "mcp" && !validMcpOperation(r.operation))
-          return reject.unprocessable("Invalid MCP tool");
-      }
-      if (input.adopt.some((id) => !view.legacy.some((r) => r.id === id)))
-        return reject.unprocessable("Unknown existing resource");
-      const values = {
-        legacy_before: current.legacy_before,
-        revision: current.revision + 1,
-        rules,
-        adopted: [...new Set([...current.adopted, ...input.adopt])],
-      };
-      if (values.adopted.length > 65536)
-        return reject.unprocessable("Too many existing resources selected");
-      await saveExternalPolicy(tx, tenant, values);
-      await auditAwait(
-        {
-          tenant_id: tenant,
-          actor_id: person.id,
-          actor_type: "user",
-          action: AuditAction.WORKSPACE_EXTERNAL_APPROVALS_CHANGED,
-          resource_type: "tenant",
-          resource_id: tenant,
-          result: "success",
-          before: { revision: current.revision, rules: current.rules },
-          after: { revision: values.revision, rules: values.rules, adopted: input.adopt },
-        },
-        tx,
-      );
-      return externalPolicyView(tx, tenant);
+      const valid = await validateRulesChange(tx, tenant, current, input);
+      if (isRejection(valid)) return valid;
+      if (!isBrowserSession(person)) return { proposal: { current, valid } } as const;
+      return { view: await saveRulesChange(tx, tenant, person.id, current, valid, input.adopt) };
     });
+    if (isRejection(outcome)) return outcome;
+    if ("view" in outcome) return outcome.view;
+    const { current, valid } = outcome.proposal;
+    return proposeApprovalChange(
+      scope,
+      person,
+      {
+        kind: "rules",
+        base_revision: current.revision,
+        rules: valid.rules,
+        adopt: [...input.adopt],
+        changes: ruleRowChanges(current.rules, valid.rules),
+      },
+      valid.names,
+    );
   },
   http: {
     method: "put",
     path,
     tags,
-    body: update,
+    body: RulesUpdateSchema,
     response: output,
-    errors: { 403: "Administrator required", 409: "Stale revision", 422: "Unknown target" },
-    toInput: ({ json }) => json as z.infer<typeof update>,
+    description:
+      "From an administrator browser session the change applies at once. From an API key, an MCP OAuth token or the CLI it is validated and stored as a proposal: the answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, and nothing changes until an administrator approves it in the browser.",
+    errors: {
+      403: "Administrator required",
+      409: "Stale revision, or approval_required: the change is stored as a proposal",
+      422: "Unknown target",
+    },
+    toInput: ({ json }) => json as z.infer<typeof RulesUpdateSchema>,
+    toBody: (v) => v,
+  },
+});
+
+const effectiveQuery = z.object({
+  connector_id: z.string().uuid().describe("The connector the action runs on."),
+  operation: z
+    .string()
+    .min(1)
+    .max(2048)
+    .optional()
+    .describe(
+      "The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole.",
+    ),
+});
+const decision = z.object({
+  decided_by: z
+    .enum(["rule", "default", "not_adopted"])
+    .describe(
+      "rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).",
+    ),
+  mode: z.enum(["ask", "allow"]),
+  level: z
+    .enum(["action", "connector", "driver", "workspace"])
+    .nullable()
+    .describe("The level of the deciding row; null for the default."),
+  rule: ApprovalRuleRowSchema.nullable(),
+});
+const effectiveOutput = z
+  .object({
+    tenant_id: z.string().uuid(),
+    revision: z.number().int(),
+    target: z.object({
+      area: z.string(),
+      connector_id: z.string().uuid(),
+      operation: z.string().nullable(),
+    }),
+    operational: decision,
+    egress: decision,
+  })
+  .openapi("WorkspaceEffectiveApproval");
+type EffectiveInput = z.infer<typeof effectiveQuery>;
+export type EffectiveApprovalView = z.infer<typeof effectiveOutput>;
+
+export const getEffectiveApproval = defineOperation<EffectiveInput, EffectiveApprovalView>({
+  id: "workspace.external_approvals.effective",
+  summary: "Read which approval rule decides one connector action, and at which level",
+  permission: "rbac:write",
+  effect: "read",
+  async handler(scope, input) {
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
+    if (isRejection(person)) return person;
+    const tenant = scope.tenant_id;
+    const view = await externalPolicyView(scope.db, tenant);
+    const connector = view.catalog.find((c) => c.id === input.connector_id);
+    if (!connector) return reject.unprocessable("Unknown approval target");
+    const [target] = await withConnectorUrls(scope.db, tenant, [
+      {
+        area: connector.area as View["areas"][number],
+        connector_id: connector.id,
+        operation: input.operation ?? null,
+        mode: "ask" as const,
+      },
+    ]);
+    const operation = target?.operation ?? null;
+    const policy = await readExternalPolicy(scope.db, tenant);
+    const participation = await readConnectorParticipation(scope.db, tenant, policy, connector.id);
+    if (!participation) return reject.unprocessable("Unknown approval target");
+    const decided = effectiveApproval(
+      policy.rules,
+      { area: connector.area, connector_id: connector.id, operation },
+      operationWrites(connector.area, operation),
+      participation,
+    );
+    return {
+      tenant_id: tenant,
+      revision: policy.revision,
+      target: { area: connector.area, connector_id: connector.id, operation },
+      operational: decided.operational,
+      egress: decided.egress,
+    };
+  },
+  http: {
+    method: "get",
+    path: `${path}/effective`,
+    tags,
+    query: effectiveQuery,
+    response: effectiveOutput,
+    description:
+      "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs. A connector that existed before the rules were first saved and was not adopted follows the default for the operational class (`decided_by: not_adopted`).",
+    errors: { 403: "Administrator required", 422: "Unknown target" },
+    toInput: ({ query }) => query as EffectiveInput,
     toBody: (v) => v,
   },
 });

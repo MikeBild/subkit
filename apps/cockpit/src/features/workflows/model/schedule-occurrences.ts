@@ -36,6 +36,10 @@ const REASON_KEYS: Record<string, TranslationKey> = {
   grant_required: "scheduleHistory.reason.grant_required",
   grant_expired: "scheduleHistory.reason.grant_expired",
   previous_run_active: "scheduleHistory.reason.previous_run_active",
+  grant_exhausted: "scheduleHistory.reason.grant_exhausted",
+  grant_fingerprint_mismatch: "scheduleHistory.reason.grant_fingerprint_mismatch",
+  owner_unavailable: "scheduleHistory.reason.owner_unavailable",
+  ai_access_missing: "scheduleHistory.reason.ai_access_missing",
 };
 
 export function occurrenceTone(state: ScheduleOccurrence["state"]): Tone {
