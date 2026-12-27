@@ -46,7 +46,7 @@ const en = {
     device_sensitive: "Payments, sending and new accounts on a device",
   },
   reasonExternalDefault:
-    "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
+    "No “Don’t ask” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
   reasonAskFirst:
     "“Ask before writing” is on for you. It applies to every write, even when the workspace allows requests without asking.",
   egressTitle: "Review external data access",
@@ -228,7 +228,7 @@ const de: typeof en = {
     device_sensitive: "Zahlungen, Senden und neue Konten auf einem Gerät",
   },
   reasonExternalDefault:
-    "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
+    "Für diese Anfrage gilt keine Regel „Nicht fragen“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
   reasonAskFirst:
     "Bei dir ist „Vor dem Schreiben fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
   egressTitle: "Externen Datenzugriff prüfen",
