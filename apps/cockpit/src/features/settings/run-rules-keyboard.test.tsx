@@ -72,7 +72,6 @@ test("edge: many targets: '+n more' keeps keyboard focus and toggles the full li
     expect(controls).toBeTruthy();
     expect(document.getElementById(String(controls))?.textContent).toContain(TARGETS[0]);
 
-    // Tabbing onto the control must leave it in place and focused.
     await act(async () => {
       more()?.focus();
     });
@@ -80,7 +79,6 @@ test("edge: many targets: '+n more' keeps keyboard focus and toggles the full li
     expect(document.activeElement).toBe(more());
     expect(document.activeElement?.tagName).toBe("BUTTON");
 
-    // Enter / click opens the full list; focus stays on the same control.
     await act(async () => {
       more()?.click();
     });
@@ -93,7 +91,6 @@ test("edge: many targets: '+n more' keeps keyboard focus and toggles the full li
       "Show fewer targets of Run · Fan out · version 1",
     );
 
-    // A second activation collapses the list again.
     await act(async () => {
       more()?.click();
     });
