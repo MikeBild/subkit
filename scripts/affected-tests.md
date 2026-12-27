@@ -1,8 +1,8 @@
 # Affected-test selection
 
-`bun scripts/affected-tests.ts [--list] [--depth <n>] [--workers <n>] [<git-range>]` runs the
+`bun scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>]` runs the
 test files a change can break. The factory's `affected` check in `.factory/setup.json` runs it
-with `--depth 2` against `FETCH_HEAD...HEAD`.
+with `--depth 2 --direct-from 800` against `FETCH_HEAD...HEAD`.
 
 ## What is selected
 
@@ -46,6 +46,16 @@ have thousands of transitive runtime importers. At depth 3 a change to them sele
 files than a 60-minute factory build can run (about 35 files per minute with 8 workers); depth 2
 keeps the direct importers and their importers, which is where a change in behaviour shows first.
 Deeper dependents are covered by the nightly full suite (`.github/workflows/full-suite.yml`).
+
+## Wide changes: `--direct-from 800`
+
+A change to shared entry points can select more files at depth 2 than a factory run has time for:
+1357 files took 82 minutes, and an acceptance run ends after 120 minutes with all other checks.
+From 800 selected files on, the script selects again with depth 1: changed and colocated tests,
+direct importers and tests that read a changed file as text. It prints `WIDE <n> affected test
+file(s)` on stderr. The nightly full suite covers the rest. For a wide change, open a pull request
+from its branch before the merge: `pr-check` runs depth 3 in eight shards and compares failures
+with the base commit.
 
 ## Docker-only tests
 

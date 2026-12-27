@@ -15,6 +15,7 @@ import {
   type RunOutcome,
   runPool,
   selectRuntimeAffected,
+  selectWithinBudget,
   summarize,
 } from "../apps/engine/scripts/audit/import-graph.ts";
 import { runAffectedTest } from "./lib/affected-test-run.ts";
@@ -66,7 +67,7 @@ const args = parseAffectedArgs(process.argv.slice(2), process.env);
 if ("error" in args) {
   console.error(args.error);
   console.error(
-    "usage: bun run scripts/affected-tests.ts [--list] [--depth <n>] [--workers <n>] [<git-range>]",
+    "usage: bun run scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>]",
   );
   process.exit(2);
 }
@@ -81,14 +82,23 @@ const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).fi
   (f) => SOURCE.test(f) && ROOTS.test(f) && !SKIPPED.test(f) && exists(f),
 );
 const reverse = buildAffectedGraph(files, readText, aliasScopes(), exists);
-const selection = selectRuntimeAffected({
-  changed,
-  testFiles: files.filter(isTestFile),
-  reverse,
-  depth: args.depth ?? Number.POSITIVE_INFINITY,
-  testText: (test) => readText(test) ?? "",
-  exists,
-});
+const { selection, depth, wide } = selectWithinBudget(
+  (levels) =>
+    selectRuntimeAffected({
+      changed,
+      testFiles: files.filter(isTestFile),
+      reverse,
+      depth: levels,
+      testText: (test) => readText(test) ?? "",
+      exists,
+    }),
+  args.depth ?? Number.POSITIVE_INFINITY,
+  args.directFrom,
+);
+if (wide !== null)
+  console.error(
+    `WIDE ${wide} affected test file(s): running the ${selection.tests.length} direct one(s), the nightly full suite covers the rest`,
+  );
 
 function dockerResponds(): boolean {
   try {
@@ -114,7 +124,7 @@ if (run.length === 0) {
   process.exit(0);
 }
 console.log(
-  `${run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
+  `${run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${Number.isFinite(depth) ? `depth ${depth}` : "full dependency graph"}`,
 );
 const outcomes = await runPool(run, args.workers, runTest);
 const summary = summarize(outcomes);
