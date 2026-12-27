@@ -7,10 +7,12 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** A public connector in test, no open final-run card, an MCP client with a personal key.  
 **When:** Call promote_connector over MCP, then confirm the request in the Cockpit.  
 **Read back through:** MCP, Cockpit and independent HTTP readback  
-**Status:** spec only, waiting for a harness · Target 14.11.1 (standalone promote_connector keeps asking)
+**Status:** automated · suite `launcher-qa14502-mcp`
 
 **Then (acceptance criteria):**
 
 1. The MCP response says that a confirmation is required and contains an approval link
 2. Before the confirmation the connector exists only in test
 3. After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed
+
+Harness: [`qa/mcp/qa14502/cases.mjs`](../../../qa/mcp/qa14502/cases.mjs)
