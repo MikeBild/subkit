@@ -43,11 +43,19 @@ discovery lists fewer tools than admin mode and none of the case's admin-only to
    reader's `GET /v1/knowledge-sources/{id}` then answers 200 with the same ID and the previous
    name. The rename is never approved or confirmed.
 
-Observed on the pin `v14.19.0-main.d516cf459244`: journey 2 passes. Journey 1 fails:
-`run_workflow` answers `needs_confirm` (guard `write_gate`, `approval_url` null) and creates no
-execution, although the version is published and the same authority runs it over
-`POST /v1/executions`. The journey is `known-failing` with that defect in `reason`.
+Setup order: runtime settings apply on the Engine's config tick (about one second after the PUT),
+and approval links are built from `server.public_base_url`. After setting it, the journey polls
+`/.well-known/oauth-protected-resource` (up to 20 s) until it names `<QA_BASE>/mcp`, and only then
+opens any MCP session (`awaitPublicOrigin` in `cases.mjs`). Without that wait, envelopes came back
+without an approval link depending on timing (acceptance round 1).
+
+Observed on main@ec3e98f2f (local release `v14.19.0-main.e05220dea627`) after the wait: journey 2
+passes. Journey 1 fails: `run_workflow` answers `needs_confirm` (guard `write_gate`, scope
+`builtin`, with an approval link and a `tool_call_id`) and creates no execution, although the
+transform writes nothing and its version is published with an approved authority. The journey is
+`known-failing` with that defect in `reason`.
 
 Tests: `qa/runner/qa14499.test.mjs` (catalog registration, an in-memory Engine with one fault per
-documented behaviour, independence of the reader, blocked on an unreachable Engine) and
+documented behaviour, independence of the reader, blocked on an unreachable Engine, the public
+origin wait and its place before the first MCP call) and
 `qa/runner/qa14499-prerequisites.test.ts` (exit 77 and blocked receipts without database or storage).
