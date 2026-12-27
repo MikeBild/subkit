@@ -6950,6 +6950,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14499-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14499/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-operator-invoke-and-verify-execution",
+        "mcp-operator-verify-pending-knowledge-change"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14492-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -36274,13 +36291,19 @@
       "goal": "Run a workflow from MCP and verify the resulting execution across interfaces",
       "given": "Synthetic user-owned credential and isolated tenant with the documented admin-mode override. Default product-mode discovery does not expose the same tools.",
       "action": "Invoke the published synthetic transform via MCP. Discover exactly one new execution and independently confirm matching execution and workflow IDs and succeeded state over MCP and HTTP.",
-      "expected": "Ein MCP-Aufruf erzeugt genau eine erfolgreiche Ausführung des ausgewählten Workflows. MCP und HTTP liefern dieselben Ausführungs- und Workflow-IDs.",
-      "readback": "Der Transformationsaufruf lieferte eine Zahl. MCP und HTTP zeigten für die Ausführung d3a4b860-c52e-42fd-ace4-ac54c6dbf422 des Workflows af441b47-3a2f-46af-8f18-b2b7f849f583 jeweils „succeeded“.",
+      "expected": "One MCP call creates exactly one successful execution of the selected workflow. MCP and HTTP return the same execution and workflow IDs.",
+      "readback": "The transform call returned a number. MCP and HTTP both showed execution d3a4b860-c52e-42fd-ace4-ac54c6dbf422 of workflow af441b47-3a2f-46af-8f18-b2b7f849f583 as \"succeeded\".",
       "channel": "Released MCP and public HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/mcp/qa14499/journey.mjs",
+        "line": 1
+      },
+      "status": "known-failing",
+      "reason": "One MCP run_workflow call on the published synthetic transform creates no execution. The independent HTTP read of the workflow shows its version current with an approved dev execution authority that is ready for a new run, yet run_workflow (workflow qa14499-synthetic-transform, environment dev) from the admin-mode operator (credential scope mcp:admin) answers status needs_confirm with reason class guard, rule write_gate, and approval_url null, so no person can even allow the run; list_executions over MCP and GET /v1/executions?workflow_id= over HTTP show no new execution. The same answer comes in product mode and for the workflow's own publisher. The documentation says run_workflow starts a saved workflow and a short run answers right away (apps/engine/src/http/reference/mcp-clients.en.md, \"Read, run, write\"), and the same version runs to succeeded through POST /v1/executions with that authority. Observed on main@d516cf459 with the release v14.19.0-main.d516cf459244.",
       "criteria": [
-        "Ein MCP-Aufruf erzeugt genau eine erfolgreiche Ausführung des ausgewählten Workflows. MCP und HTTP liefern dieselben Ausführungs- und Workflow-IDs."
-      ]
+        "One MCP call creates exactly one successful execution of the selected workflow. MCP and HTTP return the same execution and workflow IDs."
+      ],
+      "suite": "launcher-qa14499-mcp"
     },
     {
       "id": "mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies",
@@ -36329,13 +36352,18 @@
       "goal": "Verify that a proposed MCP knowledge rename has no effect before confirmation",
       "given": "Synthetic user-owned credential and isolated tenant with the documented admin-mode override. Default product-mode discovery does not expose the same tools.",
       "action": "Request a rename through MCP, observe the confirmation envelope and read the unchanged name independently over HTTP. Completion and approval were outside the scope.",
-      "expected": "Die Umbenennung fordert eine Bestätigung an. Solange sie aussteht, liefert ein unabhängiger HTTP-Abruf unter derselben Quellen-ID den bisherigen Namen.",
-      "readback": "MCP gab für die Umbenennung eine Bestätigungsanforderung zurück. Die unabhängige HTTP-Abfrage der Quelle fd7e2de6-0f51-4271-846f-03e90cd14205 lieferte Status 200 und bestätigte den ursprünglichen Namen. Eine spätere Freigabe war außerhalb dieses Falls.",
+      "expected": "The rename requests a confirmation. While the confirmation is pending, an independent HTTP read under the same source ID returns the previous name.",
+      "readback": "MCP returned a confirmation request for the rename. The independent HTTP read of source fd7e2de6-0f51-4271-846f-03e90cd14205 answered status 200 and confirmed the original name. A later approval was outside the scope of this case.",
       "channel": "Released MCP and public HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/mcp/qa14499/journey.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Die Umbenennung fordert eine Bestätigung an. Solange sie aussteht, liefert ein unabhängiger HTTP-Abruf unter derselben Quellen-ID den bisherigen Namen."
-      ]
+        "The rename requests a confirmation. While the confirmation is pending, an independent HTTP read under the same source ID returns the previous name."
+      ],
+      "suite": "launcher-qa14499-mcp"
     },
     {
       "id": "mcp-product-doc-search-bounds-snippets-and-result-count",
