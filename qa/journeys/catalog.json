@@ -7086,6 +7086,24 @@
         "execution-history-search-reopens-run-after-workflow-display-rename"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14502-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14502/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "persona-cli-mcp-reader",
+        "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
+        "chat-first-19-standalone-promote-outside-an-approval-asks"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -37898,13 +37916,14 @@
       "readback": "Both public surfaces return the identical execution ID, workflow ID and succeeded state.",
       "channel": "Released CLI and MCP over HTTP",
       "source": {
-        "path": "qa/personas/journeys.mjs",
-        "line": 286
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Both surfaces identify the same successful execution. Neither client returns a different execution or workflow."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
@@ -37917,13 +37936,14 @@
       "readback": "Each surface reported 0.40 USD saved and a cost of 1.00 USD on the cached call. The uncached HTTP control cost 1.40 USD, without savings.",
       "channel": "Signed Engine HTTP and CLI and HTTP MCP",
       "source": {
-        "path": "qa/usage-series/journey.mjs",
-        "line": 230
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "chat-first-01-first-turn-github-starter-saved-and-run",
@@ -38807,7 +38827,7 @@
       "expected": "The call returns that a confirmation is required, with an approval link. The connector stays in test until a person confirms.",
       "readback": "MCP response; connectors per environment and audit over an independent API key.",
       "channel": "MCP, Cockpit and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -38815,7 +38835,11 @@
         "Before the confirmation the connector exists only in test",
         "After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed"
       ],
-      "reason": "Target 14.11.1 (standalone promote_connector keeps asking)"
+      "suite": "launcher-qa14502-mcp",
+      "source": {
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
+      }
     },
     {
       "id": "chat-composer-writable-after-seeded-reference-turn",
