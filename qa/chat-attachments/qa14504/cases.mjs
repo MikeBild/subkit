@@ -22,7 +22,7 @@ export const readers = ['reader'];
 const threads = '/v1/conversations';
 const filename = 'dispatch.txt';
 // Two different bodies behind the same file name.
-const bodies = [Buffer.from('Route North · 1 · Zürich\n'), Buffer.from('Route South · 2 · 東京\n')];
+const bodies = [Buffer.from('Route North · 1 · São Paulo\n'), Buffer.from('Route South · 2 · 東京\n')];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const link = row => ({id: row.id, slug: row.slug, filename: row.filename});
 const reply = response => ({http: response.status, code: response.body?.code ?? null});
