@@ -499,7 +499,13 @@ for (const locale of ["de", "en"] as const) {
       reason: "ask_before_writing",
       approval_class: null,
       environment_bound: true,
-      target: { kind: "workflow", id: null, name: null, slug: "qa14499-synthetic-transform" },
+      target: {
+        kind: "workflow",
+        id: null,
+        name: null,
+        slug: "qa14499-synthetic-transform",
+        environment: "dev",
+      },
       inputs: [],
       omitted_inputs: 0,
       authority_change: {
