@@ -1,3 +1,7 @@
+import {
+  isOAuthClientRejectedReason,
+  OAUTH_CLIENT_REPLACED_REASON,
+} from "@shared/oauth-client-rejection.ts";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   type CatalogGroupBy,
@@ -32,6 +36,7 @@ import {
   isCircuitOpenBlocking as isCircuitOpenBlockingAt,
   mcpAuthConsistencyIssue,
   metadataPatchOf,
+  oauthClientChanged,
   oauthScopeOf,
   sftpAuthConsistencyIssue,
   signedJwtAuthConfigIssue,
@@ -804,6 +809,15 @@ export async function updateConnectorOutcome(
       set.needs_reauth = true;
       set.auth_failed_at = new Date();
       set.auth_failed_reason = "oauth scope changed — sign in again to grant it";
+    }
+    if (
+      set.config !== undefined &&
+      prior.needs_reauth &&
+      isOAuthClientRejectedReason(prior.auth_failed_reason) &&
+      oauthClientChanged(prior.config, set.config)
+    ) {
+      set.auth_failed_at = new Date();
+      set.auth_failed_reason = OAUTH_CLIENT_REPLACED_REASON;
     }
     const [row] = await tx.update(connectors).set(set).where(eq(connectors.id, id)).returning();
     if (!row) return connectorWriteAccepted(null);

@@ -1,3 +1,4 @@
+import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
 import { sql } from "drizzle-orm";
 import { type Actor, auditActor } from "../audit/actor.ts";
 import { auditAwait } from "../audit/audit.ts";
@@ -314,6 +315,13 @@ type ReauthConnector = Pick<
   "id" | "slug" | "driver" | "auth_type" | "config" | "template_snapshot"
 >;
 
+function connectorPageUrl(connector_id: string): string | null {
+  const redirect_uri = buildOAuthRedirectUri();
+  if (!redirect_uri) return null;
+  const origin = redirect_uri.slice(0, -OAUTH_CALLBACK_PATH.length);
+  return `${origin}/cockpit/connectors/${encodeURIComponent(connector_id)}`;
+}
+
 export function buildReauthUrl(connector: ReauthConnector): {
   method: "oauth2" | "portal_setup";
   reauth_url: string | null;
@@ -357,14 +365,15 @@ export async function flagConnectorAuthFailure(
       opts.reason,
     );
     if (transitioned) {
-      const reauth = buildReauthUrl(connector);
       await emitConnectorAuthFailed(tx, {
         tenant_id: connector.tenant_id,
         connector_id: connector.id,
         connector_slug: connector.slug,
         workflow_id: opts.workflow_id ?? null,
         reason: opts.reason,
-        reauth_url: reauth.reauth_url,
+        reauth_url: isOAuthClientRejectedReason(opts.reason)
+          ? connectorPageUrl(connector.id)
+          : buildReauthUrl(connector).reauth_url,
       });
     }
     return { transitioned };

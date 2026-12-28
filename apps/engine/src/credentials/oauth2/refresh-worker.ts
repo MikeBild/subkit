@@ -1,3 +1,8 @@
+import {
+  isOAuthClientRejectedCode,
+  OAUTH_REFRESH_TOKEN_REJECTED_REASON,
+  oauthClientRejectedReason,
+} from "@shared/oauth-client-rejection.ts";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Job, PgBoss } from "pg-boss";
 import { auditAwait } from "../../audit/audit.ts";
@@ -32,6 +37,16 @@ export interface OAuthRefreshDependencies {
     provider: string;
     refresh_token: string;
   }): Promise<Record<string, unknown>>;
+}
+
+export function refreshRefusalReason(err: unknown): string {
+  const code =
+    err !== null && typeof err === "object" && "error" in err
+      ? (err as { error: unknown }).error
+      : null;
+  return isOAuthClientRejectedCode(code)
+    ? oauthClientRejectedReason(code)
+    : OAUTH_REFRESH_TOKEN_REJECTED_REASON;
 }
 
 export async function refreshIfStale(
@@ -314,7 +329,7 @@ export async function refreshIfStale(
         const connector = await getConnector(tenant_id, connectorId, tx);
         if (connector) {
           await flagConnectorAuthFailure(tx, connector, {
-            reason: "oauth2 refresh token rejected by the IdP",
+            reason: refreshRefusalReason(err),
           });
         }
       });

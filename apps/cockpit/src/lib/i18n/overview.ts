@@ -108,6 +108,7 @@ export const overviewEn = {
   "overview.reason.patch_proposed": "A fix for {subject} is ready to review",
   "overview.reason.patch_proposedCount": "{count} fixes for {subject} are ready to review",
   "overview.reason.needs_reauth": "{subject} needs a new sign-in",
+  "overview.reason.oauth_client_rejected": "The provider no longer accepts the app of {subject}",
   "overview.reason.needs_update": "{subject} needs an update",
   "overview.reason.degraded": "{subject} works only in part",
   "overview.reason.unhealthy": "{subject} is broken",
@@ -305,6 +306,8 @@ export const overviewEn = {
   "overview.short.patch_proposed.one": "1 fix proposed",
   "overview.short.patch_proposed.other": "{count} fixes proposed",
   "overview.short.needs_reauth": "Workflows cannot run until it signs in again",
+  "overview.short.oauth_client_rejected":
+    "Signing in again does not help: enter the client ID and secret of a valid app",
   "overview.short.needs_update": "Point the connector at the new address",
   "overview.short.endpoint_retiring": "Endpoint retires on {date}",
   "overview.short.endpoint_retiringUndated": "The vendor announced the endpoint’s retirement",
@@ -496,6 +499,8 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.reason.patch_proposedCount":
     "Für {subject} liegen {count} Korrekturen zur Prüfung bereit",
   "overview.reason.needs_reauth": "{subject} braucht eine neue Anmeldung",
+  "overview.reason.oauth_client_rejected":
+    "Der Anbieter akzeptiert die App von {subject} nicht mehr",
   "overview.reason.needs_update": "{subject} braucht eine Aktualisierung",
   "overview.reason.degraded": "{subject} arbeitet nur eingeschränkt",
   "overview.reason.unhealthy": "{subject} ist gestört",
@@ -695,6 +700,8 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.patch_proposed.one": "1 Korrektur vorgeschlagen",
   "overview.short.patch_proposed.other": "{count} Korrekturen vorgeschlagen",
   "overview.short.needs_reauth": "Workflows laufen erst nach erneuter Anmeldung",
+  "overview.short.oauth_client_rejected":
+    "Neu anmelden hilft nicht: Client-ID und Client-Secret einer gültigen App eintragen",
   "overview.short.needs_update": "Konnektor auf die neue Adresse umstellen",
   "overview.short.endpoint_retiring": "Endpunkt wird am {date} abgeschaltet",
   "overview.short.endpoint_retiringUndated":

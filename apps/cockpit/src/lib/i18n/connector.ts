@@ -55,6 +55,8 @@ export const connectorEn = {
   "connectorCredentials.renewFailed": "The sign-in could not be started.",
   "connectorCredentials.renewAtProvider":
     "The provider refuses the stored sign-in. “Sign in again” takes you to the provider and back here.",
+  "connectorCredentials.clientRejected":
+    "Signing in again does not help: the provider no longer accepts this app. Enter the client ID and client secret of a valid app, then sign in.",
   "connectorCredentials.lostReadOnly":
     "The stored sign-in is refused. Signing in again takes the right to change this connector.",
   "connectorCredentials.signIn": "Sign in",
@@ -166,6 +168,10 @@ export const connectorEn = {
   "connectorStrip.line.expired.other": "{count} workflows cannot run",
   "connectorStrip.line.notSignedIn": "Without a sign-in no workflow can use this connector",
   "connectorStrip.state.expired": "Sign-in expired",
+  "connectorStrip.state.clientRejected": "Provider no longer accepts the app",
+  "connectorStrip.line.clientRejected":
+    "The provider no longer accepts the app SubKit signs in with, so signing in again does not help. Enter the client ID and client secret of a valid app, then sign in.",
+  "connectorStrip.action.enterClient": "Enter client ID and secret",
   "connectorStrip.state.off": "Switched off",
   "connectorStrip.state.unreachable": "Not reachable",
   "connectorStrip.state.unverified": "Connected · sign-in not verified",
@@ -418,6 +424,8 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorCredentials.renewFailed": "Die Anmeldung konnte nicht gestartet werden.",
   "connectorCredentials.renewAtProvider":
     "Der Anbieter lehnt die gespeicherte Anmeldung ab. „Neu anmelden“ führt zum Anbieter und wieder hierher.",
+  "connectorCredentials.clientRejected":
+    "Neu anmelden hilft nicht: Der Anbieter akzeptiert diese App nicht mehr. Trag die Client-ID und das Client-Secret einer gültigen App ein und melde dich dann an.",
   "connectorCredentials.lostReadOnly":
     "Die gespeicherte Anmeldung wird abgelehnt. Neu anmelden darf, wer diesen Konnektor ändern darf.",
   "connectorCredentials.signIn": "Anmelden",
@@ -532,6 +540,10 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.line.expired.other": "{count} Workflows können nicht laufen",
   "connectorStrip.line.notSignedIn": "Ohne Anmeldung kann kein Workflow diesen Konnektor nutzen",
   "connectorStrip.state.expired": "Anmeldung abgelaufen",
+  "connectorStrip.state.clientRejected": "Anbieter akzeptiert die App nicht mehr",
+  "connectorStrip.line.clientRejected":
+    "Der Anbieter akzeptiert die App nicht mehr, mit der sich SubKit anmeldet. Neu anmelden hilft deshalb nicht. Trag die Client-ID und das Client-Secret einer gültigen App ein und melde dich dann an.",
+  "connectorStrip.action.enterClient": "Client-ID und Client-Secret eintragen",
   "connectorStrip.state.off": "Ausgeschaltet",
   "connectorStrip.state.unreachable": "Nicht erreichbar",
   "connectorStrip.state.unverified": "Verbunden · Anmeldung nicht geprüft",

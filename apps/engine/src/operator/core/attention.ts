@@ -55,6 +55,7 @@ export const ATTENTION_REASONS = [
   "failing",
   "patch_proposed",
   "needs_reauth",
+  "oauth_client_rejected",
   "needs_update",
   "degraded",
   "unhealthy",

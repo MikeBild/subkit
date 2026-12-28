@@ -92,6 +92,24 @@ export function oauthScopeOf(config: unknown): string | null {
   return typeof scope === "string" && scope.trim() ? scope.trim() : null;
 }
 
+function oauthClientField(config: unknown, field: "client_id" | "client_secret"): string | null {
+  if (!config || typeof config !== "object") return null;
+  const oauth = (config as Record<string, unknown>).oauth;
+  if (!oauth || typeof oauth !== "object") return null;
+  const value = (oauth as Record<string, unknown>)[field];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function oauthClientChanged(prior: unknown, next: unknown): boolean {
+  const client_id = oauthClientField(next, "client_id");
+  const client_secret = oauthClientField(next, "client_secret");
+  if (client_id === null && client_secret === null) return false;
+  return (
+    client_id !== oauthClientField(prior, "client_id") ||
+    client_secret !== oauthClientField(prior, "client_secret")
+  );
+}
+
 export function templateWasRebound(
   currentTemplateSlug: string | null | undefined,
   requestedTemplateSlug: string | null | undefined,

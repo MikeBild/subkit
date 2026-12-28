@@ -249,6 +249,7 @@ const FIRST_SIGN_IN_HINTS: Record<Renewable, TranslationKey> = {
 
 export function signInLine(state: ConnectorAuthState, way: RenewalWay): TranslationKey | null {
   if (state === "expired") return way ? RENEWAL_HINTS[way] : "connectorCredentials.lostReadOnly";
+  if (state === "client_rejected") return "connectorCredentials.clientRejected";
   if (state === "credentials_missing")
     return way ? FIRST_SIGN_IN_HINTS[way] : "connectors.auth.credentialsMissingHint";
   if (state === "unproven") return "connectors.auth.unprovenHint";

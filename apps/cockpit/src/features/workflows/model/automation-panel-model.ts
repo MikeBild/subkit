@@ -196,11 +196,11 @@ export function waitingConnectorFor(
     );
     if (!record) continue;
     const state = connectorAuthState(record);
-    if (state === "expired" || state === "credentials_missing")
+    if (state === "expired" || state === "client_rejected" || state === "credentials_missing")
       return {
         id: record.id,
         name: record.display_name,
-        state: state === "expired" ? "expired" : "missing",
+        state: state === "credentials_missing" ? "missing" : "expired",
       };
   }
   return null;

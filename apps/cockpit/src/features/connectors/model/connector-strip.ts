@@ -9,6 +9,7 @@ import { connectorRetirement, type Retirement } from "./connector-retirement";
 
 export type ConnectorStripKind =
   | "signInFailed"
+  | "clientRejected"
   | "expired"
   | "off"
   | "unreachable"
@@ -28,6 +29,7 @@ export type ConnectorStripKind =
 export type ConnectorStripAction =
   | { kind: "retry"; way: Exclude<RenewalWay, null> }
   | { kind: "renew"; way: Exclude<RenewalWay, null> }
+  | { kind: "client" }
   | { kind: "enable" }
   | { kind: "recheck" }
   | { kind: "complete"; way: Exclude<RenewalWay, null>; first: boolean };
@@ -54,6 +56,7 @@ export interface ConnectorStripInput {
 
 export const CONNECTOR_STRIP_KEYS: Record<ConnectorStripKind, TranslationKey> = {
   signInFailed: "connectorStrip.state.signInFailed",
+  clientRejected: "connectorStrip.state.clientRejected",
   expired: "connectorStrip.state.expired",
   off: "connectorStrip.state.off",
   unreachable: "connectorStrip.state.unreachable",
@@ -77,6 +80,8 @@ export function connectorStripActionKey(action: ConnectorStripAction): Translati
       return "connectorStrip.action.signInAgain";
     case "renew":
       return "connectorCredentials.renew";
+    case "client":
+      return "connectorStrip.action.enterClient";
     case "enable":
       return "connectorState.enable";
     case "recheck":
@@ -97,6 +102,12 @@ export function connectorStrip(input: ConnectorStripInput): ConnectorStrip {
       kind: "signInFailed",
       action: input.way ? { kind: "retry", way: input.way } : null,
     });
+  if (input.auth === "client_rejected")
+    candidates.push({
+      kind: "clientRejected",
+      action: input.rights.write ? { kind: "client" } : null,
+    });
+  const signInLost = input.auth === "expired" || input.auth === "client_rejected";
   if (input.auth === "expired")
     candidates.push({
       kind: "expired",
@@ -105,8 +116,7 @@ export function connectorStrip(input: ConnectorStripInput): ConnectorStrip {
   if (!input.enabled)
     candidates.push({ kind: "off", action: input.rights.write ? { kind: "enable" } : null });
   const unverified = input.probe !== null && !input.probe.ok && input.probe.unverified === true;
-  const unreachable =
-    input.probe !== null && !input.probe.ok && !unverified && input.auth !== "expired";
+  const unreachable = input.probe !== null && !input.probe.ok && !unverified && !signInLost;
   if (unreachable)
     candidates.push({
       kind: "unreachable",
@@ -118,8 +128,8 @@ export function connectorStrip(input: ConnectorStripInput): ConnectorStrip {
       kind: "limited",
       action: input.rights.test ? { kind: "recheck" } : null,
     });
-  if (unverified && input.auth !== "expired") candidates.push({ kind: "unverified", action: null });
-  if (input.probe?.ok && input.probe.warningOnly && input.auth !== "expired")
+  if (unverified && !signInLost) candidates.push({ kind: "unverified", action: null });
+  if (input.probe?.ok && input.probe.warningOnly && !signInLost)
     candidates.push({ kind: "reachable", action: null });
   if (input.auth === "credentials_missing" || input.missingScopes > 0)
     candidates.push({
@@ -133,6 +143,7 @@ export function connectorStrip(input: ConnectorStripInput): ConnectorStrip {
   if (top) {
     const tone =
       top.kind === "signInFailed" ||
+      top.kind === "clientRejected" ||
       top.kind === "expired" ||
       top.kind === "unreachable" ||
       top.kind === "gone"

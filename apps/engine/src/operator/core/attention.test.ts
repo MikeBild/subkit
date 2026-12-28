@@ -81,6 +81,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "failing",
     "patch_proposed",
     "needs_reauth",
+    "oauth_client_rejected",
     "needs_update",
     "degraded",
     "unhealthy",

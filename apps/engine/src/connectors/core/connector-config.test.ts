@@ -9,6 +9,7 @@ import {
   mcpAuthConsistencyIssue,
   mcpTrustedTools,
   metadataPatchOf,
+  oauthClientChanged,
   oauthScopeOf,
   sftpAuthConsistencyIssue,
   signedJwtAuthConfigIssue,
@@ -225,4 +226,15 @@ test("half-open circuits admit probes even while the previous opening is recent"
       11,
     ),
   ).toBe(false);
+});
+
+test("bug #1746: a new OAuth client is told apart from an unchanged one", () => {
+  const prior = { oauth: { client_id: "old", client_secret: "old-secret", scope: "read" } };
+  expect(oauthClientChanged(prior, { oauth: { client_id: "new", client_secret: "s" } })).toBe(true);
+  expect(oauthClientChanged(prior, { oauth: { client_id: "old", client_secret: "new" } })).toBe(
+    true,
+  );
+  expect(oauthClientChanged(prior, { oauth: { ...prior.oauth, scope: "write" } })).toBe(false);
+  expect(oauthClientChanged(prior, { oauth: {} })).toBe(false);
+  expect(oauthClientChanged(prior, null)).toBe(false);
 });

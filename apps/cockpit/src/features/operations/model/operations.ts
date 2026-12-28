@@ -103,6 +103,7 @@ const NEED_VISUAL: Record<AttentionReason, { tone: Tone; icon: NeedIcon }> = {
   failing: { tone: "danger", icon: "failed" },
   patch_proposed: { tone: "info", icon: "proposal" },
   needs_reauth: { tone: "danger", icon: "connector" },
+  oauth_client_rejected: { tone: "danger", icon: "connector" },
   needs_update: { tone: "warning", icon: "connector" },
   degraded: { tone: "warning", icon: "connector" },
   unhealthy: { tone: "danger", icon: "connector" },

@@ -287,6 +287,10 @@ const MESSAGES = {
     de: "Der verbundene Dienst verlangt eine neue Anmeldung.",
     en: "The connected service asks for a new sign-in.",
   },
+  "notify.reason.oauth_client_rejected": {
+    de: "Der Anbieter akzeptiert die App nicht mehr. Neu anmelden hilft nicht: Trag die Client-ID und das Client-Secret einer gültigen App ein.",
+    en: "The provider no longer accepts the app. Signing in again does not help: enter the client ID and client secret of a valid app.",
+  },
   "notify.reason.needs_update": {
     de: "Der Konnektor braucht eine Aktualisierung.",
     en: "The connector needs an update.",

@@ -254,6 +254,7 @@ export function ConnectorPage({
       health_state: text(record, "health_state"),
       needs_reauth: record.needs_reauth === true,
       auth_failed_at: text(record, "auth_failed_at"),
+      auth_failed_reason: text(record, "auth_failed_reason"),
     },
     probe.data && !probe.data.warning_only
       ? {
@@ -309,6 +310,8 @@ export function ConnectorPage({
         return enable.mutate(undefined);
       case "recheck":
         return runTest();
+      case "client":
+        return setEditing(true);
       case "retry":
       case "renew":
       case "complete":
@@ -349,6 +352,7 @@ export function ConnectorPage({
           .filter(Boolean)
           .join(" · ") || null
       );
+    if (strip.kind === "clientRejected") return t("connectorStrip.line.clientRejected");
     if (strip.kind === "notSignedIn") return t("connectorStrip.line.notSignedIn");
     if (strip.kind === "reachable") return t("connectorStrip.line.reachable");
     if (strip.kind === "unverified") return t("connectorStrip.line.unverified");
@@ -670,9 +674,11 @@ export function ConnectorPage({
                     ? "connector-enable"
                     : strip.action.kind === "recheck"
                       ? "connector-recheck"
-                      : strip.action.kind === "retry"
-                        ? "connector-signin-again"
-                        : "connector-renew-signin",
+                      : strip.action.kind === "client"
+                        ? "connector-enter-client"
+                        : strip.action.kind === "retry"
+                          ? "connector-signin-again"
+                          : "connector-renew-signin",
               }
             : undefined,
         }}

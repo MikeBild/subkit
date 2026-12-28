@@ -1,8 +1,10 @@
+import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
 import type { TranslationKey } from "@/lib/i18n";
 
 export type ConnectorAuthState =
   | "connected"
   | "expired"
+  | "client_rejected"
   | "credentials_missing"
   | "not_required"
   | "unproven";
@@ -20,6 +22,7 @@ export interface ConnectorAuthInput {
   sunset_at?: string | null;
   needs_reauth?: boolean | null;
   auth_failed_at?: string | null;
+  auth_failed_reason?: string | null;
   credential?: CredentialEvidence;
 }
 
@@ -49,8 +52,10 @@ export function connectorAuthState(
   observed?: CredentialEvidence,
 ): ConnectorAuthState {
   const credential = observed === undefined ? connector.credential : observed;
+  if (probe?.ok) return connector.auth_type === "none" ? "not_required" : "connected";
+  if (connector.needs_reauth === true && isOAuthClientRejectedReason(connector.auth_failed_reason))
+    return "client_rejected";
   if (probe) {
-    if (probe.ok) return connector.auth_type === "none" ? "not_required" : "connected";
     if (probe.error_code === "credential_missing") return "credentials_missing";
     if (probe.error_code === "credential_expired" || probe.error_code === "credential_invalid")
       return "expired";
@@ -66,7 +71,7 @@ export function connectorAuthState(
 }
 
 export function needsRenewal(state: ConnectorAuthState): boolean {
-  return state === "expired" || state === "credentials_missing";
+  return state === "expired" || state === "client_rejected" || state === "credentials_missing";
 }
 
 const HEALTH_LABELS: Record<string, TranslationKey> = {

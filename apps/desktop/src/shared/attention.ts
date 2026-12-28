@@ -207,6 +207,7 @@ const REASON_KEYS = {
   failing: "notify.reason.failing",
   patch_proposed: "notify.reason.patch_proposed",
   needs_reauth: "notify.reason.needs_reauth",
+  oauth_client_rejected: "notify.reason.oauth_client_rejected",
   needs_update: "notify.reason.needs_update",
   degraded: "notify.reason.degraded",
   unhealthy: "notify.reason.unhealthy",

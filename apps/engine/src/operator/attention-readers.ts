@@ -1,3 +1,4 @@
+import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
 import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { connectorCountsAgainstHealth } from "../connectors/health-ratio.ts";
 import { listConnections } from "../credentials/connections/index.ts";
@@ -502,6 +503,7 @@ const readConnectors: TenantReader = async (db, tenantId, now) => {
       env: connectors.environment,
       health_state: connectors.health_state,
       needs_reauth: connectors.needs_reauth,
+      auth_failed_reason: connectors.auth_failed_reason,
       health_reason: connectors.health_reason,
       health_error_code: connectors.health_error_code,
       health_changed_at: connectors.health_changed_at,
@@ -512,8 +514,10 @@ const readConnectors: TenantReader = async (db, tenantId, now) => {
     .where(and(eq(connectors.tenant_id, tenantId), connectorCountsAgainstHealth()))
     .orderBy(asc(connectors.display_name), asc(connectors.id));
   return rows.map((row) => {
-    const reason = row.needs_reauth
-      ? "needs_reauth"
+    const reason: AttentionReason = row.needs_reauth
+      ? isOAuthClientRejectedReason(row.auth_failed_reason)
+        ? "oauth_client_rejected"
+        : "needs_reauth"
       : (CONNECTOR_REASON[row.health_state] ?? "unhealthy");
     const placement = connectorPlacement(
       { reason, health_error_code: row.health_error_code, sunset_at: row.sunset_at },
@@ -541,7 +545,12 @@ const readConnectors: TenantReader = async (db, tenantId, now) => {
             verb: reason === "needs_reauth" ? "reauth" : "open",
             href: attentionHref.connector(row.id),
             primary: true,
-            permission: reason === "needs_reauth" ? "connector:oauth" : "connector:read",
+            permission:
+              reason === "needs_reauth"
+                ? "connector:oauth"
+                : reason === "oauth_client_rejected"
+                  ? "connector:write"
+                  : "connector:read",
           },
         ],
       },

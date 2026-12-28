@@ -1,11 +1,12 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
 import type { CollectionConfig } from "@ui/lib/collection";
 import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
 import { catalogCollectionConfig } from "@/lib/catalog-collection";
 import { connectorRetirement } from "./connector-retirement";
 
 type Connector = components["schemas"]["Connector"];
-export type Health = "healthy" | "retiring" | "degraded" | "gone" | "reauth";
+export type Health = "healthy" | "retiring" | "degraded" | "gone" | "clientRejected" | "reauth";
 export type Env = "test" | "prod";
 export type SignInMethod = "account" | "key" | "secured";
 export const HEALTH_TONE = {
@@ -13,13 +14,15 @@ export const HEALTH_TONE = {
   retiring: "info",
   degraded: "warning",
   gone: "danger",
+  clientRejected: "danger",
   reauth: "danger",
 } as const;
 
 type HealthFacts = Pick<Connector, "health_state" | "needs_reauth"> &
-  Partial<Pick<Connector, "health_error_code" | "sunset_at">>;
+  Partial<Pick<Connector, "health_error_code" | "sunset_at" | "auth_failed_reason">>;
 
 export function connectorHealth(c: HealthFacts, now = new Date()): Health {
+  if (c.needs_reauth && isOAuthClientRejectedReason(c.auth_failed_reason)) return "clientRejected";
   if (c.needs_reauth || c.health_state === "needs_reauth") return "reauth";
   const retirement = connectorRetirement(c, now);
   if (retirement) return retirement.kind;
@@ -108,6 +111,7 @@ export function usageBySlug(
 
 export function sortCards(cards: readonly ConnectorCard[]): ConnectorCard[] {
   const rank: Record<Health, number> = {
+    clientRejected: 0,
     reauth: 0,
     gone: 1,
     degraded: 2,

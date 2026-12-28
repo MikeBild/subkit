@@ -152,6 +152,11 @@ function ConnectorsScreen() {
   const canTest = can("connector:write") || can("connector:read");
   const canBrokerSignIn = can("connector:oauth") && can("vault:write");
   const action = (c: ConnectorCard): CollectionEntry["action"] => {
+    if (c.health === "clientRejected")
+      return {
+        label: t("connectorStrip.action.enterClient"),
+        onAction: () => void navigate({ to: connectorHref(c.id) }),
+      };
     if (c.health === "reauth") return { label: t("cn.relogin"), onAction: () => signIn.mutate(c) };
     const provider = brokerProvider(c);
     if (provider && canBrokerSignIn)
