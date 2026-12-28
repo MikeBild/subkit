@@ -1,6 +1,7 @@
 import { APPROVAL_CLASSES_SETTING_URL } from "@shared/approval-classes.ts";
 import { MCP_AUTHORING_SCOPE } from "../auth/index.ts";
 import { decideToolMode } from "../conversations/public/policy.ts";
+import type { AuthorityChange } from "../workflows/authority-change.ts";
 import type {
   ConfirmationReason,
   ConfirmEnvelope,
@@ -189,6 +190,7 @@ export function confirmEnvelopeFor(p: {
   readonly rule: ConfirmReason;
   readonly approval_id: string;
   readonly approval_url: string | null;
+  readonly authority_change?: AuthorityChange;
   readonly surface: ToolSurface;
 }): ConfirmEnvelope {
   return {
@@ -198,6 +200,7 @@ export function confirmEnvelopeFor(p: {
     reason: p.reason ?? builtinConfirmationReason(p.rule),
     tool_call_id: p.approval_id,
     approval_url: p.approval_url,
+    ...(p.authority_change ? { authority_change: p.authority_change } : {}),
     resume:
       p.surface === "mcp"
         ? "A person must grant the approval at approval_url. Only then call confirm_tool_call with tool and confirm_id = tool_call_id. This triggers the stored call; it cannot approve it."

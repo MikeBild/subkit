@@ -13,6 +13,8 @@ import {
   type ApprovalSubject,
   isExternalRequestTool,
 } from "../../tools/index.ts";
+import type { AuthorityChange } from "../../workflows/authority-change.ts";
+import type { BoundaryGrowth } from "../../workflows/authority-growth.ts";
 import { escapeHtml } from "./oauth/shared.ts";
 import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
@@ -36,6 +38,26 @@ export function approvalDisplayTarget(value: string | null): string | null {
 }
 
 type ApprovalCopy = ReturnType<typeof approvalCopy>;
+
+function growthLine(entry: BoundaryGrowth, copy: ApprovalCopy): string {
+  const name =
+    entry.item ??
+    entry.connector_name ??
+    (entry.target ? (approvalDisplayTarget(entry.target) ?? entry.target) : null) ??
+    entry.connector_id ??
+    copy.unspecified;
+  return `${copy.growth[entry.kind].replace("{name}", name)} (${copy.growthEffect[entry.effect]})`;
+}
+
+function authorityChangeSection(change: AuthorityChange, copy: ApprovalCopy): string {
+  const environment = change.environment === "prod" ? copy.prod : copy.dev;
+  const intro = copy.changesGrown
+    .replace("{version}", String(change.version))
+    .replace("{environment}", environment);
+  return `<section class="stack" aria-labelledby="changes-title" data-testid="authority-change"><h2 id="changes-title">${copy.changes}</h2><p>${escapeHtml(intro)}</p><ul class="plain stack">${change.growth
+    .map((entry) => `<li class="mono">${visible(growthLine(entry, copy))}</li>`)
+    .join("")}</ul></section>`;
+}
 
 type RequestKind = "read" | "write" | "delete";
 
@@ -539,16 +561,17 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
       : "";
   const hidden = `<input type="hidden" name="grant" value="${escapeHtml(grant)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">`;
   const proposal = view.preview?.approval_change;
+  const authorityChange = view.preview?.authority_change;
   const language = `<form method="POST" action="${escapeHtml(actionPath)}" aria-label="${copy.language}">${hidden}<button class="button ghost" type="submit" name="language" value="de" lang="de" aria-pressed="${locale === "de"}">Deutsch</button><button class="button ghost" type="submit" name="language" value="en" lang="en" aria-pressed="${locale === "en"}">English</button></form>`;
   return portalPage(
     look,
     `${proposal ? `${pageHead({ title: copy.ruleChange.title, slot: "auth-heading", line: copy.ruleChange.intro, chip: { tone: "warning", word: copy.pending } })}${approvalChangeSection(proposal, copy)}` : pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
-<dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action && !proposal ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
+<dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action && !proposal ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}${authorityChange ? authorityChangeSection(authorityChange, copy) : ""}
 <details><summary>${copy.details}</summary><div class="stack">
 <p>${copy.contextNote}</p>
 <section class="stack" aria-labelledby="boundary-title"><h2 id="boundary-title">${copy.summary}</h2><dl class="facts">${bindingFacts}</dl></section>
 <section class="stack" aria-labelledby="effects-title"><h2 id="effects-title">${copy.effects}</h2>${effects}<p class="muted">${reviews.length > 0 ? copy.boundHelp : binding ? copy.versionOnlyHelp : view.preview?.direct_connector ? copy.directBoundHelp : copy.limitations}</p>${reviews.length > 0 ? `<p class="muted">${copy.attemptsHelp}</p>` : ""}</section>
-${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}<h2>${copy.changes}</h2><p>${copy.changesHelp}</p><p>${copy.via}: <span class="mono">${visible(view.surface)}</span></p>
+${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}${authorityChange ? "" : `<h2>${copy.changes}</h2><p>${copy.changesHelp}</p>`}<p>${copy.via}: <span class="mono">${visible(view.surface)}</span></p>
 <p class="note" role="note"><span class="strong">${copy.outcome}.</span> ${copy.outcomeHelp}</p>
 <p>${copy.attribution}</p></div></details>
 <p>${copy.signed} <strong>${escapeHtml(approver.email)}</strong>.</p>

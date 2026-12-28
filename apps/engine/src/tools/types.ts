@@ -1,4 +1,5 @@
 import type { ToolResultPause } from "../conversations/tools/index.ts";
+import type { AuthorityChange } from "../workflows/authority-change.ts";
 
 export type ToolSurface = "chat" | "mcp";
 
@@ -61,6 +62,7 @@ export interface ConfirmEnvelope {
   readonly reason: ConfirmationReason;
   readonly tool_call_id: string;
   readonly approval_url?: string | null;
+  readonly authority_change?: AuthorityChange;
   readonly resume: string;
 }
 

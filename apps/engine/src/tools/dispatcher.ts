@@ -503,6 +503,7 @@ async function dispatchTenantTool(
             reason: gate.reason,
             approval_id: gate.approval_id,
             approval_url: gate.approval_url,
+            ...(gate.authority_change ? { authority_change: gate.authority_change } : {}),
             surface: invocation.surface,
           }),
         };

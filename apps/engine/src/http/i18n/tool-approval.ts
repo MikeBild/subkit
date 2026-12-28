@@ -86,6 +86,28 @@ const en = {
   changes: "Change since the previous approval",
   changesHelp:
     "No comparison with a previous approval is recorded. Do not assume that this is the first request or that its boundary is unchanged.",
+  changesGrown:
+    "The requested version {version} reaches further than the last approval for {environment} and is not approved yet. Added since then:",
+  growth: {
+    new_connector: "New connection: {name}",
+    new_target: "New address: {name}",
+    wider_effect: "Wider access at: {name}",
+    changed_boundary: "Changed connection to: {name}",
+    new_device: "New device: {name}",
+    new_folder: "New folder: {name}",
+    wider_folder_access: "Wider folder access: {name}",
+    new_site: "New website: {name}",
+    private_site: "New private address: {name}",
+    new_app: "New app: {name}",
+    new_secret: "Newly uses from the vault: {name}",
+    new_model_call: "Newly sends data from step {name} to the AI model",
+  },
+  growthEffect: {
+    read: "reads",
+    write: "writes",
+    destructive: "deletes",
+    unknown: "effect cannot be classified",
+  },
   effects: "Prepared external requests",
   effectsHelp:
     "These requests were resolved during preparation and held, not sent. Credentials and full inputs are not displayed.",
@@ -269,6 +291,28 @@ const de: typeof en = {
   changes: "Änderung seit der letzten Entscheidung",
   changesHelp:
     "Ein Vergleich mit einer früheren Entscheidung ist nicht hinterlegt. Daraus folgt weder, dass dies die erste Anfrage ist, noch dass die Grenze unverändert ist.",
+  changesGrown:
+    "Version {version} reicht weiter als die letzte Freigabe für {environment} und ist noch nicht freigegeben. Seitdem hinzugekommen:",
+  growth: {
+    new_connector: "Neue Verbindung: {name}",
+    new_target: "Neue Adresse: {name}",
+    wider_effect: "Mehr Zugriff bei: {name}",
+    changed_boundary: "Geänderte Verbindung zu: {name}",
+    new_device: "Neues Gerät: {name}",
+    new_folder: "Neuer Ordner: {name}",
+    wider_folder_access: "Mehr Ordnerzugriff: {name}",
+    new_site: "Neue Website: {name}",
+    private_site: "Neue private Adresse: {name}",
+    new_app: "Neue App: {name}",
+    new_secret: "Nutzt neu aus dem Tresor: {name}",
+    new_model_call: "Schickt neu Daten aus Schritt {name} an das KI-Modell",
+  },
+  growthEffect: {
+    read: "liest",
+    write: "schreibt",
+    destructive: "löscht",
+    unknown: "Wirkung nicht einstufbar",
+  },
   effects: "Vorbereitete externe Anfragen",
   effectsHelp:
     "Diese Anfragen wurden bei der Vorbereitung ermittelt und zurückgehalten, nicht gesendet. Zugangsdaten und vollständige Eingaben werden nicht angezeigt.",

@@ -10,6 +10,7 @@ import { sha256Hex } from "../identity/api-key.ts";
 import type { ApprovalChange, ProposalSurface } from "../identity/index.ts";
 import { engineUrlFromConfig } from "../llm/runtime-context.ts";
 import { logger } from "../logging/index.ts";
+import { type AuthorityChange, AuthorityChangeSchema } from "../workflows/authority-change.ts";
 import { type ApprovalAction, ApprovalActionSchema } from "./approval-action.ts";
 import { type ApprovalSubject, ApprovalSubjectSchema } from "./approval-subject.ts";
 import {
@@ -112,6 +113,7 @@ export interface ApprovalPreview {
   readonly direct_connector?: DirectConnectorBinding;
   readonly subject?: ApprovalSubject;
   readonly action?: ApprovalAction;
+  readonly authority_change?: AuthorityChange;
 }
 
 function asStringOrNull(value: unknown): string | null {
@@ -308,12 +310,14 @@ export function decryptPreview(row: {
       subject?: unknown;
       action?: unknown;
       approval_change?: unknown;
+      authority_change?: unknown;
     };
     const binding = PreparedWorkflowBindingSchema.safeParse(parsed.prepared_workflow);
     const direct = DirectConnectorBindingSchema.safeParse(parsed.direct_connector);
     const subject = ApprovalSubjectSchema.safeParse(parsed.subject);
     const action = ApprovalActionSchema.safeParse(parsed.action);
     const change = ApprovalChangePreviewSchema.safeParse(parsed.approval_change);
+    const authorityChange = AuthorityChangeSchema.safeParse(parsed.authority_change);
     return {
       would_write: normalizeWouldWrite(parsed.would_write),
       ...(binding.success ? { prepared_workflow: binding.data } : {}),
@@ -321,6 +325,7 @@ export function decryptPreview(row: {
       ...(subject.success ? { subject: subject.data } : {}),
       ...(action.success ? { action: action.data } : {}),
       ...(change.success ? { approval_change: change.data } : {}),
+      ...(authorityChange.success ? { authority_change: authorityChange.data } : {}),
     };
   } catch (err) {
     logger.error({
