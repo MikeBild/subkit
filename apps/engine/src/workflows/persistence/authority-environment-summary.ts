@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { type Executor, workflowExecutionAuthorities } from "../../db/index.ts";
+import { type Executor, workflowExecutionAuthorities, workflows } from "../../db/index.ts";
 import { observeWorkflowAuthority } from "../authority-observation.ts";
 import {
   summarizeAuthorityEnvironments,
@@ -52,4 +52,24 @@ export async function loadWorkflowAuthorityEnvironments(
   } catch {
     return summarizeAuthorityEnvironments(null);
   }
+}
+
+export async function runRuleIdFor(
+  db: Executor,
+  tenant_id: string,
+  workflow_id: string,
+  environment: "dev" | "prod",
+): Promise<string> {
+  const [workflow] = await db
+    .select({
+      id: workflows.id,
+      lifecycle: workflows.lifecycle,
+      current_version_id: workflows.current_version_id,
+    })
+    .from(workflows)
+    .where(and(eq(workflows.tenant_id, tenant_id), eq(workflows.id, workflow_id)))
+    .limit(1);
+  if (!workflow) return workflow_id;
+  const summary = (await loadWorkflowAuthorityEnvironments(db, tenant_id, workflow))[environment];
+  return summary?.authority_id ?? workflow_id;
 }

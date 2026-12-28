@@ -8,6 +8,7 @@ import {
   directRunAuthorityCovered,
   prepareGate,
   runConfirmGate,
+  runWorkflowRuleId,
   toolFailureEnvelope,
 } from "../conversations/public/tool-contract.ts";
 import type { ToolContext, ToolPrecheck, ToolResult } from "../conversations/tools/index.ts";
@@ -445,8 +446,14 @@ async function dispatchTenantTool(
         deps.conversationCtx?.workflow_id,
         deps.conversationCtx?.task_run?.task_id,
       );
+      const runRuleId = await runWorkflowRuleId(
+        { db: deps.db, tenant_id: deps.principal.tenant_id },
+        entry.descriptor.name,
+        execArgs,
+      );
       const gate = await runConfirmGate({
         ...(externalCall ? { external_call: externalCall } : {}),
+        ...(runRuleId ? { run_rule_id: runRuleId } : {}),
         verified_claim: claimed !== null,
         tool: entry.descriptor.name,
         category: entry.descriptor.category,

@@ -47468,6 +47468,49 @@ export interface components {
                     summary: string;
                 }[];
             };
+            /** @description Run rows: per workflow, the production approval that is confirmed or that asks again. Revoked and dev approvals are not listed. */
+            runs?: components["schemas"]["RunRule"][];
+        };
+        RunRule: {
+            /**
+             * Format: uuid
+             * @description The approval id; `?rule_id=` lands on this row.
+             */
+            rule_id: string;
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            version: number | null;
+            /** @enum {string} */
+            state: "confirmed" | "asks_again";
+            /** @description Who confirmed the version; null when that member no longer exists. */
+            confirmed_by: string | null;
+            since: string | null;
+            /** @description null: until revoked. */
+            until: string | null;
+            max_runs: number | null;
+            remaining_runs: number | null;
+            reads: string[];
+            writes: string[];
+            targets: string[];
+            reasons: ({
+                /** @enum {string} */
+                kind: "new_write" | "new_read";
+                target: string;
+            } | {
+                /** @enum {string} */
+                kind: "model_call";
+            } | {
+                /** @enum {string} */
+                kind: "new_version";
+                version: number | null;
+            } | {
+                /** @enum {string} */
+                kind: "expired";
+            } | {
+                /** @enum {string} */
+                kind: "used_up";
+            })[];
         };
         WorkspaceEffectiveApproval: {
             /** Format: uuid */

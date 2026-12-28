@@ -92,4 +92,8 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14499 | Automate 2 mcp journeys | Spec ready | features/QA-14499-automate-2-mcp-journeys |
 | PROJ-12 | Knowledge a chat already returned is not preloaded again | Built | features/PROJ-12-knowledge-a-chat-already-returned-is-not-preload |
 | PROJ-9 | Show every approval rule in one Rules table with its use in the last 7 days | Spec ready | features/PROJ-9-show-every-approval-rule-in-one-rules-table-with |
+| PROJ-10 | Show confirmed workflow versions as Run rows with who confirmed them and what they cover | Spec ready | features/PROJ-10-show-confirmed-workflow-versions-as-run-rows-wit |
 | QA-14501 | Automate 1 cli journeys | Spec ready | features/QA-14501-automate-1-cli-journeys |
+| QA-14502 | Automate 3 mcp journeys | Spec ready | features/QA-14502-automate-3-mcp-journeys |
+| QA-14503 | Automate 4 http journeys | Spec ready | features/QA-14503-automate-4-http-journeys |
+| QA-14504 | Automate 1 http journeys | Spec ready | features/QA-14504-automate-1-http-journeys |

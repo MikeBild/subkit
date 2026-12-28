@@ -183,6 +183,15 @@ export function approvalClassReason(approvalClass: string): ConfirmationReason {
   };
 }
 
+export function runConfirmationReason(rule_id: string): ConfirmationReason {
+  return {
+    class: "run",
+    rule_id,
+    scope: "workflow",
+    change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(rule_id)}`,
+  };
+}
+
 export function confirmEnvelopeFor(p: {
   readonly tool: string;
   readonly pending_output: Record<string, unknown> | null;

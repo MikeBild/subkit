@@ -27,6 +27,7 @@ import {
   loadRuleCover,
   ruleCoverSubjectForCall,
   runHandsOverToFinalCard,
+  runWorkflowRuleId,
   runWorkflowToolCoverage,
 } from "./run-coverage.ts";
 
@@ -102,8 +103,12 @@ export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOut
     ctx.workflow_id,
     taskRunMarkerOf(ctx)?.task_id,
   );
+  const runRuleId = coverage.covered
+    ? undefined
+    : await runWorkflowRuleId(perCallCtx, inner.name, preparedGate.args);
   const gate = await runConfirmGate({
     ...(externalCall ? { external_call: externalCall } : {}),
+    ...(runRuleId ? { run_rule_id: runRuleId } : {}),
     tool: inner.name,
     category: inner.category,
     surface: "chat",

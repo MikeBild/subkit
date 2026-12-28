@@ -6575,6 +6575,41 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14503-chat-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-composer/qa14503/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-composer-member-can-stage-while-system-principal-cannot",
+        "chat-composer-recovers-pending-file-after-engine-restart",
+        "chat-composer-reopen-files-in-newest-first-order",
+        "chat-member-reopen-explicit-compaction-summary"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14504-chat-attachments": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-attachments/qa14504/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-member-unlinks-only-selected-same-name-attachment"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -7084,6 +7119,24 @@
       ],
       "cases": [
         "execution-history-search-reopens-run-after-workflow-display-rename"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14502-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14502/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "persona-cli-mcp-reader",
+        "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
+        "chat-first-19-standalone-promote-outside-an-approval-asks"
       ],
       "cleanupReceipt": true
     }
@@ -25221,58 +25274,61 @@
       "id": "chat-composer-member-can-stage-while-system-principal-cannot",
       "surface": "http",
       "persona": "Member and automation administrator",
-      "goal": "Chat-Anhang auf menschliche Konten beschränken",
+      "goal": "Restrict chat composer attachments to human accounts",
       "given": "Signed Engine v12.1.6 on Managed Cloud Linux, isolated synthetic data and independent authenticated readback.",
       "action": "Use a system account key scoped to conversation read/write, then a member key, to stage the same file.",
       "expected": "The system request gets HTTP 403 person_required and creates no file. The member request stages exactly one entry with the original bytes.",
-      "readback": "The system request received 403 person_required. The independent file inventory stayed unchanged. The member staged one entry with HTTP 201 and a separate member downloaded the exact synthetic bytes.",
+      "readback": "Live run on main (launcher-qa14503-chat-composer): the system account key scoped to conversation:read/write got 403 person_required and the member's and the owner's file inventories and the member tray stayed unchanged. The member's writer key staged the same file with 201; the independent reader key saw exactly that one tray entry, both inventories gained exactly its file and the downloaded bytes matched the original digest.",
       "channel": "HTTP with independent member storage readback",
       "source": {
-        "path": "qa/files-results/workflow-data.py",
-        "line": 133
+        "path": "qa/chat-composer/qa14503/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The system request gets HTTP 403 person_required and creates no file. The member request stages exactly one entry with the original bytes."
-      ]
+      ],
+      "suite": "launcher-qa14503-chat-composer"
     },
     {
       "id": "chat-composer-recovers-pending-file-after-engine-restart",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Wartenden Chat-Anhang nach einem Engine-Neustart übernehmen",
+      "goal": "Claim a pending chat attachment after an Engine restart",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Wartenden Chat-Anhang nach einem Engine-Neustart übernehmen",
+      "action": "Claim a pending chat attachment after an Engine restart.",
       "expected": "A still-valid staged attachment retains its pending ID, file ID and expiry after a real restart. The member can claim it and read the exact bytes.",
-      "readback": "{\"before\":[{\"id\":\"e0709310-1d5e-4757-9eb0-745313f066e9\",\"file\":\"fid_41ead3af-d1f8-4a10-bf17-795582aadf1d\",\"expires\":\"2026-11-25T10:33:04.382Z\"}],\"boot_before\":\"2026-11-24T10:32:53.655005807Z\",\"boot_after\":\"2026-11-24T10:33:04.754174411Z\",\"restarted_host_port\":\"32787\",\"restart_health\":\"healthy\",\"after\":[{\"id\":\"e0709310-1d5e-4757-9eb0-745313f066e9\",\"file\":\"fid_41ead3af-d1f8-4a10-bf17-795582aadf1d\",\"expires\":\"2026-11-25T10:33:04.382Z\"}],\"claim_status\":200,\"destinations\":[[\"fid_41ead3af-d1f8-4a10-bf17-795582aadf1d\"],[]],\"pending_after_claim\":[],\"expected_sha\":\"ab005a138809e5de9fd4610864ad2fcd107ae838c05fb3a3b4a19b201a2d6dff\",\"actual_sha\":\"ab005a138809e5de9fd4610864ad2fcd107ae838c05fb3a3b4a19b201a2d6dff\"}",
+      "readback": "Live run on main (launcher-qa14503-chat-composer): the signed Engine process was stopped and started again on the same port, database and object storage (new PID). The independent reader key saw the same pending id, file id and expiry (24 hours ahead) before and after the restart; the claim answered 200, the chat listed exactly that file, the tray was empty and the downloaded bytes matched the staged digest.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r4.mjs",
-        "line": 55
+        "path": "qa/chat-composer/qa14503/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A still-valid staged attachment retains its pending ID, file ID and expiry after a real restart. The member can claim it and read the exact bytes."
-      ]
+      ],
+      "suite": "launcher-qa14503-chat-composer"
     },
     {
       "id": "chat-composer-reopen-files-in-newest-first-order",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Wartende Dateien nach Wiederöffnen in der neuesten Reihenfolge sehen",
+      "goal": "See the pending files in newest-first order after reopening the composer",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Wartende Dateien nach Wiederöffnen in der neuesten Reihenfolge sehen",
+      "action": "Reopen the composer and see the pending files in newest-first order.",
       "expected": "After staging three files at different times, a fresh reader sees exactly those pending IDs in reverse staging order. A new fourth file appears first without reordering the previous three.",
-      "readback": "{\"writes\":[{\"id\":\"d1185f2f-dfb2-4d37-a372-5fd07378348b\",\"staged_at\":\"2026-11-24T10:22:05.133Z\",\"filename\":\"früh.txt\"},{\"id\":\"4d16b3fb-6a95-45ae-b5ad-52777a8dbb54\",\"staged_at\":\"2026-11-24T10:22:05.231Z\",\"filename\":\"mitte.txt\"},{\"id\":\"883c2fe5-0130-4d95-a0ef-9d35b31f9b16\",\"staged_at\":\"2026-11-24T10:22:05.332Z\",\"filename\":\"夜.txt\"}],\"reopened\":[{\"id\":\"883c2fe5-0130-4d95-a0ef-9d35b31f9b16\",\"staged_at\":\"2026-11-24T10:22:05.332Z\",\"filename\":\"夜.txt\"},{\"id\":\"4d16b3fb-6a95-45ae-b5ad-52777a8dbb54\",\"staged_at\":\"2026-11-24T10:22:05.231Z\",\"filename\":\"mitte.txt\"},{\"id\":\"d1185f2f-dfb2-4d37-a372-5fd07378348b\",\"staged_at\":\"2026-11-24T10:22:05.133Z\",\"filename\":\"früh.txt\"}],\"latest_write\":{\"id\":\"18792319-3c73-48c7-a7d7-b33fe961aa1a\",\"staged_at\":\"2026-11-24T10:22:05.437Z\",\"filename\":\"neu.txt\"},\"reopened_after_new_file\":[{\"id\":\"18792319-3c73-48c7-a7d7-b33fe961aa1a\",\"staged_at\":\"2026-11-24T10:22:05.437Z\",\"filename\":\"neu.txt\"},{\"id\":\"883c2fe5-0130-4d95-a0ef-9d35b31f9b16\",\"staged_at\":\"2026-11-24T10:22:05.332Z\",\"filename\":\"夜.txt\"},{\"id\":\"4d16b3fb-6a95-45ae-b5ad-52777a8dbb54\",\"staged_at\":\"2026-11-24T10:22:05.231Z\",\"filename\":\"mitte.txt\"},{\"id\":\"d1185f2f-dfb2-4d37-a372-5fd07378348b\",\"staged_at\":\"2026-11-24T10:22:05.133Z\",\"filename\":\"früh.txt\"}]}",
+      "readback": "Live run on main (launcher-qa14503-chat-composer): three files staged about 90 ms apart; the independent reader key saw exactly their pending ids newest first, and after a fourth file it saw that file first followed by the earlier three in the same order.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r2.mjs",
-        "line": 41
+        "path": "qa/chat-composer/qa14503/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After staging three files at different times, a fresh reader sees exactly those pending IDs in reverse staging order. A new fourth file appears first without reordering the previous three."
-      ]
+      ],
+      "suite": "launcher-qa14503-chat-composer"
     },
     {
       "id": "chat-inbox-note-preserves-offset-capture-time",
@@ -25290,39 +25346,41 @@
       "id": "chat-member-reopen-explicit-compaction-summary",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Eine explizit verdichtete Unterhaltung mit Zusammenfassung wieder öffnen",
+      "goal": "Reopen an explicitly compacted conversation together with its summary",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Eine explizit verdichtete Unterhaltung mit Zusammenfassung wieder öffnen",
+      "action": "Reopen an explicitly compacted conversation together with its summary.",
       "expected": "Compacting a conversation with keep_last set to one reports a positive collapse count. A separate read of the same conversation exposes the exact returned summary and retains the latest exchange in its transcript. A new turn still persists in that conversation.",
-      "readback": "{\"status\":200,\"summary\":\"Compacted 3 earlier message(s). Summary: Summarize the earlier part of this conversation between a user and the subkit assistant so the assistant can continue wi\",\"collapsed\":3,\"reopened_summary\":true,\"sibling_summary\":false,\"latest_message_present\":true,\"audit\":[{\"action\":\"conversation.compacted\",\"resource_id\":\"85233409-ef24-4158-87b2-32616f122009\",\"metadata\":{\"request_source\":\"api\",\"origin_source\":\"api\",\"execution_source\":\"api\",\"api_key_id\":\"bcaedf55-f20d-44e3-896d-c0ccdb4d169c\",\"access_type\":\"api_key\",\"conversation_id\":\"85233409-ef24-4158-87b2-32616f122009\"}}],\"continued\":true}",
+      "readback": "Live run on main (launcher-qa14503-chat-composer): compacting a two-exchange conversation with keep_last 1 answered 200 with messages_collapsed 3. The independent reader key saw the exact returned summary as a system message and the latest user message with its assistant answer still in the transcript; a follow-up turn answered 200 and appeared with its answer in the same conversation.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r3.mjs",
-        "line": 15
+        "path": "qa/chat-composer/qa14503/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Compacting a conversation with keep_last set to one reports a positive collapse count. A separate read of the same conversation exposes the exact returned summary and retains the latest exchange in its transcript. A new turn still persists in that conversation."
-      ]
+      ],
+      "suite": "launcher-qa14503-chat-composer"
     },
     {
       "id": "chat-member-unlinks-only-selected-same-name-attachment",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Einen von zwei gleichnamigen Anhängen gezielt aus dem Chat lösen",
+      "goal": "Unlink one specific attachment of two same-name attachments from the chat",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Einen von zwei gleichnamigen Anhängen gezielt aus dem Chat lösen",
+      "action": "Unlink one specific attachment of two same-name attachments from the chat.",
       "expected": "Unlinking the selected attachment slug removes exactly that relationship. Its stored file remains readable, and the same-name sibling retains its separate link and bytes.",
-      "readback": "{\"before\":[{\"id\":\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\",\"slug\":\"dispatch-2\",\"filename\":\"dispatch.txt\"},{\"id\":\"fid_03655b07-68c7-4628-aacb-76fd49b123b6\",\"slug\":\"dispatch\",\"filename\":\"dispatch.txt\"}],\"unlink_status\":204,\"after\":[{\"id\":\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\",\"slug\":\"dispatch-2\",\"filename\":\"dispatch.txt\"}],\"replay\":[404,\"not_found\"],\"after_replay\":[\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\"],\"hashes\":[\"1f5001a307be1a54cca0dae0366e1c7bfb947f58a8604f2073df718b0e0caac5\",\"98b75093b886da3dd0812432f51cd39e567bf14da40e06c1e191299455c56bf9\"]}",
+      "readback": "Live run on main (launcher-qa14504-chat-attachments): two uploads named dispatch.txt with different bytes got the separate slugs dispatch and dispatch-2. Unlinking dispatch answered 204; the independent reader key then listed only dispatch-2 with its unchanged file id and name. Repeating the unlink answered 404 not_found and left dispatch-2 linked, an untouched control chat stayed empty, and the reader downloaded both stored files with their original SHA-256 digests.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r4.mjs",
-        "line": 94
+        "path": "qa/chat-attachments/qa14504/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Unlinking the selected attachment slug removes exactly that relationship. Its stored file remains readable, and the same-name sibling retains its separate link and bytes."
-      ]
+      ],
+      "suite": "launcher-qa14504-chat-attachments"
     },
     {
       "id": "chat-user-reviews-stdio-command-before-start",
@@ -37894,16 +37952,17 @@
       "given": "Isolated synthetic release workspace. The setup supplies an existing draft or execution; the user's lookup is performed through public product interfaces.",
       "action": "Read a known execution in the CLI; initialize an MCP session, discover get_execution and read that execution through the client.",
       "expected": "Both surfaces identify the same successful execution. Neither client returns a different execution or workflow.",
-      "readback": "Both public surfaces return the identical execution ID, workflow ID and succeeded state.",
+      "readback": "Live run on main (launcher-qa14502-mcp): the owner approved and ran a saved transform and a neighbouring workflow once each over HTTP. executions get <id> --json in the signed CLI and get_execution in a product-mode MCP session (discovered through tools/list) both returned the same execution ID, workflow ID and succeeded state that the separately invited administrator read over HTTP, never the neighbouring run or workflow.",
       "channel": "Released CLI and MCP over HTTP",
       "source": {
-        "path": "qa/personas/journeys.mjs",
-        "line": 286
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Both surfaces identify the same successful execution. Neither client returns a different execution or workflow."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
@@ -37913,16 +37972,17 @@
       "given": "Isolated managed Linux, synthetic persisted ledger, signed release assets.",
       "action": "Use a priced cached call and an equal uncached control to compare outlay and savings across surfaces.",
       "expected": "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree.",
-      "readback": "Each surface reported 0.40 USD saved and a cost of 1.00 USD on the cached call. The uncached HTTP control cost 1.40 USD, without savings.",
+      "readback": "Live run on main (launcher-qa14502-mcp): with tokens.prices at 10 USD input, 20 USD output and 2 USD cache read per million and two synthetic persisted ledger rows (100,000 input and 20,000 output tokens each, one with a 50,000-token cache read), the independent administrator's GET /v1/stats/llm, the owner's stats llm --json and the owner's get_llm_usage over MCP all reported the cached day at 1.00 USD with 0.40 USD saved and the uncached control day at 1.40 USD with zero savings, as the formula gives.",
       "channel": "Signed Engine HTTP and CLI and HTTP MCP",
       "source": {
-        "path": "qa/usage-series/journey.mjs",
-        "line": 230
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "chat-first-01-first-turn-github-starter-saved-and-run",
@@ -38804,9 +38864,9 @@
       "given": "A public connector in test, no open final-run card, an MCP client with a personal key.",
       "action": "Call promote_connector over MCP, then confirm the request in the Cockpit.",
       "expected": "The call returns that a confirmation is required, with an approval link. The connector stays in test until a person confirms.",
-      "readback": "MCP response; connectors per environment and audit over an independent API key.",
+      "readback": "Live run on main (launcher-qa14502-mcp): promote_connector from the owner's admin-mode MCP session answered needs_confirm for promote_connector with a tool_call_id and an approval link to /v1/tool-approvals/decide, while the independent administrator still saw the public connector only in test (dev). After the signed-in owner selected Allow once on that page and the client called confirm_tool_call, the reader saw the connector in production (prod), and the audit of the tool call recorded one approval.granted by the owner.",
       "channel": "MCP, Cockpit and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -38814,7 +38874,11 @@
         "Before the confirmation the connector exists only in test",
         "After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed"
       ],
-      "reason": "Target 14.11.1 (standalone promote_connector keeps asking)"
+      "suite": "launcher-qa14502-mcp",
+      "source": {
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
+      }
     },
     {
       "id": "chat-composer-writable-after-seeded-reference-turn",

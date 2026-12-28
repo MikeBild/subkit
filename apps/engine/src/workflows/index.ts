@@ -121,6 +121,7 @@ export {
 export * from "./owned-resources.ts";
 export {
   loadWorkflowAuthorityEnvironments,
+  runRuleIdFor,
   type WorkflowAuthorityEnvironments,
 } from "./persistence/authority-environment-summary.ts";
 export {

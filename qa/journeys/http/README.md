@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 228 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 233 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -41,12 +41,12 @@
 | [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | automated |
 | [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Claim all waiting attachments into one chat without selecting individual files | automated |
 | [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Assign the same waiting file to only one chat when it is claimed concurrently | automated |
-| [chat-composer-member-can-stage-while-system-principal-cannot](chat-composer-member-can-stage-while-system-principal-cannot.md) | Chat-Anhang auf menschliche Konten beschränken | spec only |
-| [chat-composer-recovers-pending-file-after-engine-restart](chat-composer-recovers-pending-file-after-engine-restart.md) | Wartenden Chat-Anhang nach einem Engine-Neustart übernehmen | spec only |
-| [chat-composer-reopen-files-in-newest-first-order](chat-composer-reopen-files-in-newest-first-order.md) | Wartende Dateien nach Wiederöffnen in der neuesten Reihenfolge sehen | spec only |
+| [chat-composer-member-can-stage-while-system-principal-cannot](chat-composer-member-can-stage-while-system-principal-cannot.md) | Restrict chat composer attachments to human accounts | automated |
+| [chat-composer-recovers-pending-file-after-engine-restart](chat-composer-recovers-pending-file-after-engine-restart.md) | Claim a pending chat attachment after an Engine restart | automated |
+| [chat-composer-reopen-files-in-newest-first-order](chat-composer-reopen-files-in-newest-first-order.md) | See the pending files in newest-first order after reopening the composer | automated |
 | [chat-inbox-note-preserves-offset-capture-time](chat-inbox-note-preserves-offset-capture-time.md) | Eine Markdown-Notiz mit Zeitzonenoffset zum richtigen Zeitpunkt wiederfinden | spec only |
-| [chat-member-reopen-explicit-compaction-summary](chat-member-reopen-explicit-compaction-summary.md) | Eine explizit verdichtete Unterhaltung mit Zusammenfassung wieder öffnen | spec only |
-| [chat-member-unlinks-only-selected-same-name-attachment](chat-member-unlinks-only-selected-same-name-attachment.md) | Einen von zwei gleichnamigen Anhängen gezielt aus dem Chat lösen | spec only |
+| [chat-member-reopen-explicit-compaction-summary](chat-member-reopen-explicit-compaction-summary.md) | Reopen an explicitly compacted conversation together with its summary | automated |
+| [chat-member-unlinks-only-selected-same-name-attachment](chat-member-unlinks-only-selected-same-name-attachment.md) | Unlink one specific attachment of two same-name attachments from the chat | automated |
 | [chat-user-reviews-stdio-command-before-start](chat-user-reviews-stdio-command-before-start.md) | Set up a local MCP server in chat and decide when its command may first run. | automated |
 | [clipper-http-annotation-at-capture-limit](clipper-http-annotation-at-capture-limit.md) | A maximum-length clip annotation stays separate from the captured body, and an oversized annotation is rejected. | automated |
 | [clipper-http-blank-author-retry-preserves-unicode-attribution](clipper-http-blank-author-retry-preserves-unicode-attribution.md) | An explicitly blank author is rejected. Retrying with a Unicode author saves the original attribution with outer spaces removed. | spec only |

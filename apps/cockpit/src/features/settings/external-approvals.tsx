@@ -1,7 +1,17 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
-import { Button, Loadable, SectionSubheading } from "@/components/cockpit/patterns";
+import {
+  Button,
+  ConfirmDialog,
+  Loadable,
+  SectionSubheading,
+  useConfirmTarget,
+} from "@/components/cockpit/patterns";
+import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import {
   approvalRuleId,
@@ -12,8 +22,9 @@ import {
   ruleCoverageLines,
 } from "./external-approvals-model";
 import { openProposal, type ProposalOpenOutcome } from "./proposal-link";
-import { RulesTable, ruleControlId } from "./rules-table";
+import { RulesTable, ruleControlId, runRowName } from "./rules-table";
 import { rulesTableRows, type TableRow } from "./rules-table-model";
+import { type RunRule, runRuleMatches } from "./run-rules-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 const PANEL = "mt-6 flex flex-col gap-3";
@@ -176,6 +187,29 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [openingProposal, setOpeningProposal] = useState<string | null>(null);
   const [proposalOutcome, setProposalOutcome] = useState<ProposalOpenOutcome | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const client = useQueryClient();
+  const revokeConfirm = useConfirmTarget<RunRule>();
+  const revokeRun = useMutation({
+    mutationFn: (run: RunRule) =>
+      apiCall("post", "/v1/workflows/{id}/execution-authorities/{authority_id}/revoke", {
+        path: { id: run.workflow_id, authority_id: run.rule_id },
+      }),
+    onSuccess: (_result, run) => {
+      toast.success(t("approvalSettings.runs.revoked", { name: run.workflow_name }));
+      revokeConfirm.close();
+    },
+    onError: (error) => {
+      revokeConfirm.close();
+      reportFailure(t("approvalSettings.runs.revokeFailed"), error);
+    },
+    onSettled: (_result, _error, run) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["external-approvals", tenant] }),
+        client.invalidateQueries({ queryKey: ["settings-approvals"] }),
+        client.invalidateQueries({ queryKey: ["attention"] }),
+        client.invalidateQueries({ queryKey: ["workflow-authorities", run.workflow_id] }),
+      ]),
+  });
   const linked = useRef(false);
   const loaded = view !== undefined;
   useEffect(() => {
@@ -219,6 +253,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     ),
     search,
   );
+  const runs = (view.runs ?? []).filter((run) => runRuleMatches(run, search));
   const connectorOf = (row: TableRow) =>
     row.level === "connector"
       ? view.catalog.find((c) => c.id === row.target.connector_id)
@@ -469,7 +504,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
             {t("approvalSettings.table.noConnectors")}
           </p>
         ) : null}
-        {rows.length === 0 ? (
+        {rows.length === 0 && runs.length === 0 ? (
           <p role="status" className={HELP} data-testid="approval-rules-no-match">
             {t("approvalSettings.table.noMatch", { term: search.trim() })}
           </p>
@@ -484,7 +519,9 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
             decisions={view.decisions ?? {}}
             proposals={view.proposals ?? {}}
             highlighted={highlighted}
-            disabled={save.isPending}
+            runs={runs}
+            onRevokeRun={revokeConfirm.ask}
+            disabled={save.isPending || revokeRun.isPending}
             openingProposal={openingProposal}
             onOpenProposal={(id) => {
               setOpeningProposal(id);
@@ -505,6 +542,19 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         )}
         {legacyPicker}
       </div>
+      <ConfirmDialog
+        {...revokeConfirm.dialog()}
+        object={revokeConfirm.target ? runRowName(revokeConfirm.target, t) : ""}
+        verb={t("workflowApprovals.revoke")}
+        consequence={t("approvalSettings.confirmed.revokeConsequence")}
+        confirmLabel={t("workflowApprovals.revoke")}
+        destructive
+        pending={revokeRun.isPending}
+        onConfirm={() => {
+          if (revokeConfirm.target) revokeRun.mutate(revokeConfirm.target);
+        }}
+        testId="approval-run-revoke-confirm"
+      />
       {draft ? (
         <Button
           data-testid="external-approvals-save"

@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 155 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 158 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -185,6 +185,6 @@
 | [mcp-template-unknown-vendor-returns-no-suggestion](mcp-template-unknown-vendor-returns-no-suggestion.md) | An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template. | automated |
 | [mcp-workflow-unknown-slug-recovers-to-known-workflow](mcp-workflow-unknown-slug-recovers-to-known-workflow.md) | An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session. | automated |
 | [operator-reaches-local-graphql-and-mcp-servers](operator-reaches-local-graphql-and-mcp-servers.md) | Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them. | automated |
-| [persona-cli-mcp-reader](persona-cli-mcp-reader.md) | Determine whether the terminal and MCP client refer to the same completed work | spec only |
-| [usage-reconcile-effective-cache-savings-across-mcp-http-cli](usage-reconcile-effective-cache-savings-across-mcp-http-cli.md) | Reconcile cached input savings in HTTP, MCP and CLI | spec only |
-| [chat-first-19-standalone-promote-outside-an-approval-asks](chat-first-19-standalone-promote-outside-an-approval-asks.md) | A promote_connector call outside a final run still asks for a confirmation | spec only |
+| [persona-cli-mcp-reader](persona-cli-mcp-reader.md) | Determine whether the terminal and MCP client refer to the same completed work | automated |
+| [usage-reconcile-effective-cache-savings-across-mcp-http-cli](usage-reconcile-effective-cache-savings-across-mcp-http-cli.md) | Reconcile cached input savings in HTTP, MCP and CLI | automated |
+| [chat-first-19-standalone-promote-outside-an-approval-asks](chat-first-19-standalone-promote-outside-an-approval-asks.md) | A promote_connector call outside a final run still asks for a confirmation | automated |

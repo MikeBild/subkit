@@ -63,6 +63,8 @@ const en = {
   reasonHeldWrites:
     "The prepared run held back its writes. They are only sent after your decision.",
   openWorkspaceApprovals: "Open request approvals",
+  reasonRun: "This workflow version is not confirmed for this run.",
+  openRunRule: "Open the Run row",
   openAskFirst: "Open “Ask before writing”",
   openClassSetting: "Open approval settings",
   contextNote:
@@ -268,6 +270,8 @@ const de: typeof en = {
   reasonHeldWrites:
     "Der vorbereitete Run hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
+  reasonRun: "Diese Workflow-Version ist für diesen Run nicht bestätigt.",
+  openRunRule: "Run-Zeile öffnen",
   openAskFirst: "„Vor dem Schreiben fragen“ öffnen",
   openClassSetting: "Freigabe-Einstellungen öffnen",
   contextNote:

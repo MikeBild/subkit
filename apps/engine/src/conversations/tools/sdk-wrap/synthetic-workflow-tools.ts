@@ -36,6 +36,7 @@ import { hideCapabilityLinks } from "../capability-link.ts";
 import type { ToolContext } from "../index.ts";
 import { executionDataTransfer } from "./gate-subjects.ts";
 import {
+  heldRunReason,
   loadRunCoverage,
   releaseHeldRunByRule,
   workflowConfirmOverride,
@@ -354,6 +355,7 @@ async function executeSyntheticRun(
         actor_id: ctx.actor_id,
         record_surface: gateRecordInput.record_surface,
         decision,
+        confirmation_reason: await heldRunReason(db, ctx.tenant_id, entry.workflow_id, environment),
       });
       approvalId = opened.approval_id;
       approvalUrl = opened.approval_url;

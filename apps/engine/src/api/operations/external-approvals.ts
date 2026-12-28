@@ -1,7 +1,13 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { DriverEnum } from "../../connectors/index.ts";
-import { type Executor, type ScopedTx, withTenantScope } from "../../db/index.ts";
+import {
+  type Executor,
+  type RunRulePorts,
+  readRunRules,
+  type ScopedTx,
+  withTenantScope,
+} from "../../db/index.ts";
 import {
   connectorBaseUrls,
   effectiveApproval,
@@ -16,6 +22,10 @@ import {
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
+import {
+  loadWorkflowAuthorityEnvironments,
+  previewWorkflowAuthority,
+} from "../../workflows/index.ts";
 import { IdParam } from "../common-schemas.ts";
 import {
   isBrowserSession,
@@ -65,6 +75,40 @@ async function withConnectorUrls<R extends z.infer<typeof ApprovalRuleRowSchema>
   });
 }
 const path = "/v1/workspace/approval-rules";
+const RUN_RULE_PORTS: RunRulePorts = {
+  prodSummary: async (db, tenant_id, workflow) =>
+    (await loadWorkflowAuthorityEnvironments(db, tenant_id, workflow)).prod,
+  currentManifest: async (db, input) => (await previewWorkflowAuthority(input, db)).manifest,
+};
+const RunRuleSchema = z
+  .object({
+    rule_id: z.string().uuid().describe("The approval id; `?rule_id=` lands on this row."),
+    workflow_id: z.string().uuid(),
+    workflow_name: z.string(),
+    version: z.number().int().nullable(),
+    state: z.enum(["confirmed", "asks_again"]),
+    confirmed_by: z
+      .string()
+      .nullable()
+      .describe("Who confirmed the version; null when that member no longer exists."),
+    since: z.string().nullable(),
+    until: z.string().nullable().describe("null: until revoked."),
+    max_runs: z.number().int().nullable(),
+    remaining_runs: z.number().int().nullable(),
+    reads: z.array(z.string()),
+    writes: z.array(z.string()),
+    targets: z.array(z.string()),
+    reasons: z.array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.enum(["new_write", "new_read"]), target: z.string() }),
+        z.object({ kind: z.literal("model_call") }),
+        z.object({ kind: z.literal("new_version"), version: z.number().int().nullable() }),
+        z.object({ kind: z.literal("expired") }),
+        z.object({ kind: z.literal("used_up") }),
+      ]),
+    ),
+  })
+  .openapi("RunRule");
 const tags = ["settings"];
 export const ApprovalRuleRowSchema = z.object({
   class: z.literal("egress").optional(),
@@ -116,6 +160,12 @@ const output = z
       )
       .optional()
       .describe("Per rule id: open change proposals that name the row, oldest first."),
+    runs: z
+      .array(RunRuleSchema)
+      .optional()
+      .describe(
+        "Run rows: per workflow, the production approval that is confirmed or that asks again. Revoked and dev approvals are not listed.",
+      ),
   })
   .openapi("WorkspaceExternalApprovals");
 export const RulesUpdateSchema = z.object({
@@ -135,6 +185,7 @@ export const getExternalApprovals = defineOperation<null, View>({
     return {
       ...(await externalPolicyView(scope.db, scope.tenant_id)),
       proposals: await readOpenRuleProposals(scope.db, scope.tenant_id),
+      runs: await readRunRules(scope.db, scope.tenant_id, RUN_RULE_PORTS),
     };
   },
   http: {

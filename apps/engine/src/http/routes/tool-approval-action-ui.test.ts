@@ -250,3 +250,34 @@ test("Egress approval explains disclosure and links to the deciding rule", () =>
   expect(reason.text).toContain("Egress");
   expect(reason.link?.href).toBe("/cockpit/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*");
 });
+
+test("PROJ-10 AC-4: a workflow run that asks links its Run row in both languages", () => {
+  for (const locale of ["en", "de"] as const) {
+    const copy = approvalCopy(locale);
+    const reason = approvalReason(
+      "wf_weekly_mail",
+      {
+        ...deleteConnector,
+        approval_class: null,
+        target: null,
+        reason: "held_writes",
+        confirmation_reason: {
+          class: "run",
+          rule_id: "00000000-0000-4000-8000-0000000000a1",
+          scope: "workflow",
+          change_url: "/cockpit/settings?area=rules&rule_id=00000000-0000-4000-8000-0000000000a1",
+        },
+      },
+      copy,
+    );
+    expect(reason).toEqual({
+      text: copy.reasonHeldWrites,
+      link: {
+        href: "/cockpit/settings?area=rules&rule_id=00000000-0000-4000-8000-0000000000a1",
+        label: copy.openRunRule,
+      },
+    });
+    expect(copy.openRunRule.length).toBeGreaterThan(0);
+  }
+  expect(approvalCopy("de").openRunRule).not.toBe(approvalCopy("en").openRunRule);
+});
