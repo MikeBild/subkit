@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
-import { users } from "../../db/schema/index.ts";
 import {
   fixture,
   tdb,
   useConversationRunAdmissionSetup,
 } from "../../conversations/conversation-run-admission-fixtures.ts";
+import { users } from "../../db/schema/index.ts";
 import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { callToolViaDispatcher } from "../../mcp/adapter.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
