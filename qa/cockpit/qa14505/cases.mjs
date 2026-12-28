@@ -55,14 +55,16 @@ export function judgeSignedOutLogin(o) {
 }
 
 /** Journey 2. `save` the PUT answer; `persisted` the second administrator's read-back ({subtitle, palette,
- *  revision}); `cockpit` a fresh signed-in session ({subtitle: the custom subtitle is visible, tree: the
- *  accessibility tree of the page as an ARIA snapshot}). */
+ *  revision}); `cockpit` a fresh signed-in session ({branding: the branding this session received from
+ *  /v1/cockpit/bootstrap, tree: the accessibility tree of the page as an ARIA snapshot}). */
 export function judgeAccessibleAttribution(o) {
   const faults = [];
   if (o.save?.http !== 200) faults.push('saving the custom subtitle and palette answered HTTP ' + o.save?.http + ' ' + (o.save?.code ?? ''));
   if (o.persisted?.subtitle !== o.subtitle || o.persisted?.palette !== o.palette)
     faults.push('the HTTP read-back shows ' + text({ subtitle: o.persisted?.subtitle, palette: o.persisted?.palette }) + ' instead of ' + text({ subtitle: o.subtitle, palette: o.palette }));
-  if (!o.cockpit?.subtitle) faults.push('the fresh signed-in Cockpit does not show the custom subtitle, so custom branding is not active there');
+  const active = o.cockpit?.branding;
+  if (!active?.configured || active.palette !== o.palette || active.revision !== o.persisted?.revision)
+    faults.push('the fresh signed-in session received branding ' + text(active) + ', so the custom branding is not active there');
   if (!exposesCredit(o.cockpit?.tree)) faults.push('the accessibility tree of the fresh signed-in Cockpit has no "powered by SubKit" credit');
   return verdict(1, faults, 'With subtitle ' + text(o.subtitle) + ' and palette ' + o.palette + ' saved (revision ' + o.persisted?.revision
     + '), the fresh signed-in Cockpit exposed ' + text(o.cockpit?.credit) + ' in its accessibility tree.');

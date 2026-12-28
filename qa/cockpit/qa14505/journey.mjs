@@ -171,10 +171,15 @@ async function attributionJourney() {
   o.persisted = await persistedBranding(reader.reader);
   step('attribution: fresh signed-in session');
   const page = await cockpit(reader.key, 'attribution');
+  // The branding this session received: custom branding is active when it is configured at the saved revision.
+  const branding = await page.evaluate(async () => (await (await fetch('/v1/cockpit/bootstrap')).json()).branding ?? null);
   const subtitle = await visible(page.getByText(o.subtitle, { exact: true }));
   await page.waitForLoadState('networkidle').catch(() => {});
   const tree = await page.locator('body').ariaSnapshot();
-  o.cockpit = { subtitle, path: new URL(page.url()).pathname, credit: tree.split('\n').find(line => /powered by/i.test(line))?.trim() ?? null, tree };
+  o.cockpit = {
+    branding: branding && { configured: branding.configured, revision: branding.revision, subtitle: branding.subtitle, palette: branding.palette },
+    subtitleVisible: subtitle, path: new URL(page.url()).pathname, credit: tree.split('\n').find(line => /powered by/i.test(line))?.trim() ?? null, tree,
+  };
   await page.screenshot({ path: out + '/' + ids[1] + '.png' });
   await closeContext(page);
   save(ids[1] + '.observation.json', o);

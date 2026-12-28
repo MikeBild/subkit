@@ -95,7 +95,11 @@ const attributionOk = () => ({
   palette: "indigo",
   save: { http: 200, code: null },
   persisted: { revision: 1, subtitle, palette: "indigo" },
-  cockpit: { subtitle: true, credit: "- paragraph: powered by SubKit", tree: "- navigation:\n  - paragraph: powered by SubKit\n- main" },
+  cockpit: {
+    branding: { configured: true, revision: 1, subtitle, palette: "indigo" },
+    credit: "- paragraph: powered by SubKit",
+    tree: "- navigation:\n  - paragraph: powered by SubKit\n- main",
+  },
 });
 
 test("AC-2: the credit is read from the accessibility tree, not from styling", () => {
@@ -111,7 +115,9 @@ test("AC-2: a branded session whose accessibility tree exposes the credit passes
 for (const [name, change, hint] of [
   ["a refused save", (o) => { o.save = { http: 403, code: "forbidden" }; }, "answered HTTP 403"],
   ["a palette that does not persist", (o) => { o.persisted.palette = "standard"; }, "HTTP read-back shows"],
-  ["a session without active branding", (o) => { o.cockpit.subtitle = false; }, "custom branding is not active"],
+  ["a session without branding", (o) => { o.cockpit.branding = null; }, "custom branding is not active"],
+  ["a session with the default look", (o) => { o.cockpit.branding.configured = false; }, "custom branding is not active"],
+  ["a session with an older revision", (o) => { o.cockpit.branding.revision = 0; }, "custom branding is not active"],
   ["an accessibility tree without the credit", (o) => { o.cockpit.tree = "- navigation\n- main"; }, "no \"powered by SubKit\" credit"],
 ]) {
   test(`AC-2: ${name} fails`, () => {
