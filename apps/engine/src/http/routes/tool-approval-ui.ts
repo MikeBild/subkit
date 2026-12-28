@@ -14,19 +14,10 @@ import {
   isExternalRequestTool,
 } from "../../tools/index.ts";
 import type { AuthorityChange, BoundaryGrowth } from "../../workflows/public/authority-change.ts";
+import { fill } from "../i18n/fill.ts";
 import { escapeHtml } from "./oauth/shared.ts";
 import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
-
-/**
- * Fills `{placeholder}`s in one pass. A callback inserts each value literally, so `$$`, `$&`,
- * `` $` ``, `$'` or a `{placeholder}` inside a value reach the page exactly as given.
- */
-function fill(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
-    Object.hasOwn(values, key) ? (values[key] as string) : placeholder,
-  );
-}
 
 function visible(value: string): string {
   return escapeHtml(scrubString(value));
