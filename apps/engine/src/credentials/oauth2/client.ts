@@ -1,3 +1,7 @@
+import {
+  isOAuthClientRejectedCode,
+  type OAuthClientRejectedCode,
+} from "@shared/oauth-client-rejection.ts";
 import * as oauth from "openid-client";
 import type { EgressGuardContext } from "../../connectors/index.ts";
 import { logger } from "../../logging/index.ts";
@@ -277,6 +281,22 @@ function cognitoEndpoint(region: string): string {
   return `https://cognito-idp.${region}.amazonaws.com/`;
 }
 
+const COGNITO_ERROR_TYPE = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+
+export function cognitoErrorType(body: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== "object") return null;
+  const type = (parsed as { __type?: unknown }).__type;
+  if (typeof type !== "string") return null;
+  const name = type.slice(type.lastIndexOf("#") + 1);
+  return COGNITO_ERROR_TYPE.test(name) ? name : null;
+}
+
 async function postCognito<T>(
   region: string,
   target: string,
@@ -293,7 +313,12 @@ async function postCognito<T>(
   });
   const text = await credentialOperation(() => res.text());
   if (!res.ok) {
-    throw new CredentialRequestError("credential_response_rejected", res.status);
+    const error = cognitoErrorType(text);
+    throw new CredentialRequestError(
+      "credential_response_rejected",
+      res.status,
+      error === null ? {} : { error },
+    );
   }
   try {
     return JSON.parse(text) as T;
@@ -570,6 +595,29 @@ export async function runClientCredentialsJsonGrant(
     refresh_token: null,
     scope,
   };
+}
+
+export async function probeOAuthClientRejection(
+  cfg: OAuth2ClientConfig,
+  redirect_uri: string,
+  context: EgressGuardContext,
+): Promise<OAuthClientRejectedCode | null> {
+  const params: Record<string, string> = {
+    code: `subkit-client-check-${oauth.randomState()}`,
+    redirect_uri,
+  };
+  if (cfg.use_pkce !== false) params.code_verifier = oauth.randomPKCECodeVerifier();
+  try {
+    const configuration = await getConfig(cfg, context);
+    await credentialOperation(
+      () => oauth.genericGrantRequest(configuration, "authorization_code", params),
+      [cfg.client_secret],
+    );
+    return null;
+  } catch (err) {
+    const error = err instanceof CredentialRequestError ? err.error : undefined;
+    return isOAuthClientRejectedCode(error) ? error : null;
+  }
 }
 
 export async function runRefreshTokenGrant(

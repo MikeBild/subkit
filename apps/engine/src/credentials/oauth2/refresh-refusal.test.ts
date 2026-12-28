@@ -66,3 +66,19 @@ describe("bug #1746: only a real rejection of the sign-in or the client counts",
     });
   });
 });
+
+describe("Cognito error bodies", () => {
+  test("only the safe error type is kept, never the message", async () => {
+    const { cognitoErrorType } = await import("./client.ts");
+    expect(
+      cognitoErrorType(
+        '{"__type":"NotAuthorizedException","message":"Refresh Token has expired secret-detail"}',
+      ),
+    ).toBe("NotAuthorizedException");
+    expect(cognitoErrorType('{"__type":"com.amazon#TooManyRequestsException"}')).toBe(
+      "TooManyRequestsException",
+    );
+    expect(cognitoErrorType('{"__type":"bad type <script>"}')).toBeNull();
+    expect(cognitoErrorType("not json")).toBeNull();
+  });
+});

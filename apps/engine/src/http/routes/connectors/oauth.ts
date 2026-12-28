@@ -21,7 +21,7 @@ import {
 import { logger } from "../../../logging/index.ts";
 import { redactUpstreamDetail } from "../../../mcp/index.ts";
 import { now } from "../../../utils/clock.ts";
-import { BadRequestError, NotFoundError } from "../../errors.ts";
+import { BadRequestError, HttpError, NotFoundError } from "../../errors.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { OAuthCallbackQuery, OAuthStartResponse } from "./schemas.ts";
 import {
@@ -98,6 +98,7 @@ const startOAuthOperation = defineOperation<{ id: string }, z.infer<typeof OAuth
     errors: {
       400: "Bad request",
       404: "Not found",
+      409: "The provider no longer accepts the connector's OAuth client",
       502: "The sign-in service's discovery failed or it refused the request",
     },
     toInput: ({ param }) => param as { id: string },
@@ -205,6 +206,18 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         connector_id,
         error: message,
       });
+      if (err instanceof HttpError && err.code === "oauth_client_rejected")
+        return resultResponse(
+          c,
+          signInFailedPage(requestLocale(c), "chat", "client_rejected", {
+            backlink: await connectorBacklink(c, db, {
+              origin: "chat",
+              tenant_id,
+              connector_id,
+              redirect_uri,
+            }),
+          }),
+        );
       return resultResponse(c, signInFailedPage(requestLocale(c), "chat", "not_startable"));
     }
   });

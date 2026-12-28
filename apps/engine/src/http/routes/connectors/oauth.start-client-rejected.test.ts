@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
+import { generateStartGrant } from "../../../connectors/oauth-start-grant.ts";
 import { __resetOAuth2CacheForTests } from "../../../credentials/oauth2/client.ts";
-import { connectorOauthStates, connectors } from "../../../db/schema/index.ts";
+import {
+  connectorOauthStartGrants,
+  connectorOauthStates,
+  connectors,
+} from "../../../db/schema/index.ts";
+import { now } from "../../../utils/clock.ts";
 import {
   breakConnector,
   connectorId,
@@ -84,5 +90,30 @@ describe("bug #1746: signing in again for an already flagged connector checks it
     const res = await start();
     expect(res.status).toBe(200);
     expect((await getConnectorRow()).needs_reauth).toBe(false);
+  });
+
+  test("a one-time sign-in link from the chat explains the rejected client instead of leaving", async () => {
+    await breakConnector();
+    mock.setTokenError({ status: 401, body: { error: "deleted_client" } });
+    const { plaintext, hash } = generateStartGrant();
+    await server.db.insert(connectorOauthStartGrants).values({
+      tenant_id: server.tenantId,
+      connector_id: connectorId,
+      token_sha256: hash,
+      created_by_actor_id: server.userId,
+      expires_at: new Date(now() + 5 * 60_000),
+    });
+    const res = await fetch(
+      `${server.baseUrl}/v1/connectors/${connectorId}/oauth/start?grant=${encodeURIComponent(plaintext)}`,
+      { redirect: "manual", headers: { "accept-language": "en" } },
+    );
+    expect(res.status).not.toBe(302);
+    const html = await res.text();
+    expect(html).toContain("no longer accepts");
+    expect(html).toContain("client secret");
+    expect(html).not.toContain("deleted_client");
+    expect((await getConnectorRow()).auth_failed_reason).toBe(
+      "oauth2_client_rejected:deleted_client",
+    );
   });
 });

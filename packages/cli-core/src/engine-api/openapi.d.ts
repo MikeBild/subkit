@@ -16989,6 +16989,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description The provider no longer accepts the connector's OAuth client */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description The sign-in service's discovery failed or it refused the request */
                 502: {
                     headers: {

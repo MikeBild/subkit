@@ -11,6 +11,7 @@ import * as credsvc from "../credentials/index.ts";
 import {
   DynamicRegistrationError,
   dynamicallyRegisterClient,
+  probeOAuthClientRejection,
   runClientCredentialsJsonGrant,
   startAuthorizationCode,
 } from "../credentials/index.ts";
@@ -20,7 +21,7 @@ import { BadRequestError, HttpError, NotFoundError } from "../http/errors.ts";
 import { logger } from "../logging/index.ts";
 import { now } from "../utils/clock.ts";
 import type { OAuthFlowOrigin } from "./oauth-origin.ts";
-import { completeConnectorReauthorization } from "./reauth.ts";
+import { completeConnectorReauthorization, recordOAuthClientRejected } from "./reauth.ts";
 import { getConnector } from "./service.ts";
 import { connectorSignIn } from "./sign-in.ts";
 import {
@@ -268,6 +269,20 @@ export async function beginConnectorOAuthDance(
   }
 
   const cfgWithRedirect = { ...cfg, redirect_uri };
+  if (connector.needs_reauth === true) {
+    const rejected = await probeOAuthClientRejection(cfg, redirect_uri, { tenant_id, exec: db });
+    if (rejected) {
+      await recordOAuthClientRejected(db, tenant_id, connector_id, rejected);
+      throw new HttpError(
+        409,
+        "oauth_client_rejected",
+        "the provider no longer accepts this connector's OAuth client, so signing in again cannot work",
+        {
+          hint: "store the client_id and client_secret of a valid app on the connector (config.oauth), then sign in",
+        },
+      );
+    }
+  }
   const started = await startAuthorizationCode(cfgWithRedirect, { tenant_id, exec: db });
   await db.insert(connectorOauthStates).values({
     tenant_id,

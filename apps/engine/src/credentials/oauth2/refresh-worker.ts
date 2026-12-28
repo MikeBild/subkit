@@ -1,8 +1,3 @@
-import {
-  isOAuthClientRejectedCode,
-  OAUTH_REFRESH_TOKEN_REJECTED_REASON,
-  oauthClientRejectedReason,
-} from "@shared/oauth-client-rejection.ts";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Job, PgBoss } from "pg-boss";
 import { auditAwait } from "../../audit/audit.ts";
@@ -24,6 +19,7 @@ import {
   runCognitoRefreshTokenGrant,
   runRefreshTokenGrant,
 } from "./client.ts";
+import { classifyRefreshRefusal, refreshRefusalReason } from "./refresh-refusal.ts";
 
 export const REFRESH_LEAD_MS = 60_000;
 
@@ -37,16 +33,6 @@ export interface OAuthRefreshDependencies {
     provider: string;
     refresh_token: string;
   }): Promise<Record<string, unknown>>;
-}
-
-export function refreshRefusalReason(err: unknown): string {
-  const code =
-    err !== null && typeof err === "object" && "error" in err
-      ? (err as { error: unknown }).error
-      : null;
-  return isOAuthClientRejectedCode(code)
-    ? oauthClientRejectedReason(code)
-    : OAUTH_REFRESH_TOKEN_REJECTED_REASON;
 }
 
 export async function refreshIfStale(
@@ -290,12 +276,14 @@ export async function refreshIfStale(
         (err as { code?: string }).code === "credential_generation_changed"
       )
         throw err;
+      const refusal = classifyRefreshRefusal(err);
       logger.error({
         module: "oauth2",
         action: "oauth2.refresh_error",
         msg: "failed to refresh oauth2 access token inline",
         credential_id: credRow.id,
         connector_id: credRow.connector_id,
+        refusal: refusal.kind,
         ...errorFields(err),
       });
       await withTenantScope(db, tenant_id, async (tx) => {
@@ -326,10 +314,11 @@ export async function refreshIfStale(
           },
           tx,
         );
+        if (refusal.kind === "temporary") return;
         const connector = await getConnector(tenant_id, connectorId, tx);
         if (connector) {
           await flagConnectorAuthFailure(tx, connector, {
-            reason: refreshRefusalReason(err),
+            reason: refreshRefusalReason(refusal),
           });
         }
       });

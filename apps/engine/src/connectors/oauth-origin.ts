@@ -21,6 +21,7 @@ export const SIGN_IN_FAILURES = [
   "issuer_mismatch",
   "connector_gone",
   "not_startable",
+  "client_rejected",
   "no_public_address",
   "unsupported_credential",
   "missing_field",

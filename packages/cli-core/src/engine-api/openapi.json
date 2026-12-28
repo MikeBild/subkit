@@ -80060,6 +80060,16 @@
               }
             }
           },
+          "409": {
+            "description": "The provider no longer accepts the connector's OAuth client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "502": {
             "description": "The sign-in service's discovery failed or it refused the request",
             "content": {

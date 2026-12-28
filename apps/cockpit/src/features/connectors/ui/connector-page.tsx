@@ -18,7 +18,11 @@ import {
 } from "@/components/cockpit/patterns";
 import { CatalogCategoryChip, CatalogPurpose, recordCategory } from "@/features/catalog";
 import { ConversationsAbout } from "@/features/chat";
-import { connectorSignIn, signInFailure } from "@/features/connectors/api/connector-sign-in";
+import {
+  connectorSignIn,
+  signInFailure,
+  signInRefusedForClient,
+} from "@/features/connectors/api/connector-sign-in";
 import { connectorService } from "@/features/connectors/hooks/connector-names";
 import { useDockerHostAddress } from "@/features/connectors/hooks/use-docker-host-address";
 import { connectorAuthState } from "@/features/connectors/model/connector-auth-state";
@@ -236,7 +240,11 @@ export function ConnectorPage({
       await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
       await client.invalidateQueries({ queryKey: ["connector-credential", id] });
     },
-    onError: (failure) => reportFailure(signInFailure(failure, t), failure),
+    onError: async (failure) => {
+      reportFailure(signInFailure(failure, t), failure);
+      if (signInRefusedForClient(failure))
+        await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
+    },
   });
   const credential = useConnectorCredential(id);
   const connectionRenew = useMutation({

@@ -18,10 +18,15 @@ const FAILURES: Readonly<Record<string, TranslationKey>> = {
   engine_public_url_missing: "signIn.failed.publicUrl",
   oauth_start_failed: "signIn.failed.service",
   oauth_client_secret_missing: "signIn.failed.clientSecret",
+  oauth_client_rejected: "signIn.failed.clientRejected",
   mcp_authorization_failed: "signIn.failed.mcp",
   mcp_registration_failed: "signIn.failed.mcpRegistration",
   mcp_redirect_uri_not_allowed: "signIn.failed.mcpRedirect",
 };
+
+export function signInRefusedForClient(failure: unknown): boolean {
+  return failure instanceof ApiError && failure.code === "oauth_client_rejected";
+}
 
 export function signInFailure(failure: unknown, t: Translate): string {
   if (failure instanceof ApiError) {

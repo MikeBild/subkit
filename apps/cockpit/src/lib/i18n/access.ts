@@ -268,6 +268,8 @@ export const accessEn = {
   "signIn.failed.publicUrl": "Sign-in can't start: the engine has no public address.",
   "signIn.failed.clientSecret":
     "Sign-in can't start: the client secret for this service is missing. Add it in the connector settings.",
+  "signIn.failed.clientRejected":
+    "Sign-in can't start: the provider no longer accepts the app SubKit signs in with. Enter the client ID and client secret of a valid app, then sign in.",
   "signIn.failed.service": "Sign-in service not found, or it refused.",
   "signIn.failed.mcp": "The MCP server refused the sign-in.",
   "signIn.failed.mcpRegistration":
@@ -550,6 +552,8 @@ export const accessDe: Record<keyof typeof accessEn, string> = {
   "signIn.failed.publicUrl": "Anmeldung nicht möglich: Der Engine fehlt eine öffentliche Adresse.",
   "signIn.failed.clientSecret":
     "Anmeldung nicht möglich: Das Client-Secret für diesen Dienst fehlt. Trag es in den Einstellungen des Konnektors ein.",
+  "signIn.failed.clientRejected":
+    "Anmeldung nicht möglich: Der Anbieter akzeptiert die App nicht mehr, mit der sich SubKit anmeldet. Trag die Client-ID und das Client-Secret einer gültigen App ein und melde dich dann an.",
   "signIn.failed.service": "Anmeldedienst nicht gefunden oder hat abgelehnt.",
   "signIn.failed.mcp": "Der MCP-Server hat die Anmeldung abgelehnt.",
   "signIn.failed.mcpRegistration":

@@ -68,6 +68,7 @@ const COPY: Record<AuthLocale, Copy> = {
       issuer_mismatch: "Sign-in rejected",
       connector_gone: "Connector not found",
       not_startable: "Sign-in could not be started",
+      client_rejected: "The provider no longer accepts this app",
       no_public_address: "Sign-in could not be started",
       unsupported_credential: "Credentials not accepted",
       missing_field: "Credentials not accepted",
@@ -84,6 +85,8 @@ const COPY: Record<AuthLocale, Copy> = {
         "The answer came from a different authorization server than the one the sign-in started with. Nothing was stored.",
       connector_gone: "The connector this link belonged to no longer exists.",
       not_startable: "The sign-in could not be started, and this link is now used up.",
+      client_rejected:
+        "The provider no longer accepts the app SubKit signs in with, so signing in again does not help. Enter the client ID and client secret of a valid app on the connector's page, then sign in.",
       no_public_address:
         "The engine has no public address. An administrator has to set server.public_base_url.",
       unsupported_credential: "This page cannot take the kind of credentials this connector uses.",
@@ -126,6 +129,7 @@ const COPY: Record<AuthLocale, Copy> = {
       issuer_mismatch: "Anmeldung abgelehnt",
       connector_gone: "Konnektor nicht gefunden",
       not_startable: "Anmeldung nicht gestartet",
+      client_rejected: "Der Anbieter akzeptiert diese App nicht mehr",
       no_public_address: "Anmeldung nicht gestartet",
       unsupported_credential: "Zugangsdaten nicht angenommen",
       missing_field: "Zugangsdaten nicht angenommen",
@@ -144,6 +148,8 @@ const COPY: Record<AuthLocale, Copy> = {
         "Die Antwort kam von einem anderen Autorisierungsserver als dem, bei dem die Anmeldung begann. Es wurde nichts gespeichert.",
       connector_gone: "Den Konnektor zu diesem Link gibt es nicht mehr.",
       not_startable: "Die Anmeldung ließ sich nicht starten, und dieser Link ist verbraucht.",
+      client_rejected:
+        "Der Anbieter akzeptiert die App nicht mehr, mit der sich SubKit anmeldet. Neu anmelden hilft deshalb nicht. Trag auf der Seite des Konnektors die Client-ID und das Client-Secret einer gültigen App ein und melde dich dann an.",
       no_public_address:
         "Die Engine hat keine öffentliche Adresse. Ein Administrator muss server.public_base_url setzen.",
       unsupported_credential:

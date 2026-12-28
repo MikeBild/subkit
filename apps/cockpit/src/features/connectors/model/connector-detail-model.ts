@@ -192,6 +192,7 @@ const SIGN_IN_FAILURE_KEYS = new Map<string, TranslationKey>(
     issuer_mismatch: "connectorStrip.signInFailure.issuerMismatch",
     connector_gone: "connectorStrip.signInFailure.connectorGone",
     not_startable: "connectorStrip.signInFailure.notStartable",
+    client_rejected: "connectorStrip.signInFailure.clientRejected",
     no_public_address: "connectorStrip.signInFailure.noPublicAddress",
     unsupported_credential: "connectorStrip.signInFailure.unsupportedCredential",
     missing_field: "connectorStrip.signInFailure.missingField",

@@ -1,4 +1,8 @@
-import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
+import {
+  isOAuthClientRejectedReason,
+  type OAuthClientRejectedCode,
+  oauthClientRejectedReason,
+} from "@shared/oauth-client-rejection.ts";
 import { sql } from "drizzle-orm";
 import { type Actor, auditActor } from "../audit/actor.ts";
 import { auditAwait } from "../audit/audit.ts";
@@ -48,6 +52,32 @@ export async function markConnectorNeedsReauth(
     });
   }
   return { transitioned };
+}
+
+export async function recordOAuthClientRejected(
+  db: Executor,
+  tenant_id: string,
+  connector_id: string,
+  code: OAuthClientRejectedCode,
+): Promise<void> {
+  const reason = oauthClientRejectedReason(code);
+  await db.execute(sql`
+    UPDATE connectors
+       SET auth_failed_at = now(),
+           auth_failed_reason = ${reason}
+     WHERE id = ${connector_id}
+       AND tenant_id = ${tenant_id}
+       AND needs_reauth = true
+  `);
+  logger.warn({
+    module: "connectors",
+    action: "connector.reauth.client_rejected",
+    msg: "provider rejects the connector's OAuth client; signing in again cannot work",
+    tenant_id,
+    connector_id,
+    reason,
+  });
+  invalidateTenantState(tenant_id);
 }
 
 export { connectorSignsInInteractively } from "./mcp-sign-in-state.ts";
