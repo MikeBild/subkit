@@ -491,3 +491,57 @@ for (const locale of ["de", "en"] as const) {
     expect(visibleText(html)).not.toContain(copy.unknownEffect);
   });
 }
+
+for (const locale of ["de", "en"] as const) {
+  test(`bug #1739 (${locale}): a path change on an existing named connector shows the new address and the connector name`, () => {
+    const copy = approvalCopy(locale);
+    const action: ApprovalAction = {
+      reason: "ask_before_writing",
+      approval_class: null,
+      environment_bound: true,
+      target: { kind: "workflow", id: null, name: null, slug: "qa14499-synthetic-transform" },
+      inputs: [],
+      omitted_inputs: 0,
+      authority_change: {
+        workflow_version_id: "00000000-0000-4000-8000-000000001739",
+        version: 2,
+        environment: "dev",
+        growth: [
+          {
+            kind: "new_target",
+            connector_id: "00000000-0000-4000-8000-000000000017",
+            connector_name: "Synthetic notice receiver",
+            target: "https://receiver.example.invalid/api/new-destination",
+            effect: "write",
+          },
+          {
+            kind: "new_target",
+            connector_id: "00000000-0000-4000-8000-000000000017",
+            connector_name: "Synthetic notice receiver",
+            target:
+              "https://user:hidden-password@receiver.example.invalid/api/other?token=hidden-query",
+            effect: "write",
+          },
+        ],
+      },
+    };
+    const html = buildApprovalDecisionHtml(
+      { ...view, tool: "run_workflow", preview: { would_write: [], action } },
+      "grant",
+      { email: "operator@example.test" },
+      "csrf",
+      { locale, scheme: null },
+    );
+    const section = html.slice(html.indexOf('data-testid="authority-change"'));
+    const items = [...section.matchAll(/<li class="mono">([^<]*)<\/li>/g)].map((m) => m[1]);
+    const writes = copy.growthEffect.write;
+    expect(items[0]).toBe(
+      `${copy.growth.new_target.replace("{name}", "https://receiver.example.invalid/api/new-destination")} (Synthetic notice receiver, ${writes})`,
+    );
+    expect(items[1]).toBe(
+      `${copy.growth.new_target.replace("{name}", "https://receiver.example.invalid/api/other")} (Synthetic notice receiver, ${writes})`,
+    );
+    expect(html).not.toContain("hidden-password");
+    expect(html).not.toContain("hidden-query");
+  });
+}
