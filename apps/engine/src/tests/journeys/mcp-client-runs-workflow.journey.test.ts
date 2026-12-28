@@ -121,7 +121,7 @@ describe("an MCP client finds, runs and follows a workflow, and an unapproved wr
     const pending = await call("run_workflow", { workflow: "order-status" });
     expect(pending.body).toMatchObject({
       status: "needs_confirm",
-      reason: { class: "guard", rule_id: "write_gate" },
+      reason: { class: "run", rule_id: readWorkflowId, scope: "workflow" },
     });
     expect(hits).toHaveLength(0);
     await writeSetupPreferences(
@@ -150,9 +150,11 @@ describe("an MCP client finds, runs and follows a workflow, and an unapproved wr
 
   test("a write without execution authority is held, names the human decision and sends nothing", async () => {
     const held = await call("run_workflow", { workflow: "cancel-order" });
-    expect(held.body.writes_held).toBe(true);
-    expect(held.body.held_step_ids).toEqual(["cancel"]);
-    expect(held.body.execution_authority_id).toBeNull();
+    expect(held.body).toMatchObject({
+      writes_held: true,
+      held_step_ids: ["cancel"],
+      execution_authority_id: null,
+    });
     expect(String(held.body.writes_held_note)).toContain("execution authority");
     expect(String(held.body.writes_held_note)).toContain("human decision");
     expect(hits.filter((h) => h.startsWith("POST"))).toEqual([]);

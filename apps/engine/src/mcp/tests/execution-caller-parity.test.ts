@@ -257,7 +257,7 @@ test("execution evidence and dispatch snapshots agree across HTTP, MCP detail, l
     .update(executions)
     .set({
       input: protectExecutionPayload(
-        { private: "payload" },
+        { private: "private-input-proof" },
         suite.http.tenantId,
         execution_id,
         "input",
@@ -273,7 +273,10 @@ test("execution evidence and dispatch snapshots agree across HTTP, MCP detail, l
       },
     });
     const data = JSON.parse((result.content as Array<{ text: string }>)[0]?.text ?? "null");
-    expect(data.error_code).toBe("sensitive_execution_unsupported");
+    if (name === "inspect_execution") {
+      expect(data).toMatchObject({ content_withheld: true, execution: { execution_id } });
+      expect(JSON.stringify(data)).not.toContain("private-input-proof");
+    } else expect(data.error_code).toBe("sensitive_execution_unsupported");
     expect(data.credential_snapshots).toBeUndefined();
     expect(data.diagnosis).toBeUndefined();
   }

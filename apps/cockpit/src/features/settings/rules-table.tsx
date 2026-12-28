@@ -230,6 +230,7 @@ function RunRows({
               <a
                 className="font-medium underline underline-offset-2"
                 href={absolute(workflowHref(run.workflow_id))}
+                data-testid="approval-run-name"
               >
                 {name}
               </a>
@@ -247,7 +248,7 @@ function RunRows({
               {run.state === "confirmed"
                 ? t("approvalSettings.runs.confirmed")
                 : t("approvalSettings.runs.asksAgain", {
-                    reason: run.reasons.map((reason) => runReasonText(reason, t)).join("; "),
+                    explanation: run.reasons.map((reason) => runReasonText(reason, t)).join("; "),
                   })}
             </td>
             <td className={CELL}>
@@ -345,7 +346,7 @@ export function RulesTable({
 }) {
   const { t } = useI18n();
   return (
-    <div className="@container/rules max-w-full overflow-x-auto" data-testid="approval-rules-frame">
+    <div className="@container/rules w-full overflow-x-auto" data-testid="approval-rules-frame">
       <table
         id={RULES_TABLE_ID}
         className="w-full border-collapse text-sm @max-[52rem]/rules:block"

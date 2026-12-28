@@ -135,7 +135,7 @@ describe("PROJ-10: Run rows in the Rules table", () => {
     expect(run).toContain(de("approvalSettings.runs.name", { name: "Invoice sync", version: "3" }));
     expect(run).toContain(
       de("approvalSettings.runs.asksAgain", {
-        reason: de("approvalSettings.runs.reason.new_write", {
+        explanation: de("approvalSettings.runs.reason.new_write", {
           target: "https://chat.example/post",
         }),
       }),
