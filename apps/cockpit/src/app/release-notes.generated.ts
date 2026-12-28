@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "c1d98a67c77b3a5b23cd6b81d558b9b89eebb06e",
+  "source": "fabc3c0784aec893e5756cf007f61d9c0b616ecb",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3074,13 +3074,21 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.20.0",
     "notes": [
       "say in plain words what an approval allows (#1747)",
       "replace retiring default models, keep rules in long chats, refuse unknown time zones (#1714)",
       "deliver finished chat replies, protect notes on key change, ask before more risky clicks (#1715)"
     ],
-    "highlights": null
+    "highlights": [
+      "**Approvals in plain words.** The approval page, its result and the Slack card say what will happen, for example “Delete the connector ‘GitHub QA’”, instead of the internal name. Technical names moved to the details.",
+      "**Every approval rule in one table.** Administrators see on one screen what asks and what does not, and how often each rule asked or let a call through in the last 7 days.",
+      "**See who confirmed a workflow.** Each confirmed version shows who confirmed it, how long that lasts and what it covers. When a workflow asks again, you see the reason.",
+      "**Propose rule changes from anywhere.** AI clients, the command line and API keys can read the approval rules and prepare a change. It applies only after an administrator approves it in the browser.",
+      "**No lost replies in Slack, Google Chat and Telegram.** A finished answer that could not be sent is stored and delivered later.",
+      "**Late and missed runs explain themselves.** A result that arrives late says why, and your inbox lists agent tasks whose planned runs did not happen.",
+      "**Rules hold in long chats.** When SubKit shortens a long chat, your goals and standing rules stay in the summary."
+    ]
   },
   "highlights": {
     "12.1.0": [
