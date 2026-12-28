@@ -30,11 +30,14 @@ async function api(path,options={}) {
  return result;
 }
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+// The Engine does not log its liveness routes, so a read of one cannot be claimed for the Engine-log check.
+const unlogged=new Set(['/health','/ready']);
+const liveness=[];
 // An anonymous GET (the public installer routes); answers the digest instead of large bodies.
 async function publicGet(path) {
  const res=await fetch(env.QA_BASE+path,{redirect:'manual',signal:AbortSignal.timeout(120000)});
  const bytes=Buffer.from(await res.arrayBuffer());
- http.push({method:'GET',path,as:'anonymous',status:res.status});
+ (unlogged.has(path)?liveness:http).push({method:'GET',path,as:'anonymous',status:res.status});
  return {status:res.status,contentType:res.headers.get('content-type'),bytes:bytes.length,sha256:sha256(bytes),
   text:bytes.length<=1024*1024?bytes.toString('utf8'):null};
 }
@@ -145,4 +148,4 @@ try {
 const status=attempts.some(row=>row.status==='failed')?'failed':attempts.some(row=>row.status==='blocked')?'blocked':'passed';
 started??=new Date().toISOString();
 save('setup.json',{bootstrap_and_identity_requests:setup});
-save('attempt.json',{started,finished:new Date().toISOString(),http,executions,attempts,cli,verdict_before_log_check:status});
+save('attempt.json',{started,finished:new Date().toISOString(),http,liveness,executions,attempts,cli,verdict_before_log_check:status});
