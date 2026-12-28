@@ -3229,7 +3229,7 @@ You also know exactly under which conditions something runs without a question, 
 
 ### Your rules for the workspace
 
-As an administrator, open **Settings → Team & costs → Rules**. **Your rules** says in plain words what each rule allows. Under **Add or change a rule**, one table lists the workspace default, every driver, every connector and its single actions, each once for writes and once for Egress, with nothing hidden behind a section. Each row says whether its rule is **Set here** or inherited, and from which level, and how often it held a call for approval and let one through in the last 7 days, counted for this workspace only. New workspaces ask before writes. Choose **Don’t ask** on the row of the workspace, a driver, a connector or one action, or **Ask**; **Inherit** follows the next broader row. The most specific matching rule applies. The search keeps matching connectors and actions in the table; press Enter to jump to the first match. The rule link on an approval card opens the table at its deciding row and highlights it until your next click or key. If that rule no longer exists, a short note says so. A rule saved elsewhere, for example with **Always allow this connector and action** on an approval card, shows in the open table without a reload. An open change proposal from MCP, the CLI or HTTP shows on the row it changes. **Open** creates a fresh single-use approval link for you and opens the approval page; the link the proposer received stops working. Opening the page approves nothing by itself. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
+As an administrator, open **Settings → Team & costs → Rules**. **Your rules** says in plain words what each rule allows. Under **Add or change a rule**, one table lists the workspace default, every driver, every connector and its single actions, each once for writes and once for **Data for AI clients** (Egress), with nothing hidden behind a section. Each row says whether its rule is **Set here** or inherited, and from which level, and how often it held a call for approval and let one through in the last 7 days, counted for this workspace only. New workspaces ask before writes. Choose **Don’t ask** on the row of the workspace, a driver, a connector or one action, or **Ask**; **Inherit** follows the next broader row. The most specific matching rule applies. The search keeps matching connectors and actions in the table; press Enter to jump to the first match. The rule link on an approval card opens the table at its deciding row and highlights it until your next click or key. If that rule no longer exists, a short note says so. A rule saved elsewhere, for example with **Always allow** on an approval page, shows in the open table without a reload. An open change proposal from MCP, the CLI or HTTP shows on the row it changes. **Open** creates a fresh single-use approval link for you and opens the approval page; the link the proposer received stops working. Opening the page approves nothing by itself. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
 
 Select **Save rules**. You write a rule once; it applies in chat and to saved workflows. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings.
 
@@ -3324,17 +3324,19 @@ The approval page shows each changed rule as old mode → new mode, who proposed
 
 ### The approval link from an AI client
 
-When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a decision, SubKit returns a link to `/v1/tool-approvals/decide`. The page names the tool in its title, for example `Allow delete_connector on GitHub QA (github-qa) once?`, and shows:
+When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a decision, SubKit returns a link to `/v1/tool-approvals/decide`. The page says in its title what is about to happen, for example `Delete the connector “GitHub QA”?`, and shows:
 
 | Field | Meaning |
 | --- | --- |
-| **Action** | The tool the client wants to call. |
+| **Action** | What the client wants to do, when the title does not already say it. |
 | **Connector** or **Workflow** | The target, with its name and slug. |
-| **Environment** | `dev` or `prod` of the target, or “Whole workspace” when the action is not tied to an environment. |
-| **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
+| **Environment** | “Test” (`dev`) or “Production” (`prod`) of the target, or “Whole workspace” when the action is not tied to an environment. |
+| **Input** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
 | **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this kind always asks. For a kind from **How often SubKit asks**, the page names the kind and the link opens that table. |
 
-**Always allow this connector and action** is available to administrators for an Egress approval. It saves an action-scoped Egress Allow row in **Settings → Rules**, without expiry or a daily limit, and approves the pending call. Remove that row to revoke it. If the rules or connector changed while the page was open, request a fresh approval. Read and Write rules and other guards still apply.
+**Details** lists the technical name of the tool and the ID of the target.
+
+**Always allow** is available to administrators when complete data is about to go to an AI client (Egress). It saves an action-scoped Egress Allow row in **Settings → Rules**, without expiry or a daily limit, and approves the pending call. Remove that row to revoke it. If the rules or connector changed while the page was open, request a fresh approval. Read and Write rules and other guards still apply.
 
 **Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason and the kind of the action.
 

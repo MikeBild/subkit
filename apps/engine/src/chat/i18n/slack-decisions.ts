@@ -1,3 +1,5 @@
+import { actionPhrase } from "@shared/i18n/action-phrases.ts";
+
 export type SlackDecisionLocale = "de" | "en";
 
 export interface SlackDecisionCopy {
@@ -47,7 +49,7 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
       task
         ? `A run of “${task}” is waiting for your approval`
         : "A run is waiting for your approval",
-    heldRunDetail: (tool) => `Action: ${tool}`,
+    heldRunDetail: (tool) => `Action: ${actionPhrase(tool, null, "en")}`,
     resultReadyTitle: (task) =>
       task
         ? `The result of “${task}” is waiting for you to confirm it`
@@ -103,7 +105,7 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
       task
         ? `Ein Run von „${task}“ wartet auf deine Freigabe`
         : "Ein Run wartet auf deine Freigabe",
-    heldRunDetail: (tool) => `Aktion: ${tool}`,
+    heldRunDetail: (tool) => `Aktion: ${actionPhrase(tool, null, "de")}`,
     resultReadyTitle: (task) =>
       task
         ? `Das Ergebnis von „${task}“ wartet auf deine Bestätigung`

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { actionPhrase } from "@shared/i18n/action-phrases.ts";
 import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
 import { buildApprovalDecisionHtml } from "./tool-approval-ui.ts";
@@ -79,11 +80,7 @@ for (const locale of ["de", "en"] as const) {
       ),
       htmlText(`${literal(copy.growth.new_connector, "{name}", connectorName)} (${writes})`),
     ]);
-    const title = literal(
-      literal(copy.titleForToolTarget, "{tool}", "run_workflow"),
-      "{target}",
-      "R$&D {target} $$",
-    );
+    const title = `${actionPhrase("run_workflow", "R$&D {target} $$", locale)}?`;
     expect(html).toContain(htmlText(title));
   });
 }

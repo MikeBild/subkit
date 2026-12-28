@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { APPROVAL_CLASS_OF_TOOL } from "@shared/approval-classes.ts";
+import { ACTION_PHRASES, actionPhrase } from "@shared/i18n/action-phrases.ts";
+import { DEVICE_TOOL_SPECS } from "../../conversations/core/device-tools/catalog.ts";
+import { ruleTargetLabel } from "../../identity/core/approval-change.ts";
 import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
 import {
@@ -6,6 +10,8 @@ import {
   ASK_FIRST_HREF,
   approvalReason,
   buildApprovalDecisionHtml,
+  decidedResult,
+  decisionResultPage,
   WORKSPACE_APPROVALS_HREF,
 } from "./tool-approval-ui.ts";
 
@@ -62,11 +68,17 @@ const visible = (html: string) =>
     .trim();
 
 for (const locale of ["de", "en"] as const) {
-  test(`${locale} a gated delete names the tool, the connector, its environment and the setting`, () => {
+  test(`${locale} a gated delete names the action, the connector, its environment and the setting`, () => {
     const copy = approvalCopy(locale);
     const html = render(view("delete_connector", deleteConnector), locale);
     const text = visible(html);
-    expect(text).toContain("delete_connector");
+    expect(html).toContain(
+      `${actionPhrase("delete_connector", "GitHub QA Dispatch", locale)}?</h1>`,
+    );
+    expect(text).not.toContain("delete_connector");
+    expect(text).not.toContain(CONNECTOR_ID);
+    expect(html).toContain("delete_connector");
+    expect(html).toContain(CONNECTOR_ID);
     expect(text).toContain("GitHub QA Dispatch (github-qa-dispatch)");
     expect(text).toContain(copy.prod);
     expect(html).toContain(
@@ -99,7 +111,7 @@ for (const locale of ["de", "en"] as const) {
     expect(html).toContain(
       copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.subkit_changes),
     );
-    expect(html).toContain(copy.titleForTool.replace("{tool}", "save_task"));
+    expect(html).toContain(`${actionPhrase("save_task", null, locale)}?</h1>`);
   });
 }
 
@@ -247,7 +259,8 @@ test("Egress approval explains disclosure and links to the deciding rule", () =>
     },
     approvalCopy("en"),
   );
-  expect(reason.text).toContain("Egress");
+  expect(reason.text).toContain("AI client");
+  expect(reason.text).not.toContain("Egress");
   expect(reason.link?.href).toBe("/cockpit/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*");
 });
 
@@ -280,4 +293,101 @@ test("PROJ-10 AC-4: a workflow run that asks links its Run row in both languages
     expect(copy.openRunRule.length).toBeGreaterThan(0);
   }
   expect(approvalCopy("de").openRunRule).not.toBe(approvalCopy("en").openRunRule);
+});
+
+test("no approval page shows a technical tool name outside the details", () => {
+  const tools = [
+    ...Object.keys(APPROVAL_CLASS_OF_TOOL),
+    "call_connector",
+    "probe_connector",
+    "run_workflow",
+    "run_task",
+    "wf_weekly-mail",
+    "mcp_team-mail__send_mail",
+    "a_tool_nobody_named_yet",
+    "workspace_approval_change",
+    ...DEVICE_TOOL_SPECS.map((spec) => spec.name),
+  ];
+  for (const locale of ["de", "en"] as const)
+    for (const tool of tools)
+      for (const target of [deleteConnector.target, null]) {
+        const request = view(tool, {
+          ...deleteConnector,
+          target,
+          inputs: [{ key: "skill_id", value: CONNECTOR_ID }],
+        });
+        const look = { locale, scheme: null };
+        const pages = [
+          render(request, locale),
+          decisionResultPage(look, decidedResult(request, look, "approve", { resumed: false }))
+            .html,
+          decisionResultPage(look, decidedResult(request, look, "decline", { resumed: false }))
+            .html,
+        ];
+        for (const html of pages) expect(visible(html)).not.toMatch(/(?:wf|mcp)_|[a-z]_[a-z]/);
+      }
+});
+
+test("every device action has its own words", () => {
+  expect(
+    DEVICE_TOOL_SPECS.map((spec) => spec.name).filter(
+      (name) => !Object.hasOwn(ACTION_PHRASES, name),
+    ),
+  ).toEqual([]);
+});
+
+test("a proposed rule change reads in plain words on its page and after the decision", () => {
+  const request: ApprovalPortalView = {
+    ...view("workspace_approval_change", deleteConnector),
+    preview: {
+      would_write: [],
+      approval_change: {
+        change: {
+          kind: "rules",
+          base_revision: 1,
+          next: [],
+          adopt: [],
+          changes: [
+            {
+              rule_id: `egress:http:${CONNECTOR_ID}:*`,
+              class: "egress",
+              area: "http",
+              connector_id: CONNECTOR_ID,
+              operation: null,
+              from: "default",
+              to: "allow",
+            },
+          ],
+        },
+        summary: "summary",
+        proposed_by: { id: "user", label: "admin@example.test" },
+        proposed_via: "mcp",
+        labels: {
+          [`egress:http:${CONNECTOR_ID}:*`]: ruleTargetLabel(
+            { area: "http", connector_id: CONNECTOR_ID, operation: null, class: "egress" },
+            new Map([[CONNECTOR_ID, "Alpha Mail"]]),
+          ),
+        },
+      },
+    } as unknown as ApprovalPortalView["preview"],
+  };
+  const look = { locale: "de", scheme: null } as const;
+  const words = approvalCopy("de").ruleChange;
+  expect(visible(render(request, "de"))).toContain(
+    `${words.dataForClients} · Alpha Mail : ${words.modes.default} → ${words.modes.allow}`,
+  );
+  expect(decidedResult(request, look, "decline", { resumed: false }).sentence).toBe(
+    actionPhrase("workspace_approval_change", null, "de"),
+  );
+});
+
+test("the deadline is shown in the time zone of the workspace, without seconds", () => {
+  const html = buildApprovalDecisionHtml(
+    view("delete_connector", deleteConnector),
+    "grant",
+    { email: "owner@example.test", time_zone: "Europe/Berlin" },
+    "csrf",
+    { locale: "de", scheme: null },
+  );
+  expect(visible(html)).toContain("4. Dezember 2026 um 10:02 MEZ");
 });

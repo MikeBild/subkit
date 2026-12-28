@@ -28,8 +28,8 @@ describe("ask before writing", () => {
   test("the switch names the rule and what still runs without a question", () => {
     const html = shown(chosen(false));
     expect(html).toContain("Vor dem Schreiben fragen");
-    expect(html).toContain("Lesen folgt den Leseregeln");
-    expect(html).toContain("Egress-Regeln");
+    expect(html).toContain("gelten eigene Regeln");
+    expect(html).toContain("Daten für KI-Clients");
     expect(shown(chosen(false), "en")).toContain("Ask before writing");
   });
 

@@ -120,7 +120,7 @@ describe("GET /v1/connectors/{id}/credentials/setup?grant=…", () => {
     expect(html).toContain(`value="${token}"`);
     expect(html).toContain("Reconnect Mock Setup Bearer");
     expect(html).toContain("API token / bearer token issued by Mock Setup Bearer");
-    expect(html).toContain("not a sign-in for this page");
+    expect(html).toContain("Enter the credentials you got from Mock Setup Bearer.");
     expect(html).toContain('data-auth-contract="mcp-auth"');
 
     const german = await fetch(
@@ -209,7 +209,7 @@ describe("POST /v1/connectors/{id}/credentials/setup", () => {
     const html = await res.text();
     expect(html).toContain("Credential saved");
     expect(html).toContain("switched off and stays off until someone switches it on");
-    expect(html).toContain("You can close this page.");
+    expect(html).not.toContain("You can close");
 
     expect(await getGrantRow(token)).toBeNull();
 

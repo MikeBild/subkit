@@ -194,7 +194,7 @@ const FORM_COPY: Record<AuthLocale, FormCopy> = {
   en: {
     heading: { connect: (n) => `Connect ${n}`, reconnect: (n) => `Reconnect ${n}` },
     intro: (n) =>
-      `Paste the credential issued by ${n} below — the secret from that service, not a sign-in for this page. No login is needed here: opening this single-use link from your chat already authorized it. The secret is stored encrypted and never shared with the assistant.`,
+      `Enter the credentials you got from ${n}. SubKit stores them encrypted, and the assistant never sees them. This link works once.`,
     submit: "Save credential",
     fields: {
       signed_jwt: [field("private_key", true, () => "PKCS#8 PEM private key")],
@@ -221,7 +221,7 @@ const FORM_COPY: Record<AuthLocale, FormCopy> = {
   de: {
     heading: { connect: (n) => `${n} verbinden`, reconnect: (n) => `${n} neu verbinden` },
     intro: (n) =>
-      `Füge unten die Zugangsdaten ein, die ${n} ausgestellt hat – das Geheimnis dieses Dienstes, keine Anmeldung für diese Seite. Hier ist keine Anmeldung nötig: Dieser einmalige Link aus deiner Unterhaltung berechtigt bereits dazu. Das Geheimnis wird verschlüsselt gespeichert und nie an den Assistenten weitergegeben.`,
+      `Trage die Zugangsdaten ein, die du von ${n} bekommen hast. SubKit speichert sie verschlüsselt, der Assistent sieht sie nie. Dieser Link gilt nur einmal.`,
     submit: "Zugangsdaten speichern",
     fields: {
       signed_jwt: [field("private_key", true, () => "Privater Schlüssel (PKCS#8 PEM)")],
