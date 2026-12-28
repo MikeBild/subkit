@@ -39,6 +39,11 @@ export function approvalDisplayTarget(value: string | null): string | null {
 type ApprovalCopy = ReturnType<typeof approvalCopy>;
 
 function growthLine(entry: BoundaryGrowth, copy: ApprovalCopy): string {
+  const address = entry.kind === "new_target" ? approvalDisplayTarget(entry.target) : null;
+  if (address) {
+    const detail = [entry.connector_name, copy.growthEffect[entry.effect]].filter(Boolean);
+    return `${copy.growth.new_target.replace("{name}", address)} (${detail.join(", ")})`;
+  }
   const name =
     entry.item ??
     entry.connector_name ??
