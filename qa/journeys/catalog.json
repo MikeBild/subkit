@@ -25370,7 +25370,7 @@
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
       "action": "Unlink one specific attachment of two same-name attachments from the chat.",
       "expected": "Unlinking the selected attachment slug removes exactly that relationship. Its stored file remains readable, and the same-name sibling retains its separate link and bytes.",
-      "readback": "{\"before\":[{\"id\":\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\",\"slug\":\"dispatch-2\",\"filename\":\"dispatch.txt\"},{\"id\":\"fid_03655b07-68c7-4628-aacb-76fd49b123b6\",\"slug\":\"dispatch\",\"filename\":\"dispatch.txt\"}],\"unlink_status\":204,\"after\":[{\"id\":\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\",\"slug\":\"dispatch-2\",\"filename\":\"dispatch.txt\"}],\"replay\":[404,\"not_found\"],\"after_replay\":[\"fid_40d67c38-881b-4360-8b39-a1d1af85e22c\"],\"hashes\":[\"1f5001a307be1a54cca0dae0366e1c7bfb947f58a8604f2073df718b0e0caac5\",\"98b75093b886da3dd0812432f51cd39e567bf14da40e06c1e191299455c56bf9\"]}",
+      "readback": "Live run on main (launcher-qa14504-chat-attachments): two uploads named dispatch.txt with different bytes got the separate slugs dispatch and dispatch-2. Unlinking dispatch answered 204; the independent reader key then listed only dispatch-2 with its unchanged file id and name. Repeating the unlink answered 404 not_found and left dispatch-2 linked, an untouched control chat stayed empty, and the reader downloaded both stored files with their original SHA-256 digests.",
       "channel": "Documented HTTP API",
       "source": {
         "path": "qa/chat-attachments/qa14504/journey.mjs",
