@@ -108,7 +108,8 @@ export const overviewEn = {
   "overview.reason.patch_proposed": "A fix for {subject} is ready to review",
   "overview.reason.patch_proposedCount": "{count} fixes for {subject} are ready to review",
   "overview.reason.needs_reauth": "{subject} needs a new sign-in",
-  "overview.reason.oauth_client_rejected": "The provider no longer accepts the app of {subject}",
+  "overview.reason.oauth_client_rejected":
+    "{subject} can’t sign in because the provider no longer accepts the app",
   "overview.reason.needs_update": "{subject} needs an update",
   "overview.reason.degraded": "{subject} works only in part",
   "overview.reason.unhealthy": "{subject} is broken",
@@ -500,7 +501,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
     "Für {subject} liegen {count} Korrekturen zur Prüfung bereit",
   "overview.reason.needs_reauth": "{subject} braucht eine neue Anmeldung",
   "overview.reason.oauth_client_rejected":
-    "Der Anbieter akzeptiert die App von {subject} nicht mehr",
+    "{subject} kann sich nicht anmelden, weil der Anbieter die App nicht mehr akzeptiert",
   "overview.reason.needs_update": "{subject} braucht eine Aktualisierung",
   "overview.reason.degraded": "{subject} arbeitet nur eingeschränkt",
   "overview.reason.unhealthy": "{subject} ist gestört",
