@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 120 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 121 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -117,7 +117,7 @@
 | [engine-operator-retain-isolated-workspace-overlay](engine-operator-retain-isolated-workspace-overlay.md) | Workspace-Einstellung getrennt von Engine-Vorgabe speichern | automated |
 | [execution-draft-run-leaves-saved-workflow-inventory-untouched](execution-draft-run-leaves-saved-workflow-inventory-untouched.md) | Run an inline draft from the CLI without committing it to the saved workflow catalog. | spec only |
 | [execution-history-preserves-original-start-channel](execution-history-preserves-original-start-channel.md) | Find CLI and direct HTTP runs by recorded launch channel in the same workflow history. | spec only |
-| [execution-history-search-reopens-run-after-workflow-display-rename](execution-history-search-reopens-run-after-workflow-display-rename.md) | Find a historical run under its workflow’s renamed display name without changing its execution ID. | spec only |
+| [execution-history-search-reopens-run-after-workflow-display-rename](execution-history-search-reopens-run-after-workflow-display-rename.md) | Find a historical run under its workflow’s renamed display name without changing its execution ID. | automated |
 | [execution-idempotent-replay-crosses-cli-and-http](execution-idempotent-replay-crosses-cli-and-http.md) | Replay a call first sent through HTTP from the CLI without creating another execution. | spec only |
 | [execution-stats-groups-start-channels-without-double-counting](execution-stats-groups-start-channels-without-double-counting.md) | Reconcile a grouped channel report with independently read executions from both channels. | spec only |
 | [file-disjoint-metadata-edits-survive-cross-surface-concurrency](file-disjoint-metadata-edits-survive-cross-surface-concurrency.md) | Preserve disjoint filename and description edits across overlapping requests | spec only |

@@ -7070,6 +7070,22 @@
         "cli-workflow-result-prefers-declared-markdown-over-fallback"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14501-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14501/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "execution-history-search-reopens-run-after-workflow-display-rename"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -9306,16 +9322,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Rename the workflow display name and search for earlier runs.",
       "expected": "After renaming a workflow without changing its slug, its earlier runs can be found by the new display name with the same IDs.",
-      "readback": "The new display name returned both original run IDs and the old display name no longer matched.",
+      "readback": "Live run on main (launcher-qa14501-cli): before the rename the independent administrator's HTTP search for the old display name returned exactly the two CLI runs of the workflow, never the neighbouring workflow's run. workflows patch --name answered the new name with the unchanged slug, which the reader read back over HTTP. The search for the new display name then returned the same two run IDs, the old display name matched nothing, and each run reopened with the same ID and workflow over HTTP and through executions get --json.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 125
+        "path": "qa/cli/qa14501/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After renaming a workflow without changing its slug, its earlier runs can be found by the new display name with the same IDs."
-      ]
+      ],
+      "suite": "launcher-qa14501-cli"
     },
     {
       "id": "execution-idempotent-replay-crosses-cli-and-http",
