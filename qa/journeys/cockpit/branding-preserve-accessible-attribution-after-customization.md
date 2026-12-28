@@ -7,10 +7,10 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.  
 **When:** Save a custom subtitle and palette, read persisted branding, then open a new browser session and inspect the accessibility tree.  
 **Read back through:** HTTP save and readback, fresh signed-in Cockpit  
-**Status:** spec only, waiting for a harness
+**Status:** automated, known to fail · suite `launcher-qa14505-cockpit` · The accessible "powered by SubKit" credit is missing while custom branding is active. With subtitle and palette indigo saved (HTTP 200, read back by a second administrator at revision 1), the accessibility tree of a fresh signed-in Cockpit session contains no "powered by SubKit" node and the custom subtitle is not shown either. BrandingAttribution (apps/cockpit/src/features/settings/ui/branding-mark.tsx) is not rendered anywhere in the shell; only the Settings editor preview contains the text. cockpit-branding.en.md promises that the attribution remains with your own branding.
 
 **Then (acceptance criteria):**
 
 1. A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active.
 
-Harness: [`qa/exploratory/settings-preview/journey.mjs`](../../../qa/exploratory/settings-preview/journey.mjs)
+Harness: [`qa/cockpit/qa14505/journey.mjs`](../../../qa/cockpit/qa14505/journey.mjs)

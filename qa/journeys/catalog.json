@@ -6898,6 +6898,32 @@
         "branding-discard-unpublished-unicode-preview"
       ]
     },
+    "launcher-qa14505-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14505/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "branding-keeps-signed-out-login-at-product-default",
+        "branding-preserve-accessible-attribution-after-customization",
+        "chat-composer-capacity-recovery-preserves-queue",
+        "chat-composer-claim-only-selected-files"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -11700,16 +11726,18 @@
       "given": "Managed Cloud signed Linux Engine, disposable Compose project and synthetic accounts.",
       "action": "Publish workspace branding and confirm a fresh signed-out login retains SubKit appearance while a signed-in member receives the workspace branding.",
       "expected": "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle.",
-      "readback": "Signed release retest. Observed: {\"baselineTitle\": \"SubKit Cockpit\", \"baselineSubKit\": true, \"saved\": {\"status\": 200, \"subtitle\": \"Synthetic branded entry\"}, \"loginTitle\": \"SubKit Cockpit\", \"loginSubKit\": true, \"draftOnLogin\": false, \"subtitleInCockpit\": true}",
+      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the fresh signed-out login kept the title \"SubKit Cockpit\", showed SubKit and no subtitle before and after branding revision 1 was saved (also in the login HTML over HTTP); a second administrator read the subtitle back over HTTP. The fresh signed-in member Cockpit showed the workspace name as browser title but not the subtitle.",
       "channel": "Cockpit Chromium and independent HTTP",
       "source": {
-        "path": "qa/exploratory/settings-round2/journey.mjs",
-        "line": 246
+        "path": "qa/cockpit/qa14505/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
         "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle."
-      ]
+      ],
+      "reason": "The signed-in browser Cockpit does not display the workspace subtitle. After PUT /v1/tenant/branding answered 200 and a second administrator read subtitle \"Synthetic branded entry QA14505\" back at revision 1, a fresh signed-in member session showed the workspace name as browser title but the subtitle nowhere on the page. The shell renders the WorkspaceSwitcher instead of BrandingWordmark (the only component that shows the subtitle) unless the Cockpit runs as an installed app (apps/cockpit/src/app/shell.tsx:82), so the documented \"optional subtitle below the name\" never reaches a browser session. The signed-out login part of the criterion holds.",
+      "suite": "launcher-qa14505-cockpit"
     },
     {
       "id": "branding-preserve-accessible-attribution-after-customization",
@@ -11719,16 +11747,18 @@
       "given": "Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.",
       "action": "Save a custom subtitle and palette, read persisted branding, then open a new browser session and inspect the accessibility tree.",
       "expected": "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active.",
-      "readback": "Signed release retest. Observed: {\"writeStatus\": 200, \"persisted\": {\"configured\": true, \"subtitle\": \"Synthetic customized workspace\", \"revision\": 1}, \"accessibility\": \"- paragraph: powered by SubKit\"}",
+      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): PUT /v1/tenant/branding with subtitle and palette indigo answered 200 and a second administrator read both back at revision 1. The ARIA snapshot of a fresh signed-in Cockpit session lists the workspace switcher, navigation, banner and chat, but no \"powered by SubKit\" credit.",
       "channel": "HTTP save and readback, fresh signed-in Cockpit",
       "source": {
-        "path": "qa/exploratory/settings-preview/journey.mjs",
-        "line": 204
+        "path": "qa/cockpit/qa14505/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
         "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active."
-      ]
+      ],
+      "reason": "The accessible \"powered by SubKit\" credit is missing while custom branding is active. With subtitle and palette indigo saved (HTTP 200, read back by a second administrator at revision 1), the accessibility tree of a fresh signed-in Cockpit session contains no \"powered by SubKit\" node and the custom subtitle is not shown either. BrandingAttribution (apps/cockpit/src/features/settings/ui/branding-mark.tsx) is not rendered anywhere in the shell; only the Settings editor preview contains the text. cockpit-branding.en.md promises that the attribution remains with your own branding.",
+      "suite": "launcher-qa14505-cockpit"
     },
     {
       "id": "branding-reset-restores-defaults-and-can-reapply",
@@ -11857,40 +11887,43 @@
     {
       "id": "chat-composer-capacity-recovery-preserves-queue",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Volle Datei-Warteschlange nach Entfernen wieder nutzen",
+      "persona": "Workspace member",
+      "goal": "Use a full file queue again after removing an entry",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Elfte Datei versuchen, einen der zehn vorhandenen Einträge entfernen, dann wiederholen.",
-      "expected": "Bei voller Liste keine Teiländerung; nach Entfernen nimmt die Liste die neue Datei auf.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: 409 composer_full bei unveränderten zehn. Nach 204 Entfernung stand capacity-11.txt oben; UI und API meldeten zehn.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Try to add an eleventh file, remove one of the ten existing entries, then try again.",
+      "expected": "While the list is full, nothing changes partially; after the removal, the list accepts the new file.",
+      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full and the ten entries stayed unchanged, but the member's file inventory grew from 10 to 11. After removing capacity-01.txt in the Cockpit (DELETE 204) the retry answered 201 with that same new file, and HTTP and the reloaded Cockpit both listed ten files with capacity-11.txt first.",
+      "channel": "Cockpit and public HTTP readback",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
-        "Bei voller Liste keine Teiländerung; nach Entfernen nimmt die Liste die neue Datei auf."
-      ]
+        "While the list is full, nothing changes partially; after the removal, the list accepts the new file."
+      ],
+      "reason": "A refused eleventh file still creates a file. POST /v1/chat/composer/attachments on a full composer answers 409 composer_full and leaves the ten entries unchanged, but the independent reader's GET /v1/files lists one more file than before (10 to 11); the retry after the removal returns that same file id. The stage operation stores the upload (storeUpload) before stageComposerFile checks the capacity and does not remove it on ComposerTrayFullError (apps/engine/src/api/operations/chat-composer.ts, stage handler), so a full composer changes the file inventory partially. Recovery after the removal works.",
+      "suite": "launcher-qa14505-cockpit"
     },
     {
       "id": "chat-composer-claim-only-selected-files",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Nur gewünschte Dateien in das Gespräch übernehmen",
+      "persona": "Workspace member",
+      "goal": "Take only the wanted files into the conversation",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Zwei aus drei bereitgestellten Dateien dokumentiert übernehmen und Gespräch frisch öffnen.",
-      "expected": "Genau die gewählten Dateien wechseln zum Gespräch; dritte bleibt im Composer.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Zwei gewünschte Anlagen in frischer Sitzung mit passenden Bytes. leave-pending.txt blieb im neuen Composer.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Take over two of three provided files in the documented way and open the conversation fresh.",
+      "expected": "Exactly the selected files move to the conversation; the third stays in the composer.",
+      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): one claim with two of three waiting ids answered 200 with exactly those two files; the independent reader saw exactly them on the conversation and only leave-pending.txt in the composer, and a fresh Cockpit session on the conversation read the same two attachments and showed only leave-pending.txt in its composer.",
+      "channel": "Cockpit and public HTTP readback",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Genau die gewählten Dateien wechseln zum Gespräch; dritte bleibt im Composer."
-      ]
+        "Exactly the selected files move to the conversation; the third stays in the composer."
+      ],
+      "suite": "launcher-qa14505-cockpit"
     },
     {
       "id": "chat-composer-discover-staged-file-on-focus",
