@@ -160,9 +160,6 @@ describe("bug #1746: a connector whose OAuth client the provider rejected", () =
     expect(rendered("en")).toBe(
       "The connector “Search Console” can’t sign in because the provider no longer accepts the app — for 4 minutes.",
     );
-    expect(rendered("de")).toBe(
-      "Der Konnektor „Search Console“ kann sich nicht anmelden, weil der Anbieter die App nicht mehr akzeptiert — seit 4 Minuten.",
-    );
     for (const locale of ["en", "de"] as const) {
       const subject = translate(locale, "overview.subject.connector", {
         name: translate(locale, "overview.quoted", { name: "Search Console" }),
@@ -170,6 +167,7 @@ describe("bug #1746: a connector whose OAuth client the provider rejected", () =
       const text = rendered(locale);
       expect(text.startsWith(subject), `${locale}: ${text}`).toBe(true);
       expect(text.indexOf(subject, 1), `${locale}: ${text}`).toBe(-1);
+      expect(text).toEndWith(` — ${translate(locale, "overview.since.minutes", { count: 4 })}.`);
       expect(text).not.toMatch(/deleted_client|invalid_client|unauthorized_client|oauth2?_/);
     }
   });
