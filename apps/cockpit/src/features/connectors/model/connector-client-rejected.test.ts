@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { connectorAuthState, needsRenewal } from "@/features/connectors/model/connector-auth-state";
-import { attentionRow } from "@/features/overview/model/overview-model";
+import {
+  attentionRow,
+  attentionSentence,
+  sentenceText,
+} from "@/features/overview/model/overview-model";
 import { CATALOGS, translate } from "@/lib/i18n";
 import { signInLine } from "./connector-detail-model";
 import {
@@ -32,6 +36,22 @@ function input(overrides: Partial<ConnectorStripInput>): ConnectorStripInput {
     ...overrides,
   };
 }
+
+const inboxItem = {
+  id: "connector:c",
+  class: "failing",
+  severity: "urgent",
+  kind: "connector",
+  subject: { kind: "connector", id: "c", name: "Search Console" },
+  reason: "oauth_client_rejected",
+  trigger: null,
+  cause_class: null,
+  counts: {},
+  since: "2026-12-28T08:00:00.000Z",
+  deadline: null,
+  detail: null,
+  actions: [],
+} as unknown as Parameters<typeof attentionRow>[0];
 
 describe("bug #1746: a connector whose OAuth client the provider rejected", () => {
   test("reads as a rejected client, not as an expired sign-in", () => {
@@ -124,22 +144,33 @@ describe("bug #1746: a connector whose OAuth client the provider rejected", () =
     expect(cards[0]?.health).toBe("clientRejected");
     const row = attentionRow(
       {
-        id: "connector:c",
-        class: "failing",
-        severity: "urgent",
-        kind: "connector",
-        subject: { kind: "connector", id: "c", name: "Search Console" },
-        reason: "oauth_client_rejected",
-        trigger: null,
-        cause_class: null,
-        counts: {},
-        since: "2026-12-28T08:00:00.000Z",
-        deadline: null,
-        detail: null,
-        actions: [],
-      } as unknown as Parameters<typeof attentionRow>[0],
+        ...inboxItem,
+      },
       (key, values) => translate("en", key, values),
     );
     expect(row.badge.label).toBe(CONNECTOR_STRIP_KEYS[connectorRecordStrip(rejected).kind]);
+  });
+
+  test("the inbox row reads as one plain sentence in English and German", () => {
+    const now = Date.parse("2026-12-28T08:04:00.000Z");
+    const rendered = (locale: "en" | "de") =>
+      sentenceText(
+        attentionSentence(inboxItem, (key, values) => translate(locale, key, values), now),
+      );
+    expect(rendered("en")).toBe(
+      "The connector “Search Console” can’t sign in because the provider no longer accepts the app — for 4 minutes.",
+    );
+    expect(rendered("de")).toBe(
+      "Der Konnektor „Search Console“ kann sich nicht anmelden, weil der Anbieter die App nicht mehr akzeptiert — seit 4 Minuten.",
+    );
+    for (const locale of ["en", "de"] as const) {
+      const subject = translate(locale, "overview.subject.connector", {
+        name: translate(locale, "overview.quoted", { name: "Search Console" }),
+      });
+      const text = rendered(locale);
+      expect(text.startsWith(subject), `${locale}: ${text}`).toBe(true);
+      expect(text.indexOf(subject, 1), `${locale}: ${text}`).toBe(-1);
+      expect(text).not.toMatch(/deleted_client|invalid_client|unauthorized_client|oauth2?_/);
+    }
   });
 });
