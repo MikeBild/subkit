@@ -240,7 +240,7 @@ describe("runCliOAuthLogin", () => {
     expect(new URL(finalUrl).search).toBe("");
     expect(finalUrl).not.toContain("attacker-code");
     expect(finalUrl).not.toContain("wrong-state");
-    expect(body).toContain("Sign-in could not be completed");
+    expect(body).toContain("Sign-in failed");
     expect(body).not.toContain("attacker-code");
     expect(body).not.toContain("wrong-state");
   });
