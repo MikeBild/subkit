@@ -18,6 +18,16 @@ import { escapeHtml } from "./oauth/shared.ts";
 import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
 
+/**
+ * Fills `{placeholder}`s in one pass. A callback inserts each value literally, so `$$`, `$&`,
+ * `` $` ``, `$'` or a `{placeholder}` inside a value reach the page exactly as given.
+ */
+function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+    Object.hasOwn(values, key) ? (values[key] as string) : placeholder,
+  );
+}
+
 function visible(value: string): string {
   return escapeHtml(scrubString(value));
 }
@@ -42,7 +52,7 @@ function growthLine(entry: BoundaryGrowth, copy: ApprovalCopy): string {
   const address = entry.kind === "new_target" ? approvalDisplayTarget(entry.target) : null;
   if (address) {
     const detail = [entry.connector_name, copy.growthEffect[entry.effect]].filter(Boolean);
-    return `${copy.growth.new_target.replace("{name}", address)} (${detail.join(", ")})`;
+    return `${fill(copy.growth.new_target, { name: address })} (${detail.join(", ")})`;
   }
   const name =
     entry.item ??
@@ -50,14 +60,12 @@ function growthLine(entry: BoundaryGrowth, copy: ApprovalCopy): string {
     (entry.target ? (approvalDisplayTarget(entry.target) ?? entry.target) : null) ??
     entry.connector_id ??
     copy.unspecified;
-  return `${copy.growth[entry.kind].replace("{name}", name)} (${copy.growthEffect[entry.effect]})`;
+  return `${fill(copy.growth[entry.kind], { name })} (${copy.growthEffect[entry.effect]})`;
 }
 
 function authorityChangeSection(change: AuthorityChange, copy: ApprovalCopy): string {
   const environment = change.environment === "prod" ? copy.prod : copy.dev;
-  const intro = copy.changesGrown
-    .replace("{version}", String(change.version))
-    .replace("{environment}", environment);
+  const intro = fill(copy.changesGrown, { version: String(change.version), environment });
   return `<section class="stack" aria-labelledby="changes-title" data-testid="authority-change"><h2 id="changes-title">${copy.changes}</h2><p>${escapeHtml(intro)}</p><ul class="plain stack">${change.growth
     .map((entry) => `<li class="mono">${visible(growthLine(entry, copy))}</li>`)
     .join("")}</ul></section>`;
@@ -94,7 +102,7 @@ function plainRequest(
   phrases: Record<RequestKind, string>,
 ): string | null {
   const kind = requestKind(method);
-  return kind && place ? phrases[kind].replace("{target}", place) : null;
+  return kind && place ? fill(phrases[kind], { target: place }) : null;
 }
 
 export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=rules";
@@ -110,7 +118,7 @@ export function approvalReason(
   const kind = action.approval_class;
   if (kind && !isSwitchableApprovalClass(kind))
     return {
-      text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses[kind]),
+      text: fill(copy.reasonClassFixed, { kind: copy.approvalClasses[kind] }),
       link: null,
     };
   if (action.confirmation_reason?.class === "egress")
@@ -140,7 +148,7 @@ export function approvalReason(
     case "write_gate":
       if (kind)
         return {
-          text: copy.reasonClassAsk.replace("{kind}", copy.approvalClasses[kind]),
+          text: fill(copy.reasonClassAsk, { kind: copy.approvalClasses[kind] }),
           link: { href: APPROVAL_CLASSES_HREF, label: copy.openClassSetting },
         };
       return isExternalRequestTool(tool)
@@ -181,8 +189,8 @@ function environmentLabel(view: ApprovalPortalView, copy: ApprovalCopy): string 
 function actionTitle(tool: string, action: ApprovalAction, copy: ApprovalCopy): string {
   const target = action.target ? approvalTargetLabel(action.target) : "";
   return target
-    ? copy.titleForToolTarget.replace("{tool}", scrubString(tool)).replace("{target}", target)
-    : copy.titleForTool.replace("{tool}", scrubString(tool));
+    ? fill(copy.titleForToolTarget, { tool: scrubString(tool), target })
+    : fill(copy.titleForTool, { tool: scrubString(tool) });
 }
 
 const subjectLabel = (subject: ApprovalSubject): string =>
@@ -209,10 +217,12 @@ const subjectFacts = (subject: ApprovalSubject, copy: ApprovalCopy) => {
 };
 
 const subjectTitle = (subject: ApprovalSubject, copy: ApprovalCopy): string =>
-  (subject.changes.some((change) => change.field === "name" || change.field === "slug")
-    ? copy.titleForRename
-    : copy.titleForWorkflowChange
-  ).replace("{workflow}", subjectLabel(subject));
+  fill(
+    subject.changes.some((change) => change.field === "name" || change.field === "slug")
+      ? copy.titleForRename
+      : copy.titleForWorkflowChange,
+    { workflow: subjectLabel(subject) },
+  );
 
 function portalPage(look: PageLook, body: string, opts: { wide?: boolean; footer?: string } = {}) {
   return renderSinglePage({
@@ -283,7 +293,7 @@ export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): s
     ? [direct.review]
     : (view.preview?.prepared_workflow?.request_reviews ?? []);
   const bound = reviews.length > 0 ? reviews : (view.preview?.would_write ?? []);
-  if (bound.length > 1) return result.whatRequests.replace("{count}", String(bound.length));
+  if (bound.length > 1) return fill(result.whatRequests, { count: String(bound.length) });
   const first = bound[0];
   const plain = first
     ? plainRequest(first.method, shortLabelOrNull(requestPlace(view, first.url)), {
@@ -295,26 +305,27 @@ export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): s
   if (plain) return plain;
   const target = first ? approvalDisplayTarget(first.url) : null;
   if (first && target)
-    return result.whatTarget
-      .replace("{operation}", scrubString(first.method ?? copy.unspecified))
-      .replace("{target}", shortLabel(target));
+    return fill(result.whatTarget, {
+      operation: scrubString(first.method ?? copy.unspecified),
+      target: shortLabel(target),
+    });
   const subject = view.preview?.subject;
   if (subject) {
     const rename = subject.changes.some(
       (change) => change.field === "name" || change.field === "slug",
     );
-    return (rename ? result.whatRename : result.whatChange).replace(
-      "{workflow}",
-      shortLabel(subjectLabel(subject)),
-    );
+    return fill(rename ? result.whatRename : result.whatChange, {
+      workflow: shortLabel(subjectLabel(subject)),
+    });
   }
   const tool = shortLabel(scrubString(view.tool));
   const actionTarget = view.preview?.action?.target;
   if (actionTarget)
-    return result.whatToolTarget
-      .replace("{tool}", tool)
-      .replace("{target}", shortLabel(approvalTargetLabel(actionTarget)));
-  return result.whatTool.replace("{tool}", tool);
+    return fill(result.whatToolTarget, {
+      tool,
+      target: shortLabel(approvalTargetLabel(actionTarget)),
+    });
+  return fill(result.whatTool, { tool });
 }
 
 function resultIcon(kind: DecisionResultKind): string {
@@ -364,7 +375,7 @@ export function decidedResult(
     sentence:
       opts.durable && allowed
         ? copy.durableSaved
-        : (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
+        : fill(allowed ? copy.result.allowed : copy.result.declined, { what }),
     next: opts.resumed && allowed ? copy.result.continues : copy.result.close,
     conversationId: opts.conversationId ?? null,
   };
@@ -485,7 +496,7 @@ export function buildApprovalDecisionHtml(
     ...(binding ? [[copy.version, binding.workflow_version_id] as const] : []),
     [copy.decider, approver.email],
     [copy.scope, copy.once],
-    [copy.claim, copy.claimHelp.replace("{minutes}", String(APPROVAL_CLAIM_WINDOW_MS / 60_000))],
+    [copy.claim, fill(copy.claimHelp, { minutes: String(APPROVAL_CLAIM_WINDOW_MS / 60_000) })],
   ]);
   const reviews = binding?.request_reviews ?? [];
   const direct = view.preview?.direct_connector;
@@ -509,13 +520,14 @@ export function buildApprovalDecisionHtml(
   const title = durable
     ? copy.egressTitle
     : boundRequests.length > 1
-      ? copy.titleForRequests.replace("{count}", String(boundRequests.length))
+      ? fill(copy.titleForRequests, { count: String(boundRequests.length) })
       : plainTitle
         ? plainTitle
         : firstBound && boundTarget
-          ? copy.titleForTarget
-              .replace("{operation}", scrubString(firstBound.method ?? copy.unspecified))
-              .replace("{target}", boundTarget)
+          ? fill(copy.titleForTarget, {
+              operation: scrubString(firstBound.method ?? copy.unspecified),
+              target: boundTarget,
+            })
           : subject
             ? subjectTitle(subject, copy)
             : action
@@ -557,7 +569,7 @@ export function buildApprovalDecisionHtml(
 <dt>${copy.step}</dt><dd class="mono">${visible(write.step)}</dd>
 <dt>${copy.method}</dt><dd class="mono">${visible(write.method ?? copy.unspecified)}</dd>
 <dt>${copy.target}</dt><dd class="mono">${escapeHtml(approvalDisplayTarget(write.url) ?? copy.unspecified)}</dd>
-${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace("{count}", String(review.max_attempts)))}</dd>` : ""}
+${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(fill(copy.attemptsValue, { count: String(review.max_attempts) }))}</dd>` : ""}
 </dl>${review ? `<section class="stack"><h3>${copy.requestContent}</h3><p class="muted">${copy.contentHelp}</p>${review.request_review_truncated ? `<p role="note">${copy.contentTruncated}</p>` : ""}${review.opaque_payload_omitted ? `<p role="note">${copy.opaqueContent}</p>` : ""}<pre class="payload">${visible(review.redacted_request_json)}</pre></section>` : binding ? `<p class="muted">${copy.missingReview}</p>` : ""}</li>`;
         })
         .join("")}</ul>`
@@ -569,7 +581,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
   const shownInputs = action?.inputs ?? [];
   const inputs =
     action && (shownInputs.length > 0 || action.omitted_inputs > 0)
-      ? `<section class="stack" aria-labelledby="inputs-title"><h2 id="inputs-title">${copy.inputs}</h2>${shownInputs.length > 0 ? `<dl class="facts">${shownInputs.map((input) => `<dt class="mono">${visible(input.key)}</dt><dd class="mono">${visible(input.value)}</dd>`).join("")}</dl>` : ""}${action.omitted_inputs > 0 ? `<p class="muted">${escapeHtml(copy.inputsOmitted.replace("{count}", String(action.omitted_inputs)))}</p>` : ""}</section>`
+      ? `<section class="stack" aria-labelledby="inputs-title"><h2 id="inputs-title">${copy.inputs}</h2>${shownInputs.length > 0 ? `<dl class="facts">${shownInputs.map((input) => `<dt class="mono">${visible(input.key)}</dt><dd class="mono">${visible(input.value)}</dd>`).join("")}</dl>` : ""}${action.omitted_inputs > 0 ? `<p class="muted">${escapeHtml(fill(copy.inputsOmitted, { count: String(action.omitted_inputs) }))}</p>` : ""}</section>`
       : "";
   const hidden = `<input type="hidden" name="grant" value="${escapeHtml(grant)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">`;
   const proposal = view.preview?.approval_change;
