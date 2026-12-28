@@ -84,7 +84,7 @@ export function ruleTargetLabel(
   change: Pick<RuleRowChange, "area" | "connector_id" | "operation" | "class">,
   names: ReadonlyMap<string, string>,
 ): string {
-  const kind = change.class === "egress" ? "Egress" : "Rule";
+  const kind = change.class === "egress" ? "Data for AI clients: rule" : "Rule";
   if (change.area === "workspace") return `${kind} for the whole workspace`;
   const connector = change.connector_id
     ? (names.get(change.connector_id) ?? change.connector_id)

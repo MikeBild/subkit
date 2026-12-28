@@ -65,7 +65,8 @@ export function namedSheet(
   json: unknown,
 ): BrowserSheet | null {
   if (!sheet || sheet.connectorId !== connectorId) return sheet;
-  const name = json && typeof json === "object" ? (json as Record<string, unknown>).name : null;
+  const name =
+    json && typeof json === "object" ? (json as Record<string, unknown>).display_name : null;
   return typeof name === "string" && name.trim() ? { ...sheet, connectorName: name.trim() } : sheet;
 }
 

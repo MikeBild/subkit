@@ -50,13 +50,13 @@ export const shellEn = {
   "workspace.approvals.covers.adopt": "Apply rules here too",
   "workspace.approvals.covers.adoptSelected": "Selected. Save to apply your rules.",
   "workspace.approvals.covers.unknownConnector": "(removed connector)",
-  "workspace.approvals.egress": "Egress",
+  "workspace.approvals.egress": "Data for AI clients",
   "workspace.approvals.egressHelp":
-    "Egress controls full connector data sent to AI clients and API-key callers. It includes existing connectors. In-app conversations and tasks follow Read rules.",
+    "Decides whether AI clients and programs with an API key get complete data from a connector. Conversations in the app and tasks follow the rules for reading.",
   "workspace.approvals.egressAllow":
-    "Egress · {target}: full connector data may leave SubKit without asking.",
+    "Data for AI clients · {target}: SubKit passes on complete data without asking.",
   "workspace.approvals.egressAsk":
-    "Egress · {target}: ask before full connector data leaves SubKit.",
+    "Data for AI clients · {target}: SubKit asks before it passes on complete data.",
   "workspace.approvals.covers.allowWorkspace": "Every write in this workspace runs without asking.",
   "workspace.approvals.covers.askWorkspace": "Every write in this workspace asks first.",
   "workspace.approvals.covers.allowArea": "Writes through {area} run without asking.",
@@ -330,13 +330,13 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.covers.adoptSelected":
     "Ausgewählt. Speichere, damit deine Regeln hier gelten.",
   "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
-  "workspace.approvals.egress": "Egress",
+  "workspace.approvals.egress": "Daten für KI-Clients",
   "workspace.approvals.egressHelp":
-    "Egress regelt vollständige Konnektor-Daten an KI-Clients und API-Key-Aufrufer, auch für bestehende Konnektoren. Unterhaltungen in der App und Aufgaben folgen den Leseregeln.",
+    "Legt fest, ob KI-Clients und Programme mit API-Key vollständige Daten eines Konnektors bekommen. Unterhaltungen in der App und Aufgaben folgen den Leseregeln.",
   "workspace.approvals.egressAllow":
-    "Egress · {target}: Vollständige Konnektor-Daten dürfen SubKit ohne Rückfrage verlassen.",
+    "Daten für KI-Clients · {target}: SubKit gibt vollständige Daten ohne Rückfrage weiter.",
   "workspace.approvals.egressAsk":
-    "Egress · {target}: Vor der Weitergabe vollständiger Konnektor-Daten nachfragen.",
+    "Daten für KI-Clients · {target}: SubKit fragt, bevor es vollständige Daten weitergibt.",
   "workspace.approvals.covers.allowWorkspace":
     "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
   "workspace.approvals.covers.askWorkspace":

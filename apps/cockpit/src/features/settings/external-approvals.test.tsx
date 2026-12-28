@@ -110,7 +110,7 @@ test("the editor separates operational Allow from default Egress Ask", async () 
     rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
   });
   expect(html).toContain('id="approval-rule-egress%7Cworkspace%7C*%7C*"');
-  expect(html).toContain('aria-label="Egress · Workspace default"');
+  expect(html).toContain('aria-label="Data for AI clients · Workspace default"');
   expect(checked(html, "workspace|*|*")).toBe("allow");
   expect(checked(html, "egress|workspace|*|*")).toBe("inherit");
   expect(html).toContain("Default · asks");

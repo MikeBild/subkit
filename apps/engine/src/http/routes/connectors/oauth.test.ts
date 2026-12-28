@@ -190,7 +190,7 @@ describe("GET /v1/oauth/callback", () => {
     expect(body).toContain('<html lang="de">');
     expect(body).toContain("„Mock OAuth service“ ist angemeldet.");
     expect(body).toContain("abgeschaltet und bleibt es, bis ihn jemand einschaltet");
-    expect(body).toContain("zur Unterhaltung zurückkehren");
+    expect(body).toContain("Weiter geht es in der Unterhaltung.");
     expect(body).not.toContain("Terminal");
     expect(body).not.toContain("subkit connectors enable");
     expect((await getConnectorRow()).enabled).toBe(false);
@@ -310,7 +310,7 @@ describe("GET /v1/oauth/callback", () => {
     const state = "state-cli";
     await seedStateRow(state, { origin: "cli" });
     const body = await (await callback(`state=${state}&code=c`)).text();
-    expect(body).toContain("return to the terminal");
+    expect(body).toContain("Continue in the terminal.");
     expect(body).not.toContain("conversation");
     expect(body).not.toContain("auth-result-link");
     expect(body).not.toContain("/cockpit/connectors/");
@@ -320,13 +320,13 @@ describe("GET /v1/oauth/callback", () => {
     const state = "state-legacy";
     await seedStateRow(state, { origin: null });
     const body = await (await callback(`state=${state}&code=c`)).text();
-    expect(body).toContain("return to the terminal");
+    expect(body).toContain("Continue in the terminal.");
   });
 
   test("a conversation flow returns to the conversation; the Cockpit link needs a live session", async () => {
     await seedStateRow("state-chat-anonymous", { origin: "chat" });
     const anonymous = await (await callback("state=state-chat-anonymous&code=c")).text();
-    expect(anonymous).toContain("return to the conversation");
+    expect(anonymous).toContain("Continue in the conversation.");
     expect(anonymous).not.toContain("terminal");
     expect(anonymous).toContain('href="/cockpit"');
     expect(anonymous.match(/<a\s/g)?.length).toBe(1);

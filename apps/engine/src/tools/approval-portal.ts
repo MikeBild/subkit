@@ -4,7 +4,7 @@ import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import type { Db, Executor } from "../db/client.ts";
 import { withSystemScope, withTenantScope } from "../db/index.ts";
-import { systemAccounts, toolApprovals, users } from "../db/schema/index.ts";
+import { systemAccounts, tenants, toolApprovals, users } from "../db/schema/index.ts";
 import { CallerContextSchema } from "../execution/caller-context.ts";
 import { sha256Hex } from "../identity/api-key.ts";
 import type { ApprovalChange, ProposalSurface } from "../identity/index.ts";
@@ -413,4 +413,13 @@ export async function findActiveApproverEmail(
     )
     .limit(1);
   return user?.email ?? null;
+}
+
+export async function findWorkspaceTimeZone(db: Db, tenantId: string): Promise<string | null> {
+  const [tenant] = await db
+    .select({ timezone: tenants.timezone })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+  return tenant?.timezone ?? null;
 }

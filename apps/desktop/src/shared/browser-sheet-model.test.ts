@@ -120,13 +120,13 @@ describe("sheet", () => {
     if (!sheet) throw new Error("sheet");
     expect(sheetSubject(sheet)).toBe("accounts.google.com");
     expect(connectorPath("c 1")).toBe("/v1/connectors/c%201");
-    const named = namedSheet(sheet, "c 1", { id: "c 1", name: " Google Workspace " });
+    const named = namedSheet(sheet, "c 1", { id: "c 1", display_name: " Google Workspace " });
     expect(named?.connectorName).toBe("Google Workspace");
     expect(sheetSubject(named ?? sheet)).toBe("Google Workspace");
-    expect(namedSheet(sheet, "c2", { name: "Other" })).toBe(sheet);
-    expect(namedSheet(sheet, "c 1", { name: "" })).toBe(sheet);
+    expect(namedSheet(sheet, "c2", { display_name: "Other" })).toBe(sheet);
+    expect(namedSheet(sheet, "c 1", { display_name: "" })).toBe(sheet);
     expect(namedSheet(sheet, "c 1", null)).toBe(sheet);
-    expect(namedSheet(null, "c 1", { name: "X" })).toBeNull();
+    expect(namedSheet(null, "c 1", { display_name: "X" })).toBeNull();
   });
 
   test("closes on request, a failure stays readable longer", () => {

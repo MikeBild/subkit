@@ -18,6 +18,7 @@ import {
   taskRunApprovalRefusal,
 } from "../../conversations/public/lifecycle.ts";
 import type { Db } from "../../db/client.ts";
+import { isTimeZone } from "../../identity/index.ts";
 import { logger } from "../../logging/index.ts";
 import { enqueueApprovalElicitationResume, getBoss } from "../../queue/index.ts";
 import {
@@ -25,6 +26,7 @@ import {
   type ApprovalPortalView,
   declineApproval,
   findActiveApproverEmail,
+  findWorkspaceTimeZone,
   grantApproval,
   isEgressAdministrator,
   lookupApprovalPortalToken,
@@ -107,6 +109,7 @@ interface ApprovalApprover {
   user_id: string;
   session_id: string;
   email: string;
+  time_zone: string;
 }
 
 async function resolveApprovalApprover(
@@ -122,11 +125,13 @@ async function resolveApprovalApprover(
   ) {
     const email = await findActiveApproverEmail(db, tenant_id, session.user_id);
     if (email === null) return null;
+    const timeZone = await findWorkspaceTimeZone(db, tenant_id);
     return {
       user_id: session.user_id,
       session_id: session.session_id,
       can_allow_egress: await isEgressAdministrator(db, tenant_id, session.user_id),
       email,
+      time_zone: timeZone && isTimeZone(timeZone) ? timeZone : "UTC",
     };
   }
 

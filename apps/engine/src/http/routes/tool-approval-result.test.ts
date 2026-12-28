@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { actionPhrase } from "@shared/i18n/action-phrases.ts";
 import { JSDOM } from "jsdom";
 import type { ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy } from "../i18n/tool-approval.ts";
@@ -32,37 +33,35 @@ const OLD_TEXT = [
   "Check the execution history",
   'class="note"',
   "SubKit · ",
+  "You can close",
 ];
 
 const DE = approvalCopy("de").result;
 
 const EXPECTED: Record<
   PageLook["locale"],
-  Record<string, { title: string; kind: string; sentence?: string; next: string }>
+  Record<string, { title: string; kind: string; sentence?: string; next: string | null }>
 > = {
   de: {
     allowed: {
       title: DE.allowedTitle,
       kind: "allowed",
-      sentence: DE.allowed.replace("{what}", DE.whatWrite.replace("{target}", "mail.example.test")),
+      sentence: DE.whatWrite.replace("{target}", "mail.example.test"),
       next: DE.continues,
     },
     allowedQuiet: {
       title: DE.allowedTitle,
       kind: "allowed",
-      next: DE.close,
+      next: null,
     },
     declined: {
       title: DE.declinedTitle,
       kind: "declined",
-      sentence: DE.declined.replace(
-        "{what}",
-        DE.whatWrite.replace("{target}", "mail.example.test"),
-      ),
-      next: DE.close,
+      sentence: DE.whatWrite.replace("{target}", "mail.example.test"),
+      next: null,
     },
     expired: { title: DE.expiredTitle, kind: "expired", next: DE.newLink },
-    answered: { title: DE.answeredTitle, kind: "answered", next: DE.close },
+    answered: { title: DE.answeredTitle, kind: "answered", next: null },
     link: { title: DE.linkTitle, kind: "problem", next: DE.nothingDecided },
     sign: {
       title: DE.signTitle,
@@ -76,18 +75,18 @@ const EXPECTED: Record<
     allowed: {
       title: "Allowed",
       kind: "allowed",
-      sentence: "Write to mail.example.test, once.",
+      sentence: "Write to mail.example.test",
       next: "The assistant continues now.",
     },
-    allowedQuiet: { title: "Allowed", kind: "allowed", next: "You can close this window." },
+    allowedQuiet: { title: "Allowed", kind: "allowed", next: null },
     declined: {
       title: "Declined",
       kind: "declined",
-      sentence: "Write to mail.example.test, not allowed.",
-      next: "You can close this window.",
+      sentence: "Write to mail.example.test",
+      next: null,
     },
     expired: { title: "Expired", kind: "expired", next: "Ask the assistant for a new link." },
-    answered: { title: "Already answered", kind: "answered", next: "You can close this window." },
+    answered: { title: "Already answered", kind: "answered", next: null },
     link: { title: "Link not valid", kind: "problem", next: "Nothing was decided." },
     sign: { title: "Sign in to decide", kind: "problem", next: "Nothing was decided." },
     check: { title: "Not sent", kind: "problem", next: "Nothing was decided." },
@@ -131,7 +130,7 @@ for (const locale of ["de", "en"] as const) {
         expect(sentence).toBeTruthy();
         expect(words(sentence ?? "")).toBeLessThanOrEqual(15);
         if (expected.sentence) expect(sentence).toBe(expected.sentence);
-        expect(document.querySelector('[data-testid="decision-next"]')?.textContent).toBe(
+        expect(document.querySelector('[data-testid="decision-next"]')?.textContent ?? null).toBe(
           expected.next,
         );
         expect(document.querySelector('[data-sk-slot="auth-meta"] span')?.textContent).toBe(
@@ -162,11 +161,7 @@ for (const locale of ["de", "en"] as const) {
 
     test("names the workflow when the request has no prepared target", () => {
       const plain = decidedResult({ ...view, preview: null }, look, "approve", { resumed: false });
-      expect(plain.sentence).toBe(
-        locale === "de"
-          ? DE.allowed.replace("{what}", DE.whatTool.replace("{tool}", "wf_customer-mail"))
-          : "Run wf_customer-mail, once.",
-      );
+      expect(plain.sentence).toBe(actionPhrase("wf_customer-mail", null, locale));
     });
   });
 }

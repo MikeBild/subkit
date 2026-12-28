@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
+import { approvalDisplayTarget } from "./tool-approval-changes.ts";
 import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
   answeredResult,
-  approvalDisplayTarget,
   buildApprovalDecisionHtml,
   decisionResultPage,
   decisionSubject,
@@ -128,7 +128,7 @@ for (const locale of ["de", "en"] as const) {
         action: gmailAction,
       },
     };
-    expect(decisionSubject(gmail, copy)).toBe(copy.result.whatRead.replace("{target}", "Gmail"));
+    expect(decisionSubject(gmail, locale)).toBe(copy.result.whatRead.replace("{target}", "Gmail"));
     const html = buildApprovalDecisionHtml(
       gmail,
       "grant",
@@ -146,7 +146,7 @@ for (const locale of ["de", "en"] as const) {
             would_write: [{ step: "x", method: "DELETE", url: "https://gmail.googleapis.com/x" }],
           },
         },
-        copy,
+        locale,
       ),
     ).toBe(copy.result.whatDelete.replace("{target}", "Gmail"));
   });
@@ -311,7 +311,7 @@ test("the German portal carries none of the English copy", () => {
   const leaks = [...Object.entries(english), ...Object.entries(english.result)]
     .filter(
       ([key]) =>
-        !["tool", "workflow", "method", "language", "details", "result", "whatTool"].includes(key),
+        !["tool", "workflow", "method", "language", "details", "dev", "result"].includes(key),
     )
     .flatMap(([key, text]): [string, string][] =>
       typeof text === "string" ? [[key, text.split("{")[0] ?? ""]] : [],
@@ -489,6 +489,7 @@ for (const locale of ["de", "en"] as const) {
     );
     expect(html).toContain('data-testid="rule-change"');
     expect(visibleText(html)).not.toContain(copy.unknownEffect);
+    expect(visibleText(html)).toContain(copy.approvalClasses.runs);
   });
 }
 

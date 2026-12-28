@@ -2,65 +2,29 @@ import {
   APPROVAL_CLASSES_SETTING_URL,
   isSwitchableApprovalClass,
 } from "@shared/approval-classes.ts";
+import { actionPhrase } from "@shared/i18n/action-phrases.ts";
+import { humanizeFieldKey } from "@shared/i18n/field-titles.ts";
 import { scrubString } from "../../logging/index.ts";
 import {
   APPROVAL_CLAIM_WINDOW_MS,
   APPROVAL_PORTAL_PATH,
   type ApprovalAction,
   type ApprovalActionTarget,
-  type ApprovalChangePreview,
   type ApprovalPortalView,
   type ApprovalSubject,
   isExternalRequestTool,
 } from "../../tools/index.ts";
-import type { AuthorityChange, BoundaryGrowth } from "../../workflows/public/authority-change.ts";
 import { fill } from "../i18n/fill.ts";
 import { escapeHtml } from "./oauth/shared.ts";
 import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
+import {
+  type ApprovalCopy,
+  approvalChangeSection,
+  approvalDisplayTarget,
+  authorityChangeSection,
+  visible,
+} from "./tool-approval-changes.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
-
-function visible(value: string): string {
-  return escapeHtml(scrubString(value));
-}
-
-export function approvalDisplayTarget(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    if (!["https:", "http:", "s3:", "postgres:", "postgresql:"].includes(url.protocol)) return null;
-    const origin = ["s3:", "postgres:", "postgresql:"].includes(url.protocol)
-      ? `${url.protocol}//${url.host}`
-      : url.origin;
-    return scrubString(`${origin}${url.pathname}`);
-  } catch {
-    return null;
-  }
-}
-
-type ApprovalCopy = ReturnType<typeof approvalCopy>;
-
-function growthLine(entry: BoundaryGrowth, copy: ApprovalCopy): string {
-  const address = entry.kind === "new_target" ? approvalDisplayTarget(entry.target) : null;
-  if (address) {
-    const detail = [entry.connector_name, copy.growthEffect[entry.effect]].filter(Boolean);
-    return `${fill(copy.growth.new_target, { name: address })} (${detail.join(", ")})`;
-  }
-  const name =
-    entry.item ??
-    entry.connector_name ??
-    (entry.target ? (approvalDisplayTarget(entry.target) ?? entry.target) : null) ??
-    entry.connector_id ??
-    copy.unspecified;
-  return `${fill(copy.growth[entry.kind], { name })} (${copy.growthEffect[entry.effect]})`;
-}
-
-function authorityChangeSection(change: AuthorityChange, copy: ApprovalCopy): string {
-  const environment = change.environment === "prod" ? copy.prod : copy.dev;
-  const intro = fill(copy.changesGrown, { version: String(change.version), environment });
-  return `<section class="stack" aria-labelledby="changes-title" data-testid="authority-change"><h2 id="changes-title">${copy.changes}</h2><p>${escapeHtml(intro)}</p><ul class="plain stack">${change.growth
-    .map((entry) => `<li class="mono">${visible(growthLine(entry, copy))}</li>`)
-    .join("")}</ul></section>`;
-}
 
 type RequestKind = "read" | "write" | "delete";
 
@@ -177,11 +141,49 @@ function environmentLabel(view: ApprovalPortalView, copy: ApprovalCopy): string 
   return action && !action.environment_bound ? copy.workspaceWide : copy.unspecified;
 }
 
-function actionTitle(tool: string, action: ApprovalAction, copy: ApprovalCopy): string {
-  const target = action.target ? approvalTargetLabel(action.target) : "";
-  return target
-    ? fill(copy.titleForToolTarget, { tool: scrubString(tool), target })
-    : fill(copy.titleForTool, { tool: scrubString(tool) });
+function plainAction(
+  view: ApprovalPortalView,
+  locale: PageLook["locale"],
+  shorten: (value: string) => string = (value) => value,
+): string {
+  const target = view.preview?.action?.target;
+  const name = target?.name ?? target?.slug ?? null;
+  return actionPhrase(scrubString(view.tool), name ? shorten(scrubString(name)) : null, locale);
+}
+
+type ActionInput = ApprovalAction["inputs"][number];
+
+function repeatsTarget(input: ActionInput, target: ApprovalActionTarget | null): boolean {
+  if (!target) return false;
+  const owner = input.key.replace(/_?(?:id|slug)$/, "");
+  if (owner !== input.key) {
+    const known = input.key.endsWith("id") ? target.id : target.slug;
+    return (owner === "" || owner === target.kind) && known === input.value;
+  }
+  return input.key === "environment" && input.value === target.environment;
+}
+
+function inputFact(
+  input: ActionInput,
+  copy: ApprovalCopy,
+  locale: PageLook["locale"],
+): readonly [string, string] {
+  const names: Readonly<Record<string, string>> = copy.inputNames;
+  const owner = input.key.replace(/_(?:id|slug)$/, "");
+  const known = Object.hasOwn(names, owner) ? names[owner] : undefined;
+  const label =
+    known && input.key.endsWith("_id")
+      ? `${known} (ID)`
+      : (known ?? humanizeFieldKey(input.key, locale));
+  const value =
+    input.key !== "environment"
+      ? input.value
+      : input.value === "prod"
+        ? copy.prod
+        : input.value === "dev"
+          ? copy.dev
+          : input.value;
+  return [label, scrubString(value)];
 }
 
 const subjectLabel = (subject: ApprovalSubject): string =>
@@ -233,7 +235,7 @@ export interface DecisionResult {
   kind: DecisionResultKind;
   title: string;
   sentence: string;
-  next: string;
+  next: string | null;
   status?: DecisionStatus;
   action?: { readonly href: string; readonly label: string };
   conversationId?: string | null;
@@ -277,7 +279,8 @@ function shortLabel(value: string): string {
 const shortLabelOrNull = (value: string | null): string | null =>
   value ? shortLabel(value) : null;
 
-export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): string {
+export function decisionSubject(view: ApprovalPortalView, locale: PageLook["locale"]): string {
+  const copy = approvalCopy(locale);
   const result = copy.result;
   const direct = view.preview?.direct_connector;
   const reviews = direct
@@ -309,14 +312,7 @@ export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): s
       workflow: shortLabel(subjectLabel(subject)),
     });
   }
-  const tool = shortLabel(scrubString(view.tool));
-  const actionTarget = view.preview?.action?.target;
-  if (actionTarget)
-    return fill(result.whatToolTarget, {
-      tool,
-      target: shortLabel(approvalTargetLabel(actionTarget)),
-    });
-  return fill(result.whatTool, { tool });
+  return plainAction(view, locale, shortLabel);
 }
 
 function resultIcon(kind: DecisionResultKind): string {
@@ -335,6 +331,9 @@ export function decisionResultPage(
   const run = result.executionId
     ? `<a class="link" href="/cockpit/runs/${encodeURIComponent(result.executionId)}" data-testid="decision-run-link">${escapeHtml(copy.viewRun)}</a>`
     : "";
+  const next = result.next
+    ? `<p class="muted" data-testid="decision-next">${escapeHtml(result.next)}</p>`
+    : "";
   const role = result.kind === "problem" ? "alert" : "status";
   const action = result.action
     ? `<a class="button outline" href="${escapeHtml(result.action.href)}" data-testid="decision-action">${escapeHtml(result.action.label)}</a>`
@@ -346,7 +345,7 @@ export function decisionResultPage(
       surface: "auth",
       attributes: ' data-approval-product="subkit"',
       styles: RESULT_STYLES,
-      body: `<div class="result" role="${role}" data-testid="decision-result" data-result-kind="${result.kind}">${resultIcon(result.kind)}<h1 data-sk-slot="auth-heading">${escapeHtml(result.title)}</h1><p class="result-what" data-testid="decision-sentence">${escapeHtml(result.sentence)}</p><p class="muted" data-testid="decision-next">${escapeHtml(result.next)}</p></div><div class="result-actions" data-sk-slot="failure-actions">${action}${primary}${run}</div>`,
+      body: `<div class="result" role="${role}" data-testid="decision-result" data-result-kind="${result.kind}">${resultIcon(result.kind)}<h1 data-sk-slot="auth-heading">${escapeHtml(result.title)}</h1><p class="result-what" data-testid="decision-sentence">${escapeHtml(result.sentence)}</p>${next}</div><div class="result-actions" data-sk-slot="failure-actions">${action}${primary}${run}</div>`,
     }),
   };
 }
@@ -358,16 +357,12 @@ export function decidedResult(
   opts: { resumed: boolean; conversationId?: string | null; durable?: boolean },
 ): DecisionResult {
   const copy = approvalCopy(look.locale);
-  const what = decisionSubject(view, copy);
   const allowed = decision === "approve";
   return {
     kind: allowed ? "allowed" : "declined",
     title: allowed ? copy.result.allowedTitle : copy.result.declinedTitle,
-    sentence:
-      opts.durable && allowed
-        ? copy.durableSaved
-        : fill(allowed ? copy.result.allowed : copy.result.declined, { what }),
-    next: opts.resumed && allowed ? copy.result.continues : copy.result.close,
+    sentence: opts.durable && allowed ? copy.durableSaved : decisionSubject(view, look.locale),
+    next: opts.resumed && allowed ? copy.result.continues : null,
     conversationId: opts.conversationId ?? null,
   };
 }
@@ -388,7 +383,7 @@ export function answeredResult(
     kind: "answered",
     title: result.answeredTitle,
     sentence,
-    next: result.close,
+    next: null,
     conversationId,
     executionId: view.execution_id ?? null,
   };
@@ -432,33 +427,24 @@ export function problemResult(
   };
 }
 
-export function approvalChangeSection(proposal: ApprovalChangePreview, copy: ApprovalCopy): string {
-  const words = copy.ruleChange;
-  const rows = proposal.change.changes.map((row) => {
-    const key = "rule_id" in row ? row.rule_id : row.class;
-    const label = proposal.labels[key] ?? key;
-    return `<li data-testid="rule-change-row"><span>${escapeHtml(label)}</span>: <span class="mono">${escapeHtml(words.modes[row.from])}</span> → <span class="mono strong">${escapeHtml(words.modes[row.to])}</span></li>`;
-  });
-  const list = rows.length
-    ? `<ul class="plain stack">${rows.join("")}</ul>`
-    : `<p class="muted">${escapeHtml(words.noChange)}</p>`;
-  return `<section class="stack" aria-labelledby="rule-change-title" data-testid="rule-change"><h2 id="rule-change-title">${escapeHtml(words.rows)}</h2>${list}<dl class="facts"><dt>${escapeHtml(words.proposedBy)}</dt><dd>${escapeHtml(proposal.proposed_by.label)}</dd><dt>${escapeHtml(words.via)}</dt><dd>${escapeHtml(words.surfaces[proposal.proposed_via])}</dd></dl></section>`;
-}
-
 export function buildApprovalDecisionHtml(
   view: ApprovalPortalView,
   grant: string,
-  approver: { email: string; user_id?: string; can_allow_egress?: boolean },
+  approver: { email: string; user_id?: string; can_allow_egress?: boolean; time_zone?: string },
   csrfToken: string,
   look: PageLook,
   actionPath = APPROVAL_PORTAL_PATH,
 ): string {
   const locale = look.locale;
   const copy = approvalCopy(locale);
-  const date = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", {
-    dateStyle: "long",
-    timeStyle: "long",
-    timeZone: "UTC",
+  const date = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-US", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+    timeZone: approver.time_zone ?? "UTC",
   }).format(view.expires_at);
   const environment = environmentLabel(view, copy);
   const action = view.preview?.action;
@@ -480,11 +466,15 @@ export function buildApprovalDecisionHtml(
       .join("");
   const subject = view.preview?.subject;
   const subjectRows = subject ? subjectFacts(subject, copy) : [];
+  const allInputs = action?.inputs ?? [];
+  const isRepeated = (input: ActionInput) => repeatsTarget(input, action?.target ?? null);
+  const shownInputs = allInputs.filter((input) => !isRepeated(input));
   const bindingFacts = facts([
     [copy.tool, scrubString(view.tool)],
     ...(view.workflow_slug ? [[copy.workflow, scrubString(view.workflow_slug)] as const] : []),
     ...subjectRows,
     ...(binding ? [[copy.version, binding.workflow_version_id] as const] : []),
+    ...allInputs.filter(isRepeated).map((input) => inputFact(input, copy, locale)),
     [copy.decider, approver.email],
     [copy.scope, copy.once],
     [copy.claim, fill(copy.claimHelp, { minutes: String(APPROVAL_CLAIM_WINDOW_MS / 60_000) })],
@@ -508,6 +498,7 @@ export function buildApprovalDecisionHtml(
         delete: copy.titleForDelete,
       })
     : null;
+  const showsAction = action && !subject && (durable || (firstBound && !direct));
   const title = durable
     ? copy.egressTitle
     : boundRequests.length > 1
@@ -522,11 +513,11 @@ export function buildApprovalDecisionHtml(
           : subject
             ? subjectTitle(subject, copy)
             : action
-              ? actionTitle(view.tool, action, copy)
+              ? `${plainAction(view, locale)}?`
               : copy.title;
   const actionRows = action
     ? [
-        [copy.action, scrubString(view.tool)] as const,
+        ...(showsAction ? [[copy.action, plainAction(view, locale)] as const] : []),
         ...(action.target && !subject
           ? [
               [
@@ -569,10 +560,9 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(fill(copy.attemptsValue, {
   const why = reason
     ? `<section class="stack" aria-labelledby="why-title"><h2 id="why-title">${copy.why}</h2><p>${escapeHtml(reason.text)}</p>${reason.link ? `<p><a href="${escapeHtml(reason.link.href)}">${escapeHtml(reason.link.label)}</a></p>` : ""}</section>`
     : "";
-  const shownInputs = action?.inputs ?? [];
   const inputs =
     action && (shownInputs.length > 0 || action.omitted_inputs > 0)
-      ? `<section class="stack" aria-labelledby="inputs-title"><h2 id="inputs-title">${copy.inputs}</h2>${shownInputs.length > 0 ? `<dl class="facts">${shownInputs.map((input) => `<dt class="mono">${visible(input.key)}</dt><dd class="mono">${visible(input.value)}</dd>`).join("")}</dl>` : ""}${action.omitted_inputs > 0 ? `<p class="muted">${escapeHtml(fill(copy.inputsOmitted, { count: String(action.omitted_inputs) }))}</p>` : ""}</section>`
+      ? `<section class="stack" aria-labelledby="inputs-title"><h2 id="inputs-title">${copy.inputs}</h2>${shownInputs.length > 0 ? `<dl class="facts">${facts(shownInputs.map((input) => inputFact(input, copy, locale)))}</dl>` : ""}${action.omitted_inputs > 0 ? `<p class="muted">${escapeHtml(fill(copy.inputsOmitted, { count: String(action.omitted_inputs) }))}</p>` : ""}</section>`
       : "";
   const hidden = `<input type="hidden" name="grant" value="${escapeHtml(grant)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">`;
   const proposal = view.preview?.approval_change;
@@ -586,7 +576,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(fill(copy.attemptsValue, {
 <p>${copy.contextNote}</p>
 <section class="stack" aria-labelledby="boundary-title"><h2 id="boundary-title">${copy.summary}</h2><dl class="facts">${bindingFacts}</dl></section>
 <section class="stack" aria-labelledby="effects-title"><h2 id="effects-title">${copy.effects}</h2>${effects}<p class="muted">${reviews.length > 0 ? copy.boundHelp : binding ? copy.versionOnlyHelp : view.preview?.direct_connector ? copy.directBoundHelp : copy.limitations}</p>${reviews.length > 0 ? `<p class="muted">${copy.attemptsHelp}</p>` : ""}</section>
-${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}${authorityChange ? "" : `<h2>${copy.changes}</h2><p>${copy.changesHelp}</p>`}<p>${copy.via}: <span class="mono">${visible(view.surface)}</span></p>
+${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}${authorityChange ? "" : `<h2>${copy.changes}</h2><p>${copy.changesHelp}</p>`}<p>${copy.via}: ${visible(copy.surfaces[view.surface] ?? view.surface)}</p>
 <p class="note" role="note"><span class="strong">${copy.outcome}.</span> ${copy.outcomeHelp}</p>
 <p>${copy.attribution}</p></div></details>
 <p>${copy.signed} <strong>${escapeHtml(approver.email)}</strong>.</p>

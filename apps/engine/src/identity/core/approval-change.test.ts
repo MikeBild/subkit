@@ -78,7 +78,7 @@ describe("AC-3/AC-4: a proposal reads as old mode → new mode per row", () => {
         changes: ruleRowChanges(before, after),
       }),
     ).toBe(
-      "Egress for the whole workspace: ask → allow without asking; Apply the rules to 2 existing resource(s)",
+      "Data for AI clients: rule for the whole workspace: ask → allow without asking; Apply the rules to 2 existing resource(s)",
     );
   });
 

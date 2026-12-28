@@ -18,9 +18,10 @@ const text = (page: { lines: readonly string[]; title: string; command?: string 
 
 describe("signedInPage", () => {
   test("each origin is sent back to its own surface and to no other", () => {
-    const words = { cli: "terminal", chat: "conversation", portal: "close this page" } as const;
+    const words = { cli: "terminal", chat: "conversation" } as const;
     for (const origin of ["cli", "chat", "portal"] as const) {
       const page = text(signedInPage("en", origin, FACTS, null));
+      expect(page).not.toMatch(/close this/i);
       for (const [other, word] of Object.entries(words))
         expect(page.includes(word)).toBe(other === origin);
     }

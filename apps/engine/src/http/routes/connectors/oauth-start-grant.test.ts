@@ -160,7 +160,7 @@ describe("GET /v1/connectors/{id}/oauth/start?grant=…", () => {
     expect(callbackRes.status).toBe(200);
     const html = await callbackRes.text();
     expect(html).toContain("Signed in");
-    expect(html).toContain("return to the conversation");
+    expect(html).toContain("Continue in the conversation.");
 
     const cred = await getCredentialRow();
     expect(cred).not.toBeNull();
