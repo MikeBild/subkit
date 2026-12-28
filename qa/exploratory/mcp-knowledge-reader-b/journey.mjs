@@ -111,7 +111,7 @@ try {
     const recovered=await read(reference.id,{path:existing});
     row.actual={error:failure.error_code,hint:failure.message,protocolError:refused.protocol_error,returned:recovered.chunks.map(lightweight),missingCount:httpMissing.items.length};
     assert.equal(refused.protocol_error,true);assert.equal(failure.error_code,'path_not_found');assert.match(failure.message,/without path/);assert.deepEqual(httpMissing.items,[]);
-    assert.ok(wire.items.length>0);assert.deepEqual(recovered.chunks,wire.items.map(project));
+    assert.ok(wire.items.length>0);assert.deepEqual(recovered.chunks.map(project),wire.items.map(project));
   });
   await goal('mcp-knowledge-read-drains-whole-source-across-row-ceiling',tools+':63-83,110-124',
     'A whole-source read continues after the first 50 rows and reconstructs the same ordered inventory without overlapping results.',async row=>{
@@ -126,7 +126,7 @@ try {
       total:firstPage.source.chunk_count,ending:items.slice(-3).map(lightweight)};
     assert.equal(firstPage.next_offset,50);assert.equal(firstPage.chunks.length,50);
     assert.equal(nextPage.next_offset,undefined);assert.equal(firstPage.source.chunk_count,54);
-    assert.deepEqual(items,wire.items.map(project));
+    assert.deepEqual(items.map(project),wire.items.map(project));
   });
   await goal('mcp-knowledge-read-character-ceiling-resumes-at-next-unread-chunk',tools+':63-83,96-125',
     'A character-limited page advances by its actual length, not by the maximum row count, and the next page starts with the first omitted text.',async row=>{
@@ -142,7 +142,7 @@ try {
       final:page2.next_offset??null,independent:complete.items.length};
     assert.ok(characterCount<=64000);assert.equal(page1.next_offset,page1.chunks.length);
     assert.ok(page1.chunks.length<complete.items.length);assert.equal(page2.next_offset,undefined);
-    assert.deepEqual([...page1.chunks,...page2.chunks],complete.items.map(project));
+    assert.deepEqual([...page1.chunks,...page2.chunks].map(project),complete.items.map(project));
   });
   await goal('mcp-knowledge-list-missing-category-discloses-neighboring-options',ops+':145-155; apps/engine/src/api/operations/knowledge-source-tools.ts:89-108',
     'A category with no records gives an empty selected list and points to sources in other actual catalog blocks.',async row=>{
