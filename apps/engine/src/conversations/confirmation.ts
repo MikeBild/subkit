@@ -45,7 +45,6 @@ import type {
   ToolModeRule,
   ToolPolicyMode,
 } from "../tools/types.ts";
-import type { AuthorityChange } from "../workflows/authority-change.ts";
 import { approvalClassFor } from "./approval-class-gate.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
@@ -261,7 +260,6 @@ type ConfirmGateResult =
       kind: "needs_confirm";
       approval_id: string | null;
       approval_url: string | null;
-      authority_change?: AuthorityChange;
       effect: ToolEffect | null;
       rule: ToolModeRule;
       reason: ConfirmationReason;
@@ -840,7 +838,6 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       kind: "needs_confirm",
       approval_id,
       approval_url: requested.approval_url,
-      ...(requested.authority_change ? { authority_change: requested.authority_change } : {}),
       effect,
       rule: decision.rule,
       reason,

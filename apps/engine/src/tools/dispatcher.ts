@@ -32,6 +32,7 @@ import {
   recordApprovalApproved,
   recordApprovalUnfulfilled,
 } from "./approval.ts";
+import { captureAuthorityChange } from "./approval-action.ts";
 import { isDirectConnectorTool } from "./direct-connector-binding.ts";
 import {
   confirmEnvelopeFor,
@@ -494,6 +495,12 @@ async function dispatchTenantTool(
             "dispatcher paused a tool without an approval although its principal is known",
           );
         }
+        const authorityChange = await captureAuthorityChange({
+          db: deps.db,
+          tenant_id: deps.principal.tenant_id,
+          tool: entry.descriptor.name,
+          args: execArgs,
+        });
         envelope = {
           status: "needs_confirm",
           confirm: confirmEnvelopeFor({
@@ -503,7 +510,7 @@ async function dispatchTenantTool(
             reason: gate.reason,
             approval_id: gate.approval_id,
             approval_url: gate.approval_url,
-            ...(gate.authority_change ? { authority_change: gate.authority_change } : {}),
+            ...(authorityChange ? { authority_change: authorityChange } : {}),
             surface: invocation.surface,
           }),
         };

@@ -5,9 +5,15 @@ import {
 } from "@shared/approval-classes.ts";
 import { z } from "zod";
 import type { Executor } from "../db/index.ts";
-import { scrubString } from "../logging/index.ts";
+import { logger, scrubString } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
 import {
+  type AuthorityChange,
+  AuthorityChangeSchema,
+  pendingAuthorityChange,
+} from "../workflows/public/authority-change.ts";
+import {
+  findApprovalAuthorityFacts,
   findApprovalTargetConnectors,
   findApprovalTargetWorkflow,
 } from "./persistence/approval-subject.ts";
@@ -80,6 +86,7 @@ export const ApprovalActionSchema = z
       .array(z.object({ key: z.string(), value: z.string() }).strict())
       .max(ACTION_INPUT_LIMIT),
     omitted_inputs: z.number().int().min(0),
+    authority_change: AuthorityChangeSchema.optional(),
   })
   .strict();
 export type ApprovalAction = z.infer<typeof ApprovalActionSchema>;
@@ -179,6 +186,42 @@ async function captureTarget(
   };
 }
 
+function runWorkflowRef(tool: string, args: Record<string, unknown>) {
+  if (tool === "run_workflow") {
+    const workflow = str(args.workflow);
+    return workflow ? refOf(isUuid(workflow) ? workflow : null, workflow) : null;
+  }
+  return tool.startsWith("wf_") ? { slug: tool.slice("wf_".length) } : null;
+}
+
+export async function captureAuthorityChange(input: {
+  readonly db: Executor;
+  readonly tenant_id: string;
+  readonly tool: string;
+  readonly args: Record<string, unknown>;
+}): Promise<AuthorityChange | null> {
+  const ref = runWorkflowRef(input.tool, input.args);
+  if (!ref) return null;
+  const environment =
+    input.args.environment === "dev" || input.args.environment === "prod"
+      ? input.args.environment
+      : null;
+  try {
+    const facts = await findApprovalAuthorityFacts(input.db, input.tenant_id, ref);
+    return facts ? pendingAuthorityChange(facts, environment) : null;
+  } catch (error) {
+    logger.warn({
+      module: "tools",
+      action: "approval.authority_change_unresolved",
+      msg: "could not read how the workflow version grew beyond its last approval; the approval shows no comparison",
+      tenant_id: input.tenant_id,
+      tool: input.tool,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export async function captureApprovalAction(input: {
   readonly db: Executor;
   readonly tenant_id: string;
@@ -190,6 +233,7 @@ export async function captureApprovalAction(input: {
   readonly approval_class: ApprovalClass | null;
 }): Promise<ApprovalAction> {
   const { db, tenant_id, tool, args, reason } = input;
+  const authorityChange = await captureAuthorityChange({ db, tenant_id, tool, args });
   return {
     reason,
     ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
@@ -198,5 +242,6 @@ export async function captureApprovalAction(input: {
     environment_bound: isEnvironmentBoundTool(tool),
     target: await captureTarget(db, tenant_id, tool, args),
     ...approvalInputs(args),
+    ...(authorityChange ? { authority_change: authorityChange } : {}),
   };
 }

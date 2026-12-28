@@ -13,8 +13,7 @@ import {
   type ApprovalSubject,
   isExternalRequestTool,
 } from "../../tools/index.ts";
-import type { AuthorityChange } from "../../workflows/authority-change.ts";
-import type { BoundaryGrowth } from "../../workflows/authority-growth.ts";
+import type { AuthorityChange, BoundaryGrowth } from "../../workflows/public/authority-change.ts";
 import { escapeHtml } from "./oauth/shared.ts";
 import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
@@ -561,7 +560,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
       : "";
   const hidden = `<input type="hidden" name="grant" value="${escapeHtml(grant)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">`;
   const proposal = view.preview?.approval_change;
-  const authorityChange = view.preview?.authority_change;
+  const authorityChange = action?.authority_change;
   const language = `<form method="POST" action="${escapeHtml(actionPath)}" aria-label="${copy.language}">${hidden}<button class="button ghost" type="submit" name="language" value="de" lang="de" aria-pressed="${locale === "de"}">Deutsch</button><button class="button ghost" type="submit" name="language" value="en" lang="en" aria-pressed="${locale === "en"}">English</button></form>`;
   return portalPage(
     look,

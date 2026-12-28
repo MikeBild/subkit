@@ -14,9 +14,7 @@ import { authorizationContextFromPrincipal } from "../execution/authorization-co
 import { callerFromPrincipal } from "../execution/caller-context.ts";
 import { logger } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
-import type { AuthorityChange } from "../workflows/authority-change.ts";
 import { type ApprovalAction, captureApprovalAction } from "./approval-action.ts";
-import { captureAuthorityChange } from "./approval-authority-change.ts";
 import { approvalOwnerFilter } from "./approval-owner.ts";
 import {
   type ApprovalChangePreview,
@@ -159,7 +157,6 @@ interface RequestApprovalInput
 
 interface RequestedApproval {
   readonly approval_url: string | null;
-  readonly authority_change?: AuthorityChange;
 }
 
 export async function requestApproval(input: RequestApprovalInput): Promise<RequestedApproval> {
@@ -182,13 +179,6 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     ? await captureDirectConnectorBinding({ db, tenant_id: principal.tenant_id, tool, args })
     : null;
   const subject = await captureApprovalSubject({ db, tenant_id: principal.tenant_id, tool, args });
-  const authorityChange = await captureAuthorityChange({
-    db,
-    tenant_id: principal.tenant_id,
-    tool,
-    args,
-    execution_mode,
-  });
   const action = await captureApprovalAction({
     db,
     tenant_id: principal.tenant_id,
@@ -206,7 +196,6 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     ...(direct ? { direct_connector: direct } : {}),
     ...(subject ? { subject } : {}),
     ...(input.approval_change ? { approval_change: input.approval_change } : {}),
-    ...(authorityChange ? { authority_change: authorityChange } : {}),
     action,
   };
   const encPreview = encryptApprovalPreview(principal.tenant_id, approval_id, preview);
@@ -276,10 +265,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     );
     await recordHeldRule(tx, principal, input.confirmation_reason);
 
-    return {
-      approval_url: minted.ok ? minted.url : null,
-      ...(authorityChange ? { authority_change: authorityChange } : {}),
-    };
+    return { approval_url: minted.ok ? minted.url : null };
   });
 }
 

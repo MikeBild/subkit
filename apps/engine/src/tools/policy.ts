@@ -1,7 +1,7 @@
 import { APPROVAL_CLASSES_SETTING_URL } from "@shared/approval-classes.ts";
 import { MCP_AUTHORING_SCOPE } from "../auth/index.ts";
 import { decideToolMode } from "../conversations/public/policy.ts";
-import type { AuthorityChange } from "../workflows/authority-change.ts";
+import type { AuthorityChange } from "../workflows/public/authority-change.ts";
 import type {
   ConfirmationReason,
   ConfirmEnvelope,

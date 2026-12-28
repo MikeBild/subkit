@@ -1,5 +1,15 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { connectors, type Executor, workflows } from "../../db/index.ts";
+import {
+  connectors,
+  type Executor,
+  workflowExecutionAuthorities,
+  workflows,
+  workflowVersions,
+} from "../../db/index.ts";
+import {
+  type AuthorityChangeFacts,
+  authorityLive,
+} from "../../workflows/public/authority-change.ts";
 
 export async function findApprovalSubjectWorkflow(
   db: Executor,
@@ -58,4 +68,52 @@ export async function findApprovalTargetConnectors(
       ),
     )
     .limit(2);
+}
+
+export async function findApprovalAuthorityFacts(
+  db: Executor,
+  tenant_id: string,
+  ref: TargetRef,
+): Promise<AuthorityChangeFacts | null> {
+  const [current] = await db
+    .select({
+      workflow_id: workflows.id,
+      workflow_version_id: workflowVersions.id,
+      version: workflowVersions.version,
+      recorded_growth: workflowVersions.authority_growth,
+    })
+    .from(workflows)
+    .innerJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.tenant_id, workflows.tenant_id),
+        eq(workflowVersions.id, workflows.current_version_id),
+      ),
+    )
+    .where(
+      and(
+        eq(workflows.tenant_id, tenant_id),
+        "id" in ref ? eq(workflows.id, ref.id) : eq(workflows.slug, ref.slug),
+        isNull(workflows.deleted_at),
+      ),
+    )
+    .limit(1);
+  if (!current?.recorded_growth) return null;
+  const approvals = await db
+    .select({ environment: workflowExecutionAuthorities.execution_environment })
+    .from(workflowExecutionAuthorities)
+    .where(
+      and(
+        eq(workflowExecutionAuthorities.tenant_id, tenant_id),
+        eq(workflowExecutionAuthorities.workflow_id, current.workflow_id),
+        eq(workflowExecutionAuthorities.workflow_version_id, current.workflow_version_id),
+        authorityLive(),
+      ),
+    );
+  return {
+    workflow_version_id: current.workflow_version_id,
+    version: current.version,
+    recorded_growth: current.recorded_growth,
+    approved_environments: approvals.map((row) => row.environment),
+  };
 }

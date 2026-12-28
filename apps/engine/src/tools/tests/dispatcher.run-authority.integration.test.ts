@@ -300,6 +300,6 @@ describe("bug #1739: a wider workflow version names its new write destination wh
     expect(asked(result.body)).toBe(true);
     expect(result.body.authority_change).toBeUndefined();
     const { preview } = await approvalPreview(f.tenant.id, result.body.tool_call_id as string);
-    expect(preview?.authority_change).toBeUndefined();
+    expect(preview?.action?.authority_change).toBeUndefined();
   });
 });

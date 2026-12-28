@@ -1,5 +1,5 @@
 import type { ToolResultPause } from "../conversations/tools/index.ts";
-import type { AuthorityChange } from "../workflows/authority-change.ts";
+import type { AuthorityChange } from "../workflows/public/authority-change.ts";
 
 export type ToolSurface = "chat" | "mcp";
 
