@@ -131,7 +131,7 @@ function steps({call}) {
   };
   return [
     async actual => {
-      const bytes = Buffer.from('Synthetic dispatch manifest 42 · Zürich · 東京\n');
+      const bytes = Buffer.from('Synthetic dispatch manifest 42 · São Paulo · 東京\n');
       const body = ['Dispatch manifest.txt', bytes];
       actual.expected_sha256 = sha256(bytes);
       const snapshot = async () => ({reader: await inventory('reader'), owner: await inventory('owner'), pending: (await entries()).map(entry => entry.id)});
@@ -149,7 +149,7 @@ function steps({call}) {
     },
     {
       async before(actual) {
-        const bytes = Buffer.from('Pending handoff after restart · Übergabe · 東京\n');
+        const bytes = Buffer.from('Pending handoff after restart · résumé · 東京\n');
         actual.expected_sha256 = sha256(bytes);
         actual.chat = await create('Claim after an Engine restart');
         const staged = await stage('writer', 'Pending handoff.txt', bytes);
