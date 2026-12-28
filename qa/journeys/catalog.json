@@ -7104,6 +7104,25 @@
         "chat-first-19-standalone-promote-outside-an-approval-asks"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14500-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14500/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "connector-cli-maintain-saved-metadata",
+        "engine-installer-linux-pin-matches-signed-cli-version",
+        "execution-draft-run-leaves-saved-workflow-inventory-untouched",
+        "execution-history-preserves-original-start-channel"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -8239,21 +8258,22 @@
     {
       "id": "connector-cli-maintain-saved-metadata",
       "surface": "cli",
-      "persona": "Connector-Administrator",
-      "goal": "Connector-Metadaten per CLI pflegen",
-      "given": "Isolierte Metadatenprüfung. Egress-Richtlinie erlaubte keine Zustellung.",
-      "action": "Connector ohne Zustelltest anlegen, umbenennen und Ziel sowie Prüfpfad ändern.",
-      "expected": "Unabhängiges Lesen zeigt die gewünschten Änderungen und unveränderte übrige Metadaten.",
-      "readback": "CLI speicherte Adresse A, behielt sie beim Umbenennen bei und las nach Wechsel Adresse B und den korrigierten Prüfpfad /check zurück.",
+      "persona": "Connector administrator",
+      "goal": "Maintain connector metadata through the CLI",
+      "given": "Isolated metadata check. The egress policy allows no delivery.",
+      "action": "Create a connector without a delivery test, rename it, and change its target and its check path.",
+      "expected": "An independent read shows the requested changes and all other metadata unchanged.",
+      "readback": "The CLI saved address A, kept it on the rename, and after the switch read back address B and the corrected check path /check.",
       "channel": "CLI",
       "source": {
-        "path": "qa/exploratory/connectors/cases.mjs",
-        "line": null
+        "path": "qa/cli/qa14500/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Unabhängiges Lesen zeigt die gewünschten Änderungen und unveränderte übrige Metadaten."
-      ]
+        "An independent read shows the requested changes and all other metadata unchanged."
+      ],
+      "suite": "launcher-qa14500-cli"
     },
     {
       "id": "cross-cli-connector-delete-preserves-similarly-named-sibling",
@@ -9226,13 +9246,14 @@
       "readback": "The bundle URL referenced the Engine and both versions were 13.1.2.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 34
+        "path": "qa/cli/qa14500/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The Linux installer defaults to the serving release and offers the configured Engine bundle, matching the independently verified CLI version."
-      ]
+      ],
+      "suite": "launcher-qa14500-cli"
     },
     {
       "id": "engine-operator-complete-restart-required-setting",
@@ -9305,13 +9326,14 @@
       "readback": "The synthetic draft succeeded and its execution reopened without a saved workflow or inventory entry.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 144
+        "path": "qa/cli/qa14500/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A CLI draft completes and can be reopened as an execution, without adding its definition to the saved inventory."
-      ]
+      ],
+      "suite": "launcher-qa14500-cli"
     },
     {
       "id": "execution-history-preserves-original-start-channel",
@@ -9324,13 +9346,14 @@
       "readback": "Independent history retained api and cli and returned the correct execution IDs for each filter.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 104
+        "path": "qa/cli/qa14500/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A workflow history retains the original CLI and API channels and separates their runs when filtered."
-      ]
+      ],
+      "suite": "launcher-qa14500-cli"
     },
     {
       "id": "execution-history-search-reopens-run-after-workflow-display-rename",
