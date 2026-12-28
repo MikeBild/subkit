@@ -7086,6 +7086,24 @@
         "execution-history-search-reopens-run-after-workflow-display-rename"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14502-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14502/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "persona-cli-mcp-reader",
+        "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
+        "chat-first-19-standalone-promote-outside-an-approval-asks"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -37895,16 +37913,17 @@
       "given": "Isolated synthetic release workspace. The setup supplies an existing draft or execution; the user's lookup is performed through public product interfaces.",
       "action": "Read a known execution in the CLI; initialize an MCP session, discover get_execution and read that execution through the client.",
       "expected": "Both surfaces identify the same successful execution. Neither client returns a different execution or workflow.",
-      "readback": "Both public surfaces return the identical execution ID, workflow ID and succeeded state.",
+      "readback": "Live run on main (launcher-qa14502-mcp): the owner approved and ran a saved transform and a neighbouring workflow once each over HTTP. executions get <id> --json in the signed CLI and get_execution in a product-mode MCP session (discovered through tools/list) both returned the same execution ID, workflow ID and succeeded state that the separately invited administrator read over HTTP, never the neighbouring run or workflow.",
       "channel": "Released CLI and MCP over HTTP",
       "source": {
-        "path": "qa/personas/journeys.mjs",
-        "line": 286
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Both surfaces identify the same successful execution. Neither client returns a different execution or workflow."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "usage-reconcile-effective-cache-savings-across-mcp-http-cli",
@@ -37914,16 +37933,17 @@
       "given": "Isolated managed Linux, synthetic persisted ledger, signed release assets.",
       "action": "Use a priced cached call and an equal uncached control to compare outlay and savings across surfaces.",
       "expected": "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree.",
-      "readback": "Each surface reported 0.40 USD saved and a cost of 1.00 USD on the cached call. The uncached HTTP control cost 1.40 USD, without savings.",
+      "readback": "Live run on main (launcher-qa14502-mcp): with tokens.prices at 10 USD input, 20 USD output and 2 USD cache read per million and two synthetic persisted ledger rows (100,000 input and 20,000 output tokens each, one with a 50,000-token cache read), the independent administrator's GET /v1/stats/llm, the owner's stats llm --json and the owner's get_llm_usage over MCP all reported the cached day at 1.00 USD with 0.40 USD saved and the uncached control day at 1.40 USD with zero savings, as the formula gives.",
       "channel": "Signed Engine HTTP and CLI and HTTP MCP",
       "source": {
-        "path": "qa/usage-series/journey.mjs",
-        "line": 230
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree."
-      ]
+      ],
+      "suite": "launcher-qa14502-mcp"
     },
     {
       "id": "chat-first-01-first-turn-github-starter-saved-and-run",
@@ -38805,9 +38825,9 @@
       "given": "A public connector in test, no open final-run card, an MCP client with a personal key.",
       "action": "Call promote_connector over MCP, then confirm the request in the Cockpit.",
       "expected": "The call returns that a confirmation is required, with an approval link. The connector stays in test until a person confirms.",
-      "readback": "MCP response; connectors per environment and audit over an independent API key.",
+      "readback": "Live run on main (launcher-qa14502-mcp): promote_connector from the owner's admin-mode MCP session answered needs_confirm for promote_connector with a tool_call_id and an approval link to /v1/tool-approvals/decide, while the independent administrator still saw the public connector only in test (dev). After the signed-in owner selected Allow once on that page and the client called confirm_tool_call, the reader saw the connector in production (prod), and the audit of the tool call recorded one approval.granted by the owner.",
       "channel": "MCP, Cockpit and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -38815,7 +38835,11 @@
         "Before the confirmation the connector exists only in test",
         "After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed"
       ],
-      "reason": "Target 14.11.1 (standalone promote_connector keeps asking)"
+      "suite": "launcher-qa14502-mcp",
+      "source": {
+        "path": "qa/mcp/qa14502/cases.mjs",
+        "line": 1
+      }
     },
     {
       "id": "chat-composer-writable-after-seeded-reference-turn",
