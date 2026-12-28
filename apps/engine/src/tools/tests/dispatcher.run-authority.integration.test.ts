@@ -19,6 +19,7 @@ import { buildApprovalDecisionHtml } from "../../http/routes/tool-approval-ui.ts
 import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { callToolViaDispatcher } from "../../mcp/adapter.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { carryApprovalsForward } from "../../workflows/authority-inheritance.ts";
 import { previewWorkflowAuthority } from "../../workflows/execution-authorities.ts";
@@ -276,8 +277,8 @@ describe("bug #1739: a wider workflow version names its new write destination wh
           effect.target ? [effect.target] : [],
         ),
       },
-      valid_from: new Date(Date.now() - 3_600_000),
-      valid_until: new Date(Date.now() + 3_600_000),
+      valid_from: new Date(getTestNow() - 3_600_000),
+      valid_until: new Date(getTestNow() + 3_600_000),
       max_runs: 4,
       created_by: actorId,
     });
