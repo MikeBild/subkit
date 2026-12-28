@@ -110,4 +110,41 @@ describe("bug #1746: a refused refresh names a rejected OAuth client apart from 
     expect(row.needs_reauth).toBe(true);
     expect(row.auth_failed_reason).toBe("oauth2 refresh token rejected by the IdP");
   });
+
+  for (const failure of [
+    { status: 503, body: {} },
+    { status: 500, body: { error: "server_error" } },
+    { status: 503, body: { error: "temporarily_unavailable" } },
+    { status: 429, body: {} },
+  ]) {
+    test(`a temporary answer (${failure.status} ${failure.body.error ?? "without code"}) does not mark the sign-in as expired`, async () => {
+      const id = await connectorWithExpiredToken();
+      const row = await refreshAgainst(id, failure);
+      expect(row.needs_reauth).toBe(false);
+      expect(row.auth_failed_reason).toBeNull();
+    });
+  }
+
+  test("an unreachable token endpoint does not mark the sign-in as expired", async () => {
+    const id = await connectorWithExpiredToken();
+    await ctx.db
+      .update(connectors)
+      .set({
+        config: {
+          oauth: {
+            issuer_url: "http://127.0.0.1:9",
+            authorization_endpoint: "http://127.0.0.1:9/authorize",
+            token_endpoint: "http://127.0.0.1:9/token",
+            client_id: "rcr-unreachable",
+            client_secret: "rcr-unreachable-secret",
+          },
+        },
+      })
+      .where(eq(connectors.id, id));
+    const fetched = await getCredentialForConnector(tenantId, id, "dev", ctx.db);
+    if (fetched?.value.mode !== "oauth2") throw new Error("seed failed");
+    await refreshIfStale(ctx.db, tenantId, fetched.row, fetched.value);
+    const [row] = await ctx.db.select().from(connectors).where(eq(connectors.id, id));
+    expect(row?.needs_reauth).toBe(false);
+  });
 });
