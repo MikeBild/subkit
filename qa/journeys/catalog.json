@@ -8263,7 +8263,7 @@
       "given": "Isolated metadata check. The egress policy allows no delivery.",
       "action": "Create a connector without a delivery test, rename it, and change its target and its check path.",
       "expected": "An independent read shows the requested changes and all other metadata unchanged.",
-      "readback": "The CLI saved address A, kept it on the rename, and after the switch read back address B and the corrected check path /check.",
+      "readback": "Live run on main (launcher-qa14500-cli): a checked connectors create of the private target exited 64 and saved nothing. connectors create --skip-checks saved target A with check path /status; patch --name, patch --file with target B and patch --file with check path /check each changed only their own field, which the separately invited administrator read back through connectors get with their own key after every step and over HTTP at the end. Slug, driver, auth type, environment, description, probe method and expected status stayed unchanged.",
       "channel": "CLI",
       "source": {
         "path": "qa/cli/qa14500/cases.mjs",
@@ -9243,7 +9243,7 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Read the Linux installer and query the version of the separately verified CLI binary.",
       "expected": "The Linux installer defaults to the serving release and offers the configured Engine bundle, matching the independently verified CLI version.",
-      "readback": "The bundle URL referenced the Engine and both versions were 13.1.2.",
+      "readback": "Live run on main (launcher-qa14500-cli): the Engine, configured with the signed CLI bundle, served GET /install as text/x-shellscript with SUBKIT_VERSION defaulting to the serving release 14.19.0 (GET /health) and SUBKIT_DOWNLOAD_URL defaulting to its own /install. GET /install/SHA256SUMS equalled the signed manifest, the served Linux CLI had the verified digest, and the verified CLI's --version reported the same 14.19.0.",
       "channel": "HTTP + CLI",
       "source": {
         "path": "qa/cli/qa14500/cases.mjs",
@@ -9323,7 +9323,7 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Run an unsaved definition from the signed CLI.",
       "expected": "A CLI draft completes and can be reopened as an execution, without adding its definition to the saved inventory.",
-      "readback": "The synthetic draft succeeded and its execution reopened without a saved workflow or inventory entry.",
+      "readback": "Live run on main (launcher-qa14500-cli): workflows run --draft answered succeeded with the draft's output. The separately invited administrator reopened the execution over HTTP (succeeded, no workflow, request source cli) and the CLI reopened it through executions get --json. The reader's saved inventory kept the same workflow IDs, and neither the draft's name nor its slug found a workflow.",
       "channel": "HTTP + CLI",
       "source": {
         "path": "qa/cli/qa14500/cases.mjs",
@@ -9343,7 +9343,7 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Launch through CLI and HTTP and read history by source.",
       "expected": "A workflow history retains the original CLI and API channels and separates their runs when filtered.",
-      "readback": "Independent history retained api and cli and returned the correct execution IDs for each filter.",
+      "readback": "Live run on main (launcher-qa14500-cli): one run of the workflow started over HTTP and one through workflows run. The separately invited administrator's HTTP history of the workflow returned both; request_source=cli returned only the CLI run and request_source=api only the HTTP run, and each run reopened with its original channel. The reader's own executions list --source cli and --source api separated the runs the same way.",
       "channel": "HTTP + CLI",
       "source": {
         "path": "qa/cli/qa14500/cases.mjs",

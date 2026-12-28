@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 121 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 125 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -62,7 +62,7 @@
 | [cli-vault-attach-documented-comma-separated-headers](cli-vault-attach-documented-comma-separated-headers.md) | Configure two separate named credential headers with the documented comma format | spec only |
 | [cli-vault-reveal-requires-confirmation-and-audits](cli-vault-reveal-requires-confirmation-and-audits.md) | Reveal a Vault value only after confirmation and audit that reveal | automated |
 | [cli-workflow-result-prefers-declared-markdown-over-fallback](cli-workflow-result-prefers-declared-markdown-over-fallback.md) | Store the declared Markdown result when a fallback field is also present | automated |
-| [connector-cli-maintain-saved-metadata](connector-cli-maintain-saved-metadata.md) | Connector-Metadaten per CLI pflegen | spec only |
+| [connector-cli-maintain-saved-metadata](connector-cli-maintain-saved-metadata.md) | Maintain connector metadata through the CLI | automated |
 | [cross-cli-connector-delete-preserves-similarly-named-sibling](cross-cli-connector-delete-preserves-similarly-named-sibling.md) | Remove the selected connector by ID and retain a similarly named sibling | automated |
 | [cross-cli-connector-disable-enable-keeps-configuration](cross-cli-connector-disable-enable-keeps-configuration.md) | Pause and resume one connector without replacing its saved configuration | automated |
 | [cross-cli-connector-inspect-alias-reopens-id-and-description](cross-cli-connector-inspect-alias-reopens-id-and-description.md) | Compare terminal get and inspect against a persisted localized connector | automated |
@@ -111,12 +111,12 @@
 | [cross-notification-cli-rule-default-name-keeps-event-list](cross-notification-cli-rule-default-name-keeps-event-list.md) | Verify the default rule name mirrors a comma-separated event list. | automated |
 | [cross-notification-cli-rule-deletion-keeps-sibling-for-same-destination](cross-notification-cli-rule-deletion-keeps-sibling-for-same-destination.md) | Delete one of two rules targeting the same destination without removing the sibling or channel. | automated |
 | [cross-notification-cli-rule-name-edit-keeps-routing](cross-notification-cli-rule-name-edit-keeps-routing.md) | Rename a rule with Unicode text while preserving routing metadata. | automated |
-| [engine-installer-linux-pin-matches-signed-cli-version](engine-installer-linux-pin-matches-signed-cli-version.md) | Use the served Linux installer to discover the version of the independently signed CLI. | spec only |
+| [engine-installer-linux-pin-matches-signed-cli-version](engine-installer-linux-pin-matches-signed-cli-version.md) | Use the served Linux installer to discover the version of the independently signed CLI. | automated |
 | [engine-operator-complete-restart-required-setting](engine-operator-complete-restart-required-setting.md) | Neustartpflichtige Einstellung übernehmen | automated |
 | [engine-operator-hot-setting-converges-and-persists](engine-operator-hot-setting-converges-and-persists.md) | Wirksame Engine-Einstellung ohne Neustart ändern | automated |
 | [engine-operator-retain-isolated-workspace-overlay](engine-operator-retain-isolated-workspace-overlay.md) | Workspace-Einstellung getrennt von Engine-Vorgabe speichern | automated |
-| [execution-draft-run-leaves-saved-workflow-inventory-untouched](execution-draft-run-leaves-saved-workflow-inventory-untouched.md) | Run an inline draft from the CLI without committing it to the saved workflow catalog. | spec only |
-| [execution-history-preserves-original-start-channel](execution-history-preserves-original-start-channel.md) | Find CLI and direct HTTP runs by recorded launch channel in the same workflow history. | spec only |
+| [execution-draft-run-leaves-saved-workflow-inventory-untouched](execution-draft-run-leaves-saved-workflow-inventory-untouched.md) | Run an inline draft from the CLI without committing it to the saved workflow catalog. | automated |
+| [execution-history-preserves-original-start-channel](execution-history-preserves-original-start-channel.md) | Find CLI and direct HTTP runs by recorded launch channel in the same workflow history. | automated |
 | [execution-history-search-reopens-run-after-workflow-display-rename](execution-history-search-reopens-run-after-workflow-display-rename.md) | Find a historical run under its workflow’s renamed display name without changing its execution ID. | automated |
 | [execution-idempotent-replay-crosses-cli-and-http](execution-idempotent-replay-crosses-cli-and-http.md) | Replay a call first sent through HTTP from the CLI without creating another execution. | spec only |
 | [execution-stats-groups-start-channels-without-double-counting](execution-stats-groups-start-channels-without-double-counting.md) | Reconcile a grouped channel report with independently read executions from both channels. | spec only |
