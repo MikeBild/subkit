@@ -5,6 +5,7 @@ import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
   checkBeforeGate,
   describeToolExecutionFailure,
+  directRunAuthorityCovered,
   prepareGate,
   runConfirmGate,
   runWorkflowRuleId,
@@ -32,6 +33,7 @@ import {
   recordApprovalApproved,
   recordApprovalUnfulfilled,
 } from "./approval.ts";
+import { captureAuthorityChange } from "./approval-action.ts";
 import { isDirectConnectorTool } from "./direct-connector-binding.ts";
 import {
   confirmEnvelopeFor,
@@ -426,6 +428,16 @@ async function dispatchTenantTool(
         tenant_id: deps.principal.tenant_id,
         principal: deps.principal,
       });
+      const coverCtx = executionCtx(deps, invocation, entry.descriptor.name);
+      const authorityCovered =
+        claimed === null &&
+        coverCtx !== undefined &&
+        (await directRunAuthorityCovered(
+          coverCtx,
+          entry.descriptor.name,
+          execArgs,
+          askBeforeWriting,
+        ));
       const externalCall = await connectorToolCall(
         deps.db,
         deps.principal.tenant_id,
@@ -449,6 +461,7 @@ async function dispatchTenantTool(
         args: execArgs,
         ...(policyMeta !== undefined ? { meta: policyMeta } : {}),
         ...(askBeforeWriting ? { ask_before_writing: true } : {}),
+        ...(authorityCovered ? { authority_covered: true } : {}),
         db: deps.db,
         tenant_id: deps.principal.tenant_id,
         principal: deps.principal,
@@ -489,6 +502,12 @@ async function dispatchTenantTool(
             "dispatcher paused a tool without an approval although its principal is known",
           );
         }
+        const authorityChange = await captureAuthorityChange({
+          db: deps.db,
+          tenant_id: deps.principal.tenant_id,
+          tool: entry.descriptor.name,
+          args: execArgs,
+        });
         envelope = {
           status: "needs_confirm",
           confirm: confirmEnvelopeFor({
@@ -498,6 +517,7 @@ async function dispatchTenantTool(
             reason: gate.reason,
             approval_id: gate.approval_id,
             approval_url: gate.approval_url,
+            ...(authorityChange ? { authority_change: authorityChange } : {}),
             surface: invocation.surface,
           }),
         };

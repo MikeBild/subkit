@@ -26,7 +26,10 @@ export {
 } from "../tools/ask-user/commit-intent.ts";
 export { toolFailureEnvelope } from "../tools/result-payload.ts";
 export { prepareGate } from "../tools/sdk-wrap/gate-subjects.ts";
-export { runWorkflowRuleId } from "../tools/sdk-wrap/invoke/run-coverage.ts";
+export {
+  directRunAuthorityCovered,
+  runWorkflowRuleId,
+} from "../tools/sdk-wrap/invoke/run-coverage.ts";
 export { checkBeforeGate } from "../tools/sdk-wrap/pregate.ts";
 export { buildWorkflowUsage, resolvePublicBaseUrl } from "../tools/usage-guidance.ts";
 export {
