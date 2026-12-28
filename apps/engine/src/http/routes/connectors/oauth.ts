@@ -21,7 +21,7 @@ import {
 import { logger } from "../../../logging/index.ts";
 import { redactUpstreamDetail } from "../../../mcp/index.ts";
 import { now } from "../../../utils/clock.ts";
-import { BadRequestError, HttpError, NotFoundError } from "../../errors.ts";
+import { BadRequestError, NotFoundError } from "../../errors.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { OAuthCallbackQuery, OAuthStartResponse } from "./schemas.ts";
 import {
@@ -86,6 +86,14 @@ const startOAuthOperation = defineOperation<{ id: string }, z.infer<typeof OAuth
       );
     }
 
+    if (result.kind === "client_rejected")
+      return reject.status(
+        409,
+        "oauth_client_rejected",
+        "the provider no longer accepts this connector's OAuth client, so signing in again cannot work",
+        undefined,
+        "store the client_id and client_secret of a valid app on the connector (config.oauth), then sign in",
+      );
     if (result.kind === "done") return { authorization_url: "", state: "" };
     return { authorization_url: result.authorization_url, state: result.state };
   },
@@ -195,18 +203,7 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         );
       }
 
-      return c.redirect(result.authorization_url, 302);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn({
-        module: "oauth",
-        action: "oauth.grant_start.dance_failed",
-        msg: "OAuth dance failed after grant consumed",
-        tenant_id,
-        connector_id,
-        error: message,
-      });
-      if (err instanceof HttpError && err.code === "oauth_client_rejected")
+      if (result.kind === "client_rejected")
         return resultResponse(
           c,
           signInFailedPage(requestLocale(c), "chat", "client_rejected", {
@@ -218,6 +215,18 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
             }),
           }),
         );
+
+      return c.redirect(result.authorization_url, 302);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn({
+        module: "oauth",
+        action: "oauth.grant_start.dance_failed",
+        msg: "OAuth dance failed after grant consumed",
+        tenant_id,
+        connector_id,
+        error: message,
+      });
       return resultResponse(c, signInFailedPage(requestLocale(c), "chat", "not_startable"));
     }
   });

@@ -1,3 +1,4 @@
+import type { OAuthClientRejectedCode } from "@shared/oauth-client-rejection.ts";
 import { and, eq } from "drizzle-orm";
 import { type Actor, auditActor } from "../audit/actor.ts";
 import {
@@ -32,6 +33,7 @@ import {
 
 type OAuthDanceResult =
   | { kind: "browser"; authorization_url: string; state: string }
+  | { kind: "client_rejected"; code: OAuthClientRejectedCode }
   | { kind: "done" };
 
 interface BeginConnectorOAuthDanceOptions {
@@ -273,14 +275,7 @@ export async function beginConnectorOAuthDance(
     const rejected = await probeOAuthClientRejection(cfg, redirect_uri, { tenant_id, exec: db });
     if (rejected) {
       await recordOAuthClientRejected(db, tenant_id, connector_id, rejected);
-      throw new HttpError(
-        409,
-        "oauth_client_rejected",
-        "the provider no longer accepts this connector's OAuth client, so signing in again cannot work",
-        {
-          hint: "store the client_id and client_secret of a valid app on the connector (config.oauth), then sign in",
-        },
-      );
+      return { kind: "client_rejected", code: rejected };
     }
   }
   const started = await startAuthorizationCode(cfgWithRedirect, { tenant_id, exec: db });
