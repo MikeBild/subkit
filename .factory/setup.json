@@ -5,6 +5,8 @@
     "typecheck": "bun run typecheck",
     "journeys": "bun test qa/runner && bun qa/runner/cli.ts specs --check",
     "invariants": "bun run verify invariants",
+    "determinism": "bun run verify determinism",
+    "generated": "bun run verify llms",
     "specs": "bun qa/runner/cli.ts features",
     "affected": "git fetch --quiet origin main && bun run build assets && bun run build subkit --skip-deps && SUBKIT_TEST_FIXTURE_ROOT=/platform bun scripts/affected-tests.ts --depth 2 --direct-from 800 FETCH_HEAD...HEAD"
   },
