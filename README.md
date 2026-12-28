@@ -494,6 +494,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Read in plain words what an approval allows before you decide | 14.20.0 |
+| See every approval rule in one table, with who confirmed each workflow and how often a rule asked in the last 7 days | 14.20.0 |
+| Prepare a change to the approval rules from an AI client or the command line; an administrator approves it in the browser | 14.20.0 |
 | See one inbox count everywhere, and mark entries as done on all your devices until something changes | 14.19.0 |
 | Take over a website when it suits you: the request waits in the chat for up to 7 days, and you sign in to a site only once | 14.19.0 |
 | Build workflows that search the web, read news feeds and report each find only once | 14.19.0 |
