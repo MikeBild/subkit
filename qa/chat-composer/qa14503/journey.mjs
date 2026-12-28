@@ -5,6 +5,7 @@
 //   QA_PHASE=resume   journey 2 after the restart ($QA_RESULTS/restart.json), then attempt.json for the
 //                     Engine-log check
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {allowWorkspaceEgressWithKey} from '../../lib/workspace-egress.mjs';
 import {ids,expected,exercise,beforeRestart,afterRestart,restartCase} from './cases.mjs';
 const env=process.env;
 const phase=env.QA_PHASE??'prepare';
@@ -29,10 +30,22 @@ async function api(path,options={}) {
  if(status<200||status>299) throw new Error((options.method??'GET')+' '+path.split('?')[0]+' HTTP '+status+' '+(body?.code??''));
  return body;
 }
+// The shared helper's requests are recorded like every other call, so the Engine request-log check still sees them.
+async function recorded(work) {
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,init={})=>{
+  const res=await original(input,init);
+  http.push({method:init.method??'GET',path:new URL(String(input)).pathname,as:'owner',status:res.status});return res;
+ };
+ try {return await work();} finally {globalThis.fetch=original;}
+}
 const expires=()=>new Date(Date.now()+3600000).toISOString();
 const issue=(owner,id,name)=>api('/v1/identity/api-keys',{key:owner,method:'POST',body:{owner_kind:'user',owner_id:id,name,expires_at:expires()}}).then(row=>row.plaintext_key);
 async function setup() {
  const boot=await api('/v1/bootstrap/complete',{method:'POST',body:{token:env.QA_BOOTSTRAP_KEY,admin_email:'qa14503-owner@example.test',tenant_name:'Synthetic QA14503 workspace',llm_provider:'mock',llm_api_key:'mock'}});
+ // A new workspace asks before a file's bytes leave SubKit through an API key (when-subkit-asks.en.md); the
+ // documented way to read them without a question is workspace Egress, which the owner allows as fixture setup.
+ await recorded(()=>allowWorkspaceEgressWithKey(env.QA_BASE,boot.api_key));
  const system=await api('/v1/identity/system-accounts',{key:boot.api_key,method:'POST',body:{name:'Synthetic dispatch process'}});
  const systemKey=await api('/v1/identity/api-keys',{key:boot.api_key,method:'POST',body:{owner_kind:'system_account',owner_id:system.id,name:'Synthetic composer caller',scopes:['conversation:read','conversation:write'],expires_at:expires()}});
  const keys={owner:boot.api_key,system:systemKey.plaintext_key,members:[],principals:{owner:boot.user?.id??null,system:system.id}};
