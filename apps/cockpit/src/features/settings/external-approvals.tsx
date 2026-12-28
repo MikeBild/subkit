@@ -1,8 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import {
   Button,
@@ -26,6 +24,7 @@ import { RulesTable, ruleControlId, runRowName } from "./rules-table";
 import { rulesTableRows, type TableRow } from "./rules-table-model";
 import { type RunRule, runRuleMatches } from "./run-rules-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
+import { useRevokeRun } from "./use-revoke-run";
 
 const PANEL = "mt-6 flex flex-col gap-3";
 export const EXTERNAL_APPROVALS_ANCHOR = "external-approvals";
@@ -187,14 +186,9 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [openingProposal, setOpeningProposal] = useState<string | null>(null);
   const [proposalOutcome, setProposalOutcome] = useState<ProposalOpenOutcome | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const client = useQueryClient();
   const revokeConfirm = useConfirmTarget<RunRule>();
-  const revokeRun = useMutation({
-    mutationFn: (run: RunRule) =>
-      apiCall("post", "/v1/workflows/{id}/execution-authorities/{authority_id}/revoke", {
-        path: { id: run.workflow_id, authority_id: run.rule_id },
-      }),
-    onSuccess: (_result, run) => {
+  const revokeRun = useRevokeRun(tenant, {
+    onSuccess: (run) => {
       toast.success(t("approvalSettings.runs.revoked", { name: run.workflow_name }));
       revokeConfirm.close();
     },
@@ -202,13 +196,6 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       revokeConfirm.close();
       reportFailure(t("approvalSettings.runs.revokeFailed"), error);
     },
-    onSettled: (_result, _error, run) =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ["external-approvals", tenant] }),
-        client.invalidateQueries({ queryKey: ["settings-approvals"] }),
-        client.invalidateQueries({ queryKey: ["attention"] }),
-        client.invalidateQueries({ queryKey: ["workflow-authorities", run.workflow_id] }),
-      ]),
   });
   const linked = useRef(false);
   const loaded = view !== undefined;
