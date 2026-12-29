@@ -76,7 +76,8 @@ try {
    },
    download:async name=>{
     const file=join(folder,'release-'+name);
-    const fetched=await run('curl',['-fsSL','--retry','3','-o',file,'https://github.com/MikeBild/subkit/releases/download/'+release.tag+'/'+name]);
+    // QA_SUBJECT lets the runner's curl shim serve a main subject's assets under the release URL.
+    const fetched=await run('curl',['-fsSL','--retry','3','-o',file,'https://github.com/MikeBild/subkit/releases/download/'+release.tag+'/'+name],env.QA_SUBJECT?{QA_SUBJECT:env.QA_SUBJECT}:{});
     return {exit:fetched.exit,stderr:fetched.stderr,bytes:fetched.exit===0&&existsSync(file)?new Uint8Array(readFileSync(file)):null};
    },
    verify:async(manifest,signature)=>{
