@@ -22,14 +22,22 @@ const storage = {
   QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY: "synthetic",
 };
 // Run the real local.sh prerequisite path with the startup boundaries replaced.
-async function probe(script: string, selected: string[], missing: string[], databaseOffline = false) {
+async function probe(
+  script: string,
+  selected: string[],
+  missing: string[],
+  databaseOffline = false,
+) {
   const dir = await mkdtemp(join(tmpdir(), "qa14508-prerequisites-"));
   try {
     await writeFile(join(dir, "reservation.json"), JSON.stringify({ selectedCases: selected }));
     if (databaseOffline)
       await writeFile(
         join(dir, "result.json"),
-        JSON.stringify({ status: "passed", attempts: selected.map((id) => ({ id, status: "passed" })) }),
+        JSON.stringify({
+          status: "passed",
+          attempts: selected.map((id) => ({ id, status: "passed" })),
+        }),
       );
     const env: Record<string, string | undefined> = {
       ...process.env,
@@ -65,7 +73,11 @@ python3() { exit 91; }
 
 for (const id of release.ids)
   test(`Edge: ${id} without object storage credentials exits 77 with a blocked receipt`, async () => {
-    const result = await probe(release.script, [id], ["QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY"]);
+    const result = await probe(
+      release.script,
+      [id],
+      ["QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY"],
+    );
     expect(result.status, result.stderr).toBe(77);
     expect(result.receipt.attempts).toEqual([expect.objectContaining({ id, status: "blocked" })]);
     expect(result.receipt.attempts[0].reason).toMatch(/object storage/i);
