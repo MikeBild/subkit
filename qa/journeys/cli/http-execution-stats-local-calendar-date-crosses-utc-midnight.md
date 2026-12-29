@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Read the same execution through the signed CLI and query its daily HTTP statistics in UTC and Pacific/Honolulu.  
 **Read back through:** HTTP + CLI  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14506-cli`
 
 **Then (acceptance criteria):**
 
 1. A daily report places one run under the requested local calendar date, even when that date differs from UTC, without changing the count.
 
-Harness: [`qa/exploratory/execution-calendar/journey.mjs`](../../../qa/exploratory/execution-calendar/journey.mjs)
+Harness: [`qa/cli/qa14506/cases.mjs`](../../../qa/cli/qa14506/cases.mjs)

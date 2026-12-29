@@ -49,9 +49,9 @@ const COPY: Record<AuthLocale, Copy> = {
     partial: (scopes) =>
       `The provider did not grant every permission that was asked for. Missing: ${scopes}.`,
     next: {
-      cli: "You can close this tab and return to the terminal.",
-      chat: "You can close this tab and return to the conversation.",
-      portal: "You can close this page.",
+      cli: "Continue in the terminal.",
+      chat: "Continue in the conversation.",
+      portal: null,
       cockpit: null,
     },
     restart: {
@@ -78,17 +78,15 @@ const COPY: Record<AuthLocale, Copy> = {
     failure: {
       link_expired: "This link has expired or was already used. Nothing was stored.",
       provider_declined: "The provider did not confirm the sign-in. Nothing was stored.",
-      no_authorization:
-        "The provider sent the browser back without an authorization. Nothing was stored.",
-      exchange_failed:
-        "The provider's answer could not be exchanged for access. Nothing was stored. The engine log has the details.",
+      no_authorization: "The provider did not grant access. Nothing was stored.",
+      exchange_failed: "The provider did not complete the sign-in. Nothing was stored.",
       issuer_mismatch:
-        "The answer came from a different authorization server than the one the sign-in started with. Nothing was stored.",
+        "The answer did not come from the provider where the sign-in started. To be safe, nothing was stored.",
       connector_gone: "The connector this link belonged to no longer exists.",
       not_startable: "The sign-in could not be started, and this link is now used up.",
       client_rejected: CLIENT_REJECTED_COPY.en.line,
       no_public_address:
-        "The engine has no public address. An administrator has to set server.public_base_url.",
+        "SubKit cannot be reached from the internet yet. An administrator has to set the public address.",
       unsupported_credential: "This page cannot take the kind of credentials this connector uses.",
       missing_field:
         "A required field was empty. Nothing was stored, and this link is now used up.",
@@ -109,9 +107,9 @@ const COPY: Record<AuthLocale, Copy> = {
     partial: (scopes) =>
       `Der Anbieter hat nicht alle angefragten Berechtigungen erteilt. Es fehlen: ${scopes}.`,
     next: {
-      cli: "Du kannst diesen Tab schließen und zum Terminal zurückkehren.",
-      chat: "Du kannst diesen Tab schließen und zur Unterhaltung zurückkehren.",
-      portal: "Du kannst diese Seite schließen.",
+      cli: "Weiter geht es im Terminal.",
+      chat: "Weiter geht es in der Unterhaltung.",
+      portal: null,
       cockpit: null,
     },
     restart: {
@@ -140,17 +138,16 @@ const COPY: Record<AuthLocale, Copy> = {
         "Dieser Link ist abgelaufen oder wurde schon verwendet. Es wurde nichts gespeichert.",
       provider_declined:
         "Der Anbieter hat die Anmeldung nicht bestätigt. Es wurde nichts gespeichert.",
-      no_authorization:
-        "Der Anbieter hat den Browser ohne Freigabe zurückgeschickt. Es wurde nichts gespeichert.",
+      no_authorization: "Der Anbieter hat keinen Zugriff erteilt. Es wurde nichts gespeichert.",
       exchange_failed:
-        "Die Antwort des Anbieters ließ sich nicht gegen einen Zugang tauschen. Es wurde nichts gespeichert. Einzelheiten stehen im Protokoll der Engine.",
+        "Der Anbieter hat die Anmeldung nicht abgeschlossen. Es wurde nichts gespeichert.",
       issuer_mismatch:
-        "Die Antwort kam von einem anderen Autorisierungsserver als dem, bei dem die Anmeldung begann. Es wurde nichts gespeichert.",
+        "Die Antwort kam nicht von dem Anbieter, bei dem die Anmeldung begann. Zur Sicherheit wurde nichts gespeichert.",
       connector_gone: "Den Konnektor zu diesem Link gibt es nicht mehr.",
       not_startable: "Die Anmeldung ließ sich nicht starten, und dieser Link ist verbraucht.",
       client_rejected: CLIENT_REJECTED_COPY.de.line,
       no_public_address:
-        "Die Engine hat keine öffentliche Adresse. Ein Administrator muss server.public_base_url setzen.",
+        "SubKit ist noch nicht aus dem Internet erreichbar. Ein Administrator muss die öffentliche Adresse festlegen.",
       unsupported_credential:
         "Diese Seite kann die Art von Zugangsdaten, die dieser Konnektor nutzt, nicht annehmen.",
       missing_field:

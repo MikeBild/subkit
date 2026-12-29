@@ -67,18 +67,15 @@ const PAGE_STYLE =
   "*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--background);color:var(--foreground);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}" +
   "main{width:100%;max-width:26rem;padding:32px 24px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:center}" +
   "svg{display:block;margin:0 auto 20px}h1{margin:0 0 8px;font-size:1.25rem;font-weight:600}p{margin:0;color:var(--muted-foreground);line-height:1.5}" +
-  ".status{display:inline-block;margin-bottom:12px;font-size:.875rem;font-weight:500}.ok{color:var(--success)}.bad{color:var(--destructive)}";
+  ".ok{color:var(--success)}.bad{color:var(--destructive)}";
 
 const LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="40" height="40" role="img" aria-label="SubKit"><rect width="32" height="32" rx="7" fill="var(--primary)"/><g fill="none" stroke="var(--primary-foreground)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(5 5) scale(0.9167)"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></g></svg>';
 
 function resultHtml(ok: boolean): string {
-  const status = ok ? "Signed in" : "Sign-in failed";
-  const title = ok ? "Sign-in complete" : "Sign-in could not be completed";
-  const body = ok
-    ? "You are signed in to the SubKit CLI. Close this tab and return to the CLI."
-    : "The SubKit CLI did not receive a valid sign-in. Close this tab, return to the CLI and run subkit login again.";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>SubKit CLI</title><style>${PAGE_STYLE}</style></head><body><main>${LOGO_SVG}<span class="status ${ok ? "ok" : "bad"}">${status}</span><h1>${title}</h1><p>${body}</p></main></body></html>`;
+  const title = ok ? "Signed in" : "Sign-in failed";
+  const body = ok ? "Continue in the terminal." : "Run subkit login again in the terminal.";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>SubKit CLI</title><style>${PAGE_STYLE}</style></head><body><main>${LOGO_SVG}<h1 class="${ok ? "ok" : "bad"}">${title}</h1><p>${body}</p></main></body></html>`;
 }
 
 const RESULT_HEADERS = {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { actionPhrase } from "@shared/i18n/action-phrases.ts";
 import { and, eq } from "drizzle-orm";
 import { issueBrowserSession } from "../../auth/browser-session.ts";
 import { auditLog, connectors, toolApprovals } from "../../db/schema/index.ts";
@@ -32,7 +33,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       expect(html).toContain("<style>");
       expect(html).toContain("10");
       expect(html).toContain("UTC");
-      expect(html).toContain(locale === "de" ? "Bindung" : "Binding");
+      expect(html).toContain(locale === "de" ? "Was genau du erlaubst" : "What exactly you allow");
       expect(html).toContain(locale === "de" ? "Angefragt von" : "Requested by");
       expect(html).toContain(locale === "de" ? "Systemkonto" : "System account");
       expect(html).not.toContain(server.systemAccountId);
@@ -107,7 +108,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
     expect(html).not.toContain(SECRET_ARG_VALUE);
     expectPortalActors(html, "en");
     expect(html).toContain(
-      '<h1 data-sk-slot="auth-heading">Allow wf_post_ledger_entries once?</h1>',
+      '<h1 data-sk-slot="auth-heading">Run the workflow “post_ledger_entries”?</h1>',
     );
     expect(html).not.toContain("Allow POST to");
     const german = await fetch(approval_url, {
@@ -117,7 +118,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
     expect(german.status).toBe(200);
     expectPortalActors(germanHtml, "de");
     expect(germanHtml).toContain(
-      `<h1 data-sk-slot="auth-heading">${approvalCopy("de").titleForTool.replace("{tool}", "wf_post_ledger_entries")}</h1>`,
+      `<h1 data-sk-slot="auth-heading">${actionPhrase("wf_post_ledger_entries", null, "de")}?</h1>`,
     );
     expect(germanHtml).not.toContain("POST an ledger.example.test");
 

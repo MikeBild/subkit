@@ -1300,7 +1300,7 @@ const MESSAGES = {
   "drop.reason.offline": { de: "Offline", en: "Offline" },
   "drop.failed": { de: "Nicht abgelegt. Versuch es noch einmal.", en: "Not placed. Try again." },
 
-  "browser.label": { de: "Systembrowser", en: "System browser" },
+  "browser.label": { de: "Weiter im Browser", en: "Continue in the browser" },
   "browser.reauthTitle": {
     de: "SubKit den Zugriff auf {name} erlauben",
     en: "Allow SubKit to access {name}",

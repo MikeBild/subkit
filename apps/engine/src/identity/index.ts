@@ -36,6 +36,7 @@ export * from "./service.ts";
 export {
   activeApprover,
   chosenAskBeforeWriting,
+  isTimeZone,
   storedAskBeforeWriting,
 } from "./setup-preferences.ts";
 export * from "./tenant-branding.ts";

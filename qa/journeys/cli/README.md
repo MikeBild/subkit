@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 125 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 129 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -118,8 +118,8 @@
 | [execution-draft-run-leaves-saved-workflow-inventory-untouched](execution-draft-run-leaves-saved-workflow-inventory-untouched.md) | Run an inline draft from the CLI without committing it to the saved workflow catalog. | automated |
 | [execution-history-preserves-original-start-channel](execution-history-preserves-original-start-channel.md) | Find CLI and direct HTTP runs by recorded launch channel in the same workflow history. | automated |
 | [execution-history-search-reopens-run-after-workflow-display-rename](execution-history-search-reopens-run-after-workflow-display-rename.md) | Find a historical run under its workflow’s renamed display name without changing its execution ID. | automated |
-| [execution-idempotent-replay-crosses-cli-and-http](execution-idempotent-replay-crosses-cli-and-http.md) | Replay a call first sent through HTTP from the CLI without creating another execution. | spec only |
-| [execution-stats-groups-start-channels-without-double-counting](execution-stats-groups-start-channels-without-double-counting.md) | Reconcile a grouped channel report with independently read executions from both channels. | spec only |
+| [execution-idempotent-replay-crosses-cli-and-http](execution-idempotent-replay-crosses-cli-and-http.md) | Replay a call first sent through HTTP from the CLI without creating another execution. | automated |
+| [execution-stats-groups-start-channels-without-double-counting](execution-stats-groups-start-channels-without-double-counting.md) | Reconcile a grouped channel report with independently read executions from both channels. | automated |
 | [file-disjoint-metadata-edits-survive-cross-surface-concurrency](file-disjoint-metadata-edits-survive-cross-surface-concurrency.md) | Preserve disjoint filename and description edits across overlapping requests | spec only |
 | [files-deleted-content-inaccessible](files-deleted-content-inaccessible.md) | Retire an unlinked file so it is no longer downloadable | automated |
 | [files-duplicate-display-name](files-duplicate-display-name.md) | Keep two different documents that have the same display name | automated |
@@ -130,8 +130,8 @@
 | [http-execution-stats-duration-reconciles-run-timestamps](http-execution-stats-duration-reconciles-run-timestamps.md) | Reconcile reported execution duration totals and extrema with persisted run timestamps. | automated |
 | [http-execution-stats-group-counts-match-signed-cli-runs](http-execution-stats-group-counts-match-signed-cli-runs.md) | Reconcile grouped workflow run counts against individual signed CLI receipts. | automated |
 | [http-execution-stats-local-day-shifts-bucket-not-count](http-execution-stats-local-day-shifts-bucket-not-count.md) | Compare local calendar days in execution statistics | automated |
-| [http-execution-stats-isolate-known-runs-by-window](http-execution-stats-isolate-known-runs-by-window.md) | Exclude actual executions outside either edge of a selected report window. | spec only |
-| [http-execution-stats-local-calendar-date-crosses-utc-midnight](http-execution-stats-local-calendar-date-crosses-utc-midnight.md) | Place a run under its correct local calendar date when that date differs from UTC. | spec only |
+| [http-execution-stats-isolate-known-runs-by-window](http-execution-stats-isolate-known-runs-by-window.md) | Exclude actual executions outside either edge of a selected report window. | automated |
+| [http-execution-stats-local-calendar-date-crosses-utc-midnight](http-execution-stats-local-calendar-date-crosses-utc-midnight.md) | Place a run under its correct local calendar date when that date differs from UTC. | automated |
 | [http-execution-stats-status-selector-reconciles-terminal-runs](http-execution-stats-status-selector-reconciles-terminal-runs.md) | Isolate a terminal outcome in execution statistics without counting runs with the opposite outcome. | automated |
 | [intake-cli-collected-list-drops-discarded-item](intake-cli-collected-list-drops-discarded-item.md) | After an item is discarded, show only still-collected items in the signed CLI and verify the discarded item independently. | automated |
 | [intake-cli-default-selects-personal-category](intake-cli-default-selects-personal-category.md) | Persönliches Intake-Projekt im Terminal ohne Filter öffnen | spec only |

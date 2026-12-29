@@ -106,11 +106,11 @@ test("AC-4: the approval page shows old mode → new mode, who proposed it and f
   const { html } = await page(suite.http.userId, proposal.approval_url);
   expect(html).toContain("Change the workspace approval rules?");
   expect(html).toMatch(
-    /Rule for Notes<\/span>: <span class="mono">default<\/span> → <span class="mono strong">allow without asking/,
+    /<span>Notes<\/span>: <span class="mono">default<\/span> → <span class="mono strong">allow without asking/,
   );
   expect(html).toContain("Proposed by");
-  expect(html).toContain("HTTP API");
-  expect(html).not.toContain("What this action reaches is not shown in advance.");
+  expect(html).toContain("Programming interface (API)");
+  expect(html).not.toContain("cannot show in advance what this action reaches");
   const declined = await decide(proposal.approval_url, "decline");
   expect(declined.status).toBe(200);
   expect(await read("/v1/workspace/approval-rules")).toMatchObject({ revision: 0, rules: [] });

@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Run the skill installer in a scratch override directory and read the public Markdown.  
 **Read back through:** HTTP + shell installer  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14508-http-release`
 
 **Then (acceptance criteria):**
 
 1. The isolated installer creates the skill in its override directory, with the same bytes as the read-only Markdown route.
 
-Harness: [`qa/exploratory/release-distribution-contract/journey.mjs`](../../../qa/exploratory/release-distribution-contract/journey.mjs)
+Harness: [`qa/http-release/qa14508/cases.mjs`](../../../qa/http-release/qa14508/cases.mjs)

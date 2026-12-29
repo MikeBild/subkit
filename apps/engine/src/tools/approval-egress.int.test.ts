@@ -163,7 +163,7 @@ test("portal offers a durable Egress choice and persists it through the CSRF-pro
   const page = await fetch(input.approval_url, { headers: { cookie: browserCookie } });
   const html = await page.text();
   expect(html).toContain('value="always"');
-  expect(html).toContain("Review external data access");
+  expect(html).toContain("Pass on complete data?");
   const csrf = /name="csrf_token" value="([^"]+)"/.exec(html)?.[1] ?? "";
   const grant = new URL(input.approval_url).searchParams.get("grant")!;
   const post = (token: string) =>
@@ -176,7 +176,7 @@ test("portal offers a durable Egress choice and persists it through the CSRF-pro
   expect((await approvalRow(input.approval_id))?.granted_at).toBeNull();
   const accepted = await post(csrf);
   expect(accepted.status).toBe(200);
-  expect(await accepted.text()).toContain("saved in Settings");
+  expect(await accepted.text()).toContain("SubKit now passes on this data without asking");
   expect((await approvalRow(input.approval_id))?.granted_at).not.toBeNull();
   expect((await readExternalPolicy(server.db, server.tenantId)).rules).toContainEqual({
     class: "egress",

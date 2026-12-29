@@ -211,7 +211,7 @@ describe("runCliOAuthLogin", () => {
     expect(status).toBe(200);
     expect(new URL(finalUrl).search).toBe("");
     expect(body).toContain("SubKit");
-    expect(body).toContain("Sign-in complete");
+    expect(body).toContain("Continue in the terminal.");
     expect(body).toContain('name="viewport"');
     expect(body).not.toContain("one-time-code");
     expect(body).not.toContain("<script");
@@ -240,7 +240,7 @@ describe("runCliOAuthLogin", () => {
     expect(new URL(finalUrl).search).toBe("");
     expect(finalUrl).not.toContain("attacker-code");
     expect(finalUrl).not.toContain("wrong-state");
-    expect(body).toContain("Sign-in could not be completed");
+    expect(body).toContain("Sign-in failed");
     expect(body).not.toContain("attacker-code");
     expect(body).not.toContain("wrong-state");
   });

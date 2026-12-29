@@ -119,6 +119,6 @@ test("Egress coverage has its own identity and includes legacy connectors", () =
     areaOf: () => "http",
   });
   expect(line?.notYet).toEqual([]);
-  expect(line?.text).toContain("Egress");
+  expect(line?.text).toContain("Data for AI clients");
   expect(line?.text).not.toContain("Writes");
 });

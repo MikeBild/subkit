@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Set a named category and clear it using a separate metadata update.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14509-http-installer-files`
 
 **Then (acceptance criteria):**
 
 1. Clearing the previous category assigns the default other category, removes the prior filter match, and keeps the original downloadable.
 
-Harness: [`qa/exploratory/file-metadata-validation/journey.mjs`](../../../qa/exploratory/file-metadata-validation/journey.mjs)
+Harness: [`qa/http-installer-files/qa14509/cases.mjs`](../../../qa/http-installer-files/qa14509/cases.mjs)

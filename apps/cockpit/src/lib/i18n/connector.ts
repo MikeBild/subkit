@@ -191,15 +191,14 @@ export const connectorEn = {
   "connectorStrip.signInFailure.linkExpired": "The sign-in link had expired",
   "connectorStrip.signInFailure.providerDeclined": "The provider did not confirm the sign-in",
   "connectorStrip.signInFailure.noAuthorization": "The provider granted no access",
-  "connectorStrip.signInFailure.exchangeFailed":
-    "The provider's answer could not be exchanged for access",
+  "connectorStrip.signInFailure.exchangeFailed": "The provider did not complete the sign-in",
   "connectorStrip.signInFailure.issuerMismatch":
-    "The answer came from a different authorization server",
+    "The answer did not come from the provider where the sign-in started",
   "connectorStrip.signInFailure.connectorGone": "The connector no longer exists",
   "connectorStrip.signInFailure.notStartable": "The sign-in could not be started",
   "connectorStrip.signInFailure.clientRejected":
     "The provider no longer accepts the app SubKit signs in with",
-  "connectorStrip.signInFailure.noPublicAddress": "The engine has no public address",
+  "connectorStrip.signInFailure.noPublicAddress": "SubKit cannot be reached from the internet yet",
   "connectorStrip.signInFailure.unsupportedCredential":
     "This kind of credential is not accepted here",
   "connectorStrip.signInFailure.missingField": "A required field was empty",
@@ -566,14 +565,15 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.signInFailure.providerDeclined": "Der Anbieter hat die Anmeldung nicht bestätigt",
   "connectorStrip.signInFailure.noAuthorization": "Der Anbieter hat keinen Zugriff erteilt",
   "connectorStrip.signInFailure.exchangeFailed":
-    "Die Antwort des Anbieters ließ sich nicht gegen einen Zugang tauschen",
+    "Der Anbieter hat die Anmeldung nicht abgeschlossen",
   "connectorStrip.signInFailure.issuerMismatch":
-    "Die Antwort kam von einem anderen Autorisierungsserver",
+    "Die Antwort kam nicht von dem Anbieter, bei dem die Anmeldung begann",
   "connectorStrip.signInFailure.connectorGone": "Den Konnektor gibt es nicht mehr",
   "connectorStrip.signInFailure.notStartable": "Die Anmeldung ließ sich nicht starten",
   "connectorStrip.signInFailure.clientRejected":
     "Der Anbieter akzeptiert die App nicht mehr, mit der sich SubKit anmeldet",
-  "connectorStrip.signInFailure.noPublicAddress": "Die Engine hat keine öffentliche Adresse",
+  "connectorStrip.signInFailure.noPublicAddress":
+    "SubKit ist noch nicht aus dem Internet erreichbar",
   "connectorStrip.signInFailure.unsupportedCredential":
     "Diese Art von Zugangsdaten wird hier nicht angenommen",
   "connectorStrip.signInFailure.missingField": "Ein Pflichtfeld war leer",

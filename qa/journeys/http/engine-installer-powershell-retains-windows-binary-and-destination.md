@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Read the Windows PowerShell installer twice and inspect the native asset and destination defaults.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14509-http-installer-files`
 
 **Then (acceptance criteria):**
 
 1. The Windows route serves a PowerShell script that selects the Windows x64 executable and a user-local Programs destination.
 
-Harness: [`qa/exploratory/release-distribution-contract/journey.mjs`](../../../qa/exploratory/release-distribution-contract/journey.mjs)
+Harness: [`qa/http-installer-files/qa14509/cases.mjs`](../../../qa/http-installer-files/qa14509/cases.mjs)

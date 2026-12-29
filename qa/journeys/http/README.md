@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 233 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 239 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -192,10 +192,10 @@
 | [dns-operator-distinguish-active-and-revoked-cloudflare-token](dns-operator-distinguish-active-and-revoked-cloudflare-token.md) | Verify an accepted Cloudflare token, then prove a token rejected by the controlled destination cannot produce an active-token result. | automated |
 | [dns-operator-read-only-selected-zone-records](dns-operator-read-only-selected-zone-records.md) | Reopen the exact DNS records for the selected Cloudflare zone, preserving Unicode text and excluding records from the neighboring synthetic zone. | automated |
 | [docker-engine-reaches-host-through-host-docker-internal](docker-engine-reaches-host-through-host-docker-internal.md) | Verify Docker host probe and call outcomes after explicit fixture-scoped Egress consent; retain destination diagnostics and zero loopback receiver traffic. | automated |
-| [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | spec only |
-| [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | spec only |
-| [engine-cli-bundle-serves-verifiable-release-manifest](engine-cli-bundle-serves-verifiable-release-manifest.md) | Reopen the release checksum manifest and detached signature through the Engine and verify them independently. | spec only |
-| [engine-http-channel-protects-destination-with-rule](engine-http-channel-protects-destination-with-rule.md) | A referenced destination cannot be removed | spec only |
+| [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | automated |
+| [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | automated |
+| [engine-cli-bundle-serves-verifiable-release-manifest](engine-cli-bundle-serves-verifiable-release-manifest.md) | Reopen the release checksum manifest and detached signature through the Engine and verify them independently. | automated |
+| [engine-http-channel-protects-destination-with-rule](engine-http-channel-protects-destination-with-rule.md) | A referenced destination cannot be removed | automated |
 | [engine-http-channel-rejects-fractional-rate](engine-http-channel-rejects-fractional-rate.md) | A fractional per-minute limit is rejected, does not create a destination, and an integer correction succeeds. | spec only |
 | [engine-http-channel-replaces-rate-ceiling](engine-http-channel-replaces-rate-ceiling.md) | A channel rate edit takes effect on the same destination while another channel retains its own distinct limit. | spec only |
 | [engine-http-channel-retains-explicit-default-severity](engine-http-channel-retains-explicit-default-severity.md) | A new channel retains its explicit default severity instead of replacing it with the omitted-value default. | spec only |
@@ -255,9 +255,9 @@
 | [engine-http-rule-sets-source-selector-on-existing-rule](engine-http-rule-sets-source-selector-on-existing-rule.md) | An existing unrestricted rule can be limited to two sources without replacing its routing or changing an unrestricted sibling. | spec only |
 | [engine-http-scraper-information-negotiates-readable-representations](engine-http-scraper-information-negotiates-readable-representations.md) | Read the same crawler information in browser HTML and terminal Markdown via HTTP content negotiation. | automated |
 | [engine-http-status-probes-distinguish-liveness-and-readiness](engine-http-status-probes-distinguish-liveness-and-readiness.md) | Distinguish liveness and readiness | automated |
-| [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | spec only |
+| [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | automated |
 | [files-category-edit-retains-existing-description](files-category-edit-retains-existing-description.md) | Update file category without losing the previously stored description. | automated |
-| [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | spec only |
+| [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | automated |
 | [files-clear-description-removes-search-match](files-clear-description-removes-search-match.md) | Remove a file description and verify a term present only there no longer returns the file. | spec only |
 | [files-content-history-retains-twenty-earlier-versions](files-content-history-retains-twenty-earlier-versions.md) | Replace a file across the history retention boundary and independently read the twenty latest earlier versions. | spec only |
 | [files-cursor-walks-inventory-with-stable-total](files-cursor-walks-inventory-with-stable-total.md) | Traverse separate newest-first pages and verify that the total stays stable and every file appears once. | automated |

@@ -7148,6 +7148,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14506-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14506/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "execution-idempotent-replay-crosses-cli-and-http",
+        "execution-stats-groups-start-channels-without-double-counting",
+        "http-execution-stats-isolate-known-runs-by-window",
+        "http-execution-stats-local-calendar-date-crosses-utc-midnight"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14502-mcp": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -7182,6 +7201,57 @@
         "engine-installer-linux-pin-matches-signed-cli-version",
         "execution-draft-run-leaves-saved-workflow-inventory-untouched",
         "execution-history-preserves-original-start-channel"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14508-http-release": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-release/qa14508/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-agent-skill-installer-includes-same-engine-reference-set",
+        "engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory",
+        "engine-cli-bundle-serves-verifiable-release-manifest"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14508-http-notifications": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-notifications/qa14508/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-http-channel-protects-destination-with-rule"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14509-http-installer-files": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-installer-files/qa14509/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-installer-powershell-retains-windows-binary-and-destination",
+        "files-clear-category-removes-filter-match"
       ],
       "cleanupReceipt": true
     }
@@ -9444,16 +9514,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Replay an HTTP-started execution using the same key, environment and input through the CLI.",
       "expected": "A key first used in a direct HTTP call replays the original execution when sent by the CLI, and only one run exists.",
-      "readback": "The CLI returned the original ID and replay flag. Independent history contained only the original run.",
+      "readback": "Live run on main (launcher-qa14506-cli): the owner started a run over HTTP with an Idempotency-Key header (202, queued). After it settled, workflows run with the same key, environment dev and input {} answered the original execution ID with idempotent_replay true. The separately invited administrator's HTTP history of the workflow and their own executions list held only the original run, which reopened over HTTP and through executions get.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 163
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A key first used in a direct HTTP call replays the original execution when sent by the CLI, and only one run exists."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "execution-stats-groups-start-channels-without-double-counting",
@@ -9463,16 +9534,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Group execution statistics by recorded launch channel.",
       "expected": "Statistics group two CLI and one direct API run without duplication; the per-channel counts reconcile with the reopened executions.",
-      "readback": "The report counted one direct API run and two CLI runs, reconciling all three independently read execution records.",
+      "readback": "Live run on main (launcher-qa14506-cli): one run of the workflow started over HTTP and two through workflows run. The separately invited administrator's statistics grouped by request_source counted api 1 and cli 2 with a total of 3, matching the launch channels of the three runs reopened over HTTP and through executions get.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 115
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Statistics group two CLI and one direct API run without duplication; the per-channel counts reconcile with the reopened executions."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "file-disjoint-metadata-edits-survive-cross-surface-concurrency",
@@ -9674,16 +9746,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Read three individual executions through the signed CLI and request broad and narrow HTTP statistics windows.",
       "expected": "A window beginning between the first and second runs and ending between the second and third counts only the second run.",
-      "readback": "The broad query counted all three executions; the inner window counted only the second execution.",
+      "readback": "Live run on main (launcher-qa14506-cli): three HTTP runs about 1.5 seconds apart, each read back through the separately invited administrator's executions get. The broad statistics window counted all three executions; the window from between the first and second runs to between the second and third counted only the second execution.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-calendar/journey.mjs",
-        "line": 106
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window beginning between the first and second runs and ending between the second and third counts only the second run."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "http-execution-stats-local-calendar-date-crosses-utc-midnight",
@@ -9693,16 +9766,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Read the same execution through the signed CLI and query its daily HTTP statistics in UTC and Pacific/Honolulu.",
       "expected": "A daily report places one run under the requested local calendar date, even when that date differs from UTC, without changing the count.",
-      "readback": "UTC grouped the run under November 26. Pacific/Honolulu grouped it under November 25. Both reported one execution.",
+      "readback": "Live run on main (launcher-qa14506-cli): one run started at 00:09 UTC on December 29 and read back through the separately invited administrator's executions get. The daily report in UTC grouped it under December 29; in Pacific/Honolulu under December 28. Both reported one execution.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-calendar/journey.mjs",
-        "line": 124
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A daily report places one run under the requested local calendar date, even when that date differs from UTC, without changing the count."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "http-execution-stats-status-selector-reconciles-terminal-runs",
@@ -28221,13 +28295,14 @@
       "readback": "All six expected reference pages were present and byte-identical.",
       "channel": "HTTP + shell installer",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 113
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The override directory contains the expected reference pages, each identical to a new direct read from the serving Engine."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory",
@@ -28240,13 +28315,14 @@
       "readback": "The installed skill was byte-identical to the public Markdown response.",
       "channel": "HTTP + shell installer",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 104
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The isolated installer creates the skill in its override directory, with the same bytes as the read-only Markdown route."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-cli-bundle-serves-verifiable-release-manifest",
@@ -28259,13 +28335,14 @@
       "readback": "Both files matched the separately downloaded signed release and signature verification succeeded.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 62
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The served release checksum list and signature match the independently downloaded release and verify using the public key."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-http-channel-protects-destination-with-rule",
@@ -28278,13 +28355,14 @@
       "readback": "{\"channel\": {\"active\": true, \"channel_id\": \"protected-channel\", \"circuit_open_until\": null, \"circuit_state\": \"closed\", \"consecutive_failures\": 0, \"created_at\": \"2026-11-26T15:27:20.648Z\", \"default_severity\": \"info\", \"id\": \"9ecb3b19-844e-4b0a-9517-3006eebe6c69\", \"platform\": \"slack\", \"rate_limit_per_minute\": 60, \"tenant_id\": \"ec9deb8d-d7b7-4424-89f4-41118e52d8fe\", \"updated_at\": \"2026-11-26T15:27:20.648Z\", \"workspace_id\": \"synthetic-notification-controls\"}, \"code\": \"conflict\", \"count\": 1, \"message\": \"channel_in_use\", \"rule\": {\"active\": true, \"created_at\": \"2026-11-26T15:27:20.659Z\", \"event_pattern\": \"execution.failed\", \"id\": \"ab5cedc8-be88-43fd-8c65-a2554bf58ed1\", \"name\": \"retain assigned destination\", \"request_source_filter\": null, \"severity\": \"info\", \"target_channel_id\": \"protected-channel\", \"target_workspace_id\": \"synthetic-notification-controls\", \"tenant_id\": \"ec9deb8d-d7b7-4424-89f4-41118e52d8fe\", \"updated_at\": \"2026-11-26T15:27:20.659Z\", \"workflow_pattern\": \"*\"}, \"status\": 409}",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-channel-policy/journey.mjs",
-        "line": 76
+        "path": "qa/http-notifications/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A referenced destination cannot be removed; once its rule is removed the destination can be deleted."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-notifications"
     },
     {
       "id": "engine-http-channel-rejects-fractional-rate",
@@ -29460,13 +29538,14 @@
       "readback": "Both responses named the Windows x64 asset and the user-local Programs directory.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 48
+        "path": "qa/http-installer-files/qa14509/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The Windows route serves a PowerShell script that selects the Windows x64 executable and a user-local Programs destination."
-      ]
+      ],
+      "suite": "launcher-qa14509-http-installer-files"
     },
     {
       "id": "files-category-edit-retains-existing-description",
@@ -29499,13 +29578,14 @@
       "readback": "The prior category filter became empty, the file used the default category, and independent download confirmed the original bytes.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-metadata-validation/journey.mjs",
-        "line": 94
+        "path": "qa/http-installer-files/qa14509/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Clearing the previous category assigns the default other category, removes the prior filter match, and keeps the original downloadable."
-      ]
+      ],
+      "suite": "launcher-qa14509-http-installer-files"
     },
     {
       "id": "files-clear-description-removes-search-match",

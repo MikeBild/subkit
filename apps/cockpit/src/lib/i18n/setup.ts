@@ -175,7 +175,7 @@ export const setupEn = {
   "rules.loadFailed": "Your rules could not be loaded",
   "rules.askFirst.label": "Ask before writing",
   "rules.askFirst.hint":
-    "SubKit asks before a write that isn’t confirmed yet. A confirmed version runs without asking until you revoke it. Reading follows Read rules; data for external clients follows Egress rules.",
+    "SubKit asks before a write that isn’t confirmed yet. A confirmed version runs without asking until you revoke it. Reading and data for AI clients follow their own rules.",
   "rules.askFirst.failed": "Your choice could not be saved",
   "rules.askFirst.followsWorkspace":
     "Follows the workspace. Changes in SubKit follow “How often SubKit asks”; requests to external systems follow the workspace rules.",
@@ -481,7 +481,7 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
   "rules.loadFailed": "Deine Regeln konnten nicht geladen werden",
   "rules.askFirst.label": "Vor dem Schreiben fragen",
   "rules.askFirst.hint":
-    "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine bestätigte Workflow-Fassung läuft ohne Rückfrage, bis du sie widerrufst. Lesen folgt den Leseregeln, Daten für externe Clients den Egress-Regeln.",
+    "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine bestätigte Workflow-Fassung läuft ohne Rückfrage, bis du sie widerrufst. Für Lesen und Daten für KI-Clients gelten eigene Regeln.",
   "rules.askFirst.failed": "Deine Auswahl konnte nicht gespeichert werden",
   "rules.askFirst.followsWorkspace":
     "Folgt dem Arbeitsbereich. Änderungen in SubKit richten sich nach „Wie oft SubKit fragt“, Anfragen an externe Systeme nach den Regeln des Arbeitsbereichs.",

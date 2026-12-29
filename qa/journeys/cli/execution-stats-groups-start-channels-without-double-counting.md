@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Group execution statistics by recorded launch channel.  
 **Read back through:** HTTP + CLI  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14506-cli`
 
 **Then (acceptance criteria):**
 
 1. Statistics group two CLI and one direct API run without duplication; the per-channel counts reconcile with the reopened executions.
 
-Harness: [`qa/exploratory/execution-origin/journey.mjs`](../../../qa/exploratory/execution-origin/journey.mjs)
+Harness: [`qa/cli/qa14506/cases.mjs`](../../../qa/cli/qa14506/cases.mjs)
