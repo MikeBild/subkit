@@ -8,8 +8,11 @@ const input = JSON.parse(await Bun.stdin.text());
 const sql = new SQL({ url: process.env.QA_DATABASE_URL, max: 1, prepare: false });
 try {
   // The Engine keeps its tables in the schema `subkit`; older releases used `public`.
-  const [{ table }] = await sql`SELECT coalesce(to_regclass('subkit.llm_usage'), to_regclass('public.llm_usage'))::text AS table`;
-  if (!table) throw new Error("the Engine database has no llm_usage table");
+  // The schema comes from the catalog: `regclass::text` omits it when it is on the search_path.
+  const [found] = await sql`SELECT n.nspname AS schema FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.oid = coalesce(to_regclass('subkit.llm_usage'), to_regclass('public.llm_usage'))`;
+  if (!found) throw new Error("the Engine database has no llm_usage table");
+  const table = `${found.schema}.llm_usage`;
   const values = input.rows.map((row) => ({
     tenant_id: input.tenant_id, user_id: input.user_id, actor_type: "user", flow: "converse", model: row.model,
     prompt_tokens: row.prompt_tokens, completion_tokens: row.completion_tokens,
@@ -17,7 +20,7 @@ try {
     result: "success", created_at: row.created_at,
     month_bucket: Number(row.created_at.slice(0, 4) + row.created_at.slice(5, 7)),
   }));
-  const inserted = await sql.begin(async (tx) => (await tx`INSERT INTO ${tx(table.split(".")[0])}.llm_usage ${tx(values)} RETURNING id`).length);
+  const inserted = await sql.begin(async (tx) => (await tx`INSERT INTO ${tx(found.schema)}.llm_usage ${tx(values)} RETURNING id`).length);
   process.stdout.write(JSON.stringify({ inserted, table }) + "\n");
 } finally {
   await sql.close();
