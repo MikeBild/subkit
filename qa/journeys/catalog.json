@@ -7148,6 +7148,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14506-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14506/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "execution-idempotent-replay-crosses-cli-and-http",
+        "execution-stats-groups-start-channels-without-double-counting",
+        "http-execution-stats-isolate-known-runs-by-window",
+        "http-execution-stats-local-calendar-date-crosses-utc-midnight"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14502-mcp": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -9444,16 +9463,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Replay an HTTP-started execution using the same key, environment and input through the CLI.",
       "expected": "A key first used in a direct HTTP call replays the original execution when sent by the CLI, and only one run exists.",
-      "readback": "The CLI returned the original ID and replay flag. Independent history contained only the original run.",
+      "readback": "Live run on main (launcher-qa14506-cli): the owner started a run over HTTP with an Idempotency-Key header (202, queued). After it settled, workflows run with the same key, environment dev and input {} answered the original execution ID with idempotent_replay true. The separately invited administrator's HTTP history of the workflow and their own executions list held only the original run, which reopened over HTTP and through executions get.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 163
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A key first used in a direct HTTP call replays the original execution when sent by the CLI, and only one run exists."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "execution-stats-groups-start-channels-without-double-counting",
@@ -9463,16 +9483,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Group execution statistics by recorded launch channel.",
       "expected": "Statistics group two CLI and one direct API run without duplication; the per-channel counts reconcile with the reopened executions.",
-      "readback": "The report counted one direct API run and two CLI runs, reconciling all three independently read execution records.",
+      "readback": "Live run on main (launcher-qa14506-cli): one run of the workflow started over HTTP and two through workflows run. The separately invited administrator's statistics grouped by request_source counted api 1 and cli 2 with a total of 3, matching the launch channels of the three runs reopened over HTTP and through executions get.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-origin/journey.mjs",
-        "line": 115
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Statistics group two CLI and one direct API run without duplication; the per-channel counts reconcile with the reopened executions."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "file-disjoint-metadata-edits-survive-cross-surface-concurrency",
@@ -9674,16 +9695,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Read three individual executions through the signed CLI and request broad and narrow HTTP statistics windows.",
       "expected": "A window beginning between the first and second runs and ending between the second and third counts only the second run.",
-      "readback": "The broad query counted all three executions; the inner window counted only the second execution.",
+      "readback": "Live run on main (launcher-qa14506-cli): three HTTP runs about 1.5 seconds apart, each read back through the separately invited administrator's executions get. The broad statistics window counted all three executions; the window from between the first and second runs to between the second and third counted only the second execution.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-calendar/journey.mjs",
-        "line": 106
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window beginning between the first and second runs and ending between the second and third counts only the second run."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "http-execution-stats-local-calendar-date-crosses-utc-midnight",
@@ -9693,16 +9715,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Read the same execution through the signed CLI and query its daily HTTP statistics in UTC and Pacific/Honolulu.",
       "expected": "A daily report places one run under the requested local calendar date, even when that date differs from UTC, without changing the count.",
-      "readback": "UTC grouped the run under November 26. Pacific/Honolulu grouped it under November 25. Both reported one execution.",
+      "readback": "Live run on main (launcher-qa14506-cli): one run started at 00:09 UTC on December 29 and read back through the separately invited administrator's executions get. The daily report in UTC grouped it under December 29; in Pacific/Honolulu under December 28. Both reported one execution.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/execution-calendar/journey.mjs",
-        "line": 124
+        "path": "qa/cli/qa14506/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A daily report places one run under the requested local calendar date, even when that date differs from UTC, without changing the count."
-      ]
+      ],
+      "suite": "launcher-qa14506-cli"
     },
     {
       "id": "http-execution-stats-status-selector-reconciles-terminal-runs",
