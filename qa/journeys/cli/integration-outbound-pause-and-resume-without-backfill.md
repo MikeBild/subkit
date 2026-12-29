@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud, signed Engine and CLI, synthetic loopback receivers and verified Compose teardown.  
 **When:** Pause an established subscription, emit a control event, resume and deliver a third event.  
 **Read back through:** Signed Linux CLI and HTTP with independent loopback webhook receivers  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14513-cli`
 
 **Then (acceptance criteria):**
 
 1. CLI pause suppresses new deliveries for that subscription. Resuming restores future delivery without replaying the paused event.
 
-Harness: [`qa/exploratory/subscription-deliveries/journey.mjs`](../../../qa/exploratory/subscription-deliveries/journey.mjs)
+Harness: [`qa/cli/qa14513/cases.mjs`](../../../qa/cli/qa14513/cases.mjs)

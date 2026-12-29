@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 135 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 137 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -140,8 +140,8 @@
 | [integration-google-chat-strict-reply-fails-without-new-thread](integration-google-chat-strict-reply-fails-without-new-thread.md) | Refuse a strict Google Chat reply to a missing thread without opening another thread | automated |
 | [integration-outbound-delete-ends-delivery-keeps-sibling](integration-outbound-delete-ends-delivery-keeps-sibling.md) | Stop one outbound subscription while keeping its sibling active | automated |
 | [integration-outbound-overlap-signing-key-rotation](integration-outbound-overlap-signing-key-rotation.md) | Rotate the outbound signing key without breaking receiver verification | automated |
-| [integration-outbound-page-newest-deliveries-without-gaps](integration-outbound-page-newest-deliveries-without-gaps.md) | Page subscription deliveries newest first without gaps | spec only |
-| [integration-outbound-pause-and-resume-without-backfill](integration-outbound-pause-and-resume-without-backfill.md) | Pause and resume established outbound delivery without backfill | spec only |
+| [integration-outbound-page-newest-deliveries-without-gaps](integration-outbound-page-newest-deliveries-without-gaps.md) | Page subscription deliveries newest first without gaps | automated |
+| [integration-outbound-pause-and-resume-without-backfill](integration-outbound-pause-and-resume-without-backfill.md) | Pause and resume established outbound delivery without backfill | automated |
 | [maintainer-route-future-events-after-active-subscription-retarget](maintainer-route-future-events-after-active-subscription-retarget.md) | Künftige Ereignisse einer aktiven Subscription an ein neues Ziel leiten | spec only |
 | [member-manage-notification-inbox](member-manage-notification-inbox.md) | Benachrichtigungen pausieren und den Posteingang bearbeiten | spec only |
 | [member-notification-cli-machine-readable](member-notification-cli-machine-readable.md) | Posteingang maschinenlesbar abrufen und quittieren | automated |

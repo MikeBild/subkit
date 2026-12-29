@@ -7236,6 +7236,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14513-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14513/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-outbound-page-newest-deliveries-without-gaps",
+        "integration-outbound-pause-and-resume-without-backfill"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14507-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10032,16 +10049,17 @@
       "given": "Managed Cloud, signed Engine and CLI, isolated Compose, synthetic webhook receiver and contract-faithful Google Chat REST fixture.",
       "action": "Produce three confirmed deliveries and read the signed CLI at offsets zero, two and three against independent HTTP history.",
       "expected": "The signed CLI lists delivery history newest first. Pages of size two cover three deliveries exactly once, and the page after the end is empty.",
-      "readback": "The CLI yielded pages of two, one and zero rows. Their concatenation matched the three unique newest-first delivery records read over HTTP. The receiver verified all three executions.",
+      "readback": "Live run on main (launcher-qa14513-cli): one subscription created through the signed CLI received three execution.succeeded events, each confirmed by the loopback receiver and as a success in the reader's HTTP delivery history before the next. subscriptions deliveries --limit 2 --json at offsets 0, 2 and 3 printed two, one and zero rows; together they listed the three deliveries exactly once, newest first, in the order of the HTTP history.",
       "channel": "Signed CLI, HTTP execution and delivery readback, and local provider receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 443
+        "path": "qa/cli/qa14513/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The signed CLI lists delivery history newest first. Pages of size two cover three deliveries exactly once, and the page after the end is empty."
-      ]
+      ],
+      "suite": "launcher-qa14513-cli"
     },
     {
       "id": "integration-outbound-pause-and-resume-without-backfill",
@@ -10051,16 +10069,17 @@
       "given": "Managed Cloud, signed Engine and CLI, synthetic loopback receivers and verified Compose teardown.",
       "action": "Pause an established subscription, emit a control event, resume and deliver a third event.",
       "expected": "CLI pause suppresses new deliveries for that subscription. Resuming restores future delivery without replaying the paused event.",
-      "readback": "The CLI and HTTP agreed on active state. The selected receiver received events one and three. The sibling received all three. The selected delivery history contained two successful rows.",
+      "readback": "Live run on main (launcher-qa14513-cli): two subscriptions created through the signed CLI, the selected one and a control, both received the first event. subscriptions patch --active false printed active false and the reader's HTTP GET agreed; the control event reached only the control receiver and the selected history stayed at one row. After subscriptions patch --active true, read back as active over HTTP, the third event reached both receivers once, the paused event never arrived, and the selected history grew by exactly one success.",
       "channel": "Signed Linux CLI and HTTP with independent loopback webhook receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 354
+        "path": "qa/cli/qa14513/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "CLI pause suppresses new deliveries for that subscription. Resuming restores future delivery without replaying the paused event."
-      ]
+      ],
+      "suite": "launcher-qa14513-cli"
     },
     {
       "id": "maintainer-route-future-events-after-active-subscription-retarget",
