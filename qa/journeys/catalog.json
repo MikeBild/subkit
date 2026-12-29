@@ -6940,6 +6940,32 @@
         "chat-composer-claim-only-selected-files"
       ]
     },
+    "launcher-qa14510-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14510/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-composer-discover-staged-file-on-focus",
+        "chat-composer-keeps-private-handoff-with-its-owner",
+        "chat-composer-reject-stale-selection-atomically",
+        "chat-composer-rejects-oversized-attachment-without-creating-file"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -12060,78 +12086,82 @@
     {
       "id": "chat-composer-discover-staged-file-on-focus",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Neu bereitgestellte Datei beim Refokus sehen",
+      "persona": "Workspace member",
+      "goal": "See a newly staged file when the chat gets the focus again",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Datei für geöffneten Chat bereitstellen und Browser erneut fokussieren.",
-      "expected": "Composer bietet den neuen Eintrag an und die Datei bleibt unabhängig lesbar.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: HTTP 201 und erfolgreicher Tray-GET nach Fokus. focus.txt, genau eine ausstehende ID und identische Dateibytes.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Stage a file for the open chat and focus the browser again.",
+      "expected": "The composer offers the new entry and the file stays readable independently.",
+      "readback": "Launcher run on main@5958b2be0094 (launcher-qa14510-cockpit): with a second tab in front the open chat tab reported no focus and no chip; focus.txt was staged over HTTP (201). When the chat tab regained the focus the Cockpit read the composer again (GET 200) and offered exactly focus.txt; the member's second key listed exactly that pending id and downloaded the same 62 bytes (identical sha256).",
+      "channel": "Cockpit and public HTTP read",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14510/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Composer bietet den neuen Eintrag an und die Datei bleibt unabhängig lesbar."
-      ]
+        "The composer offers the new entry and the file stays readable independently."
+      ],
+      "suite": "launcher-qa14510-cockpit"
     },
     {
       "id": "chat-composer-keeps-private-handoff-with-its-owner",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Einen wartenden Chat-Anhang privat halten und selbst übernehmen",
+      "goal": "Keep a waiting chat attachment private and claim it yourself",
       "given": "Two synthetic members with isolated browser sessions and separate keys, signed release container and exact bytes through the public API.",
       "action": "Stage a pending handoff, reopen chat as a different member, attempt removal and handoff, and then claim it as its owner.",
       "expected": "The other member sees no pending item and both mutations are refused. The owner still claims the exact file.",
-      "readback": "Der zweite Nutzer sah null wartende Einträge. Entfernen und Übernehmen ergaben HTTP 404 und sein Gespräch blieb ohne Anhang. Der Owner las denselben wartenden Eintrag, übernahm die Datei und lud über einen getrennten Key dieselben Bytes zurück. Danach war sein Composer leer.",
+      "readback": "Launcher run on main@5958b2be0094 (launcher-qa14510-cockpit): the other member's fresh Cockpit session received an empty composer and showed no chip, and its HTTP read listed nothing pending. Its removal and its claim of the owner's entry both answered 404 not_found and its conversation stayed without attachments. The owner's second key and a fresh Cockpit session still showed private-handoff.txt; the owner's claim answered 200, the conversation held exactly that file, the composer was empty and the download had the identical sha256.",
       "channel": "Cockpit chat composer, documented HTTP API",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14510/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The other member sees no pending item and both mutations are refused. The owner still claims the exact file."
-      ]
+      ],
+      "suite": "launcher-qa14510-cockpit"
     },
     {
       "id": "chat-composer-reject-stale-selection-atomically",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Veraltete Auswahl vollständig ablehnen und korrigieren",
+      "persona": "Workspace member",
+      "goal": "Refuse an outdated selection completely and correct it",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Gültige und entfernte ID zusammen übernehmen, anschließend nur gültige wiederholen.",
-      "expected": "Erste Übernahme bleibt ohne Teilwirkung; korrigierte Auswahl verknüpft genau eine Datei.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: 404 für entfernte ID, null Anlagen und gültige Datei ausstehend. Korrektur ergab genau eine Anlage und leeren Tray.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Claim a valid ID and a removed ID together, then repeat with only the valid ID.",
+      "expected": "The first claim has no partial effect; the corrected selection attaches exactly one file.",
+      "readback": "Launcher run on main@5958b2be0094 (launcher-qa14510-cockpit): after removing stale-selection.txt (204), a claim of still-waiting.txt together with the removed id answered 404 not_found; the second key read the composer and the conversation unchanged, and a fresh Cockpit session on the conversation read no attachments and offered still-waiting.txt. The corrected claim of still-waiting.txt alone answered 200 with that one file; the second key and the reloaded Cockpit read exactly one attachment and an empty composer.",
+      "channel": "Cockpit and public HTTP read",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14510/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Erste Übernahme bleibt ohne Teilwirkung; korrigierte Auswahl verknüpft genau eine Datei."
-      ]
+        "The first claim has no partial effect; the corrected selection attaches exactly one file."
+      ],
+      "suite": "launcher-qa14510-cockpit"
     },
     {
       "id": "chat-composer-rejects-oversized-attachment-without-creating-file",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Einen zu großen Chat-Anhang ohne Teilwirkung abweisen",
+      "goal": "Refuse an oversized chat attachment without a partial effect",
       "given": "Signed release container, synthetic bytes, independent same-member readback and fresh Chromium session.",
       "action": "Submit a text attachment one byte above 5 MiB while another file is pending, then submit one exactly at the limit and reopen the tray.",
       "expected": "The oversized attachment returns HTTP 413 and changes neither the tray nor stored file IDs. The exact-limit attachment is accepted with identical content.",
-      "readback": "5.242.881 Bytes ergaben HTTP 413 too_large bei unverändertem Composer und Datei-Inventar. 5.242.880 Bytes wurden angenommen und mit identischem SHA-256 zurückgelesen. Die frische Sitzung zeigte nur den bestehenden und den akzeptierten Anhang.",
+      "readback": "Launcher run on main@5958b2be0094 (launcher-qa14510-cockpit): with keep-existing-handoff.txt waiting, 5,242,881 bytes answered HTTP 413 too_large and the composer and the stored file ids read with the second key stayed unchanged. 5,242,880 bytes were accepted (201, size 5,242,880) and downloaded with the identical sha256; a fresh Cockpit session offered dispatch-5-mib.txt and keep-existing-handoff.txt, newest first.",
       "channel": "Documented composer HTTP surface, separate Cockpit session and file inventory",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14510/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The oversized attachment returns HTTP 413 and changes neither the tray nor stored file IDs. The exact-limit attachment is accepted with identical content."
-      ]
+      ],
+      "suite": "launcher-qa14510-cockpit"
     },
     {
       "id": "chat-composer-remove-one-pending-entry-without-deleting-original",

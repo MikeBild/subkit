@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Neu bereitgestellte Datei beim Refokus sehen  
-**Who:** Workspace-Mitglied  
+**Goal:** See a newly staged file when the chat gets the focus again  
+**Who:** Workspace member  
 **Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
-**When:** Datei für geöffneten Chat bereitstellen und Browser erneut fokussieren.  
-**Read back through:** Cockpit und öffentliche HTTP-Lesung  
-**Status:** spec only, waiting for a harness
+**When:** Stage a file for the open chat and focus the browser again.  
+**Read back through:** Cockpit and public HTTP read  
+**Status:** automated · suite `launcher-qa14510-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Composer bietet den neuen Eintrag an und die Datei bleibt unabhängig lesbar.
+1. The composer offers the new entry and the file stays readable independently.
 
-Harness: [`qa/exploratory/chat-composer-handoff/cases.mjs`](../../../qa/exploratory/chat-composer-handoff/cases.mjs)
+Harness: [`qa/cockpit/qa14510/journey.mjs`](../../../qa/cockpit/qa14510/journey.mjs)

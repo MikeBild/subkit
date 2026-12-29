@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 323 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 327 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -35,10 +35,10 @@
 | [chat-branch-from-earlier-turn-preserves-original-and-file](chat-branch-from-earlier-turn-preserves-original-and-file.md) | Früheres Gespräch mit Anhang abzweigen und Original erhalten | automated |
 | [chat-composer-capacity-recovery-preserves-queue](chat-composer-capacity-recovery-preserves-queue.md) | Use a full file queue again after removing an entry | known failing |
 | [chat-composer-claim-only-selected-files](chat-composer-claim-only-selected-files.md) | Take only the wanted files into the conversation | automated |
-| [chat-composer-discover-staged-file-on-focus](chat-composer-discover-staged-file-on-focus.md) | Neu bereitgestellte Datei beim Refokus sehen | spec only |
-| [chat-composer-keeps-private-handoff-with-its-owner](chat-composer-keeps-private-handoff-with-its-owner.md) | Einen wartenden Chat-Anhang privat halten und selbst übernehmen | spec only |
-| [chat-composer-reject-stale-selection-atomically](chat-composer-reject-stale-selection-atomically.md) | Veraltete Auswahl vollständig ablehnen und korrigieren | spec only |
-| [chat-composer-rejects-oversized-attachment-without-creating-file](chat-composer-rejects-oversized-attachment-without-creating-file.md) | Einen zu großen Chat-Anhang ohne Teilwirkung abweisen | spec only |
+| [chat-composer-discover-staged-file-on-focus](chat-composer-discover-staged-file-on-focus.md) | See a newly staged file when the chat gets the focus again | automated |
+| [chat-composer-keeps-private-handoff-with-its-owner](chat-composer-keeps-private-handoff-with-its-owner.md) | Keep a waiting chat attachment private and claim it yourself | automated |
+| [chat-composer-reject-stale-selection-atomically](chat-composer-reject-stale-selection-atomically.md) | Refuse an outdated selection completely and correct it | automated |
+| [chat-composer-rejects-oversized-attachment-without-creating-file](chat-composer-rejects-oversized-attachment-without-creating-file.md) | Refuse an oversized chat attachment without a partial effect | automated |
 | [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Nur ausgewählte bereitgestellte Datei entfernen | spec only |
 | [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Wieder bereitgestellte Datei ohne Duplikat verlängern | spec only |
 | [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | spec only |
