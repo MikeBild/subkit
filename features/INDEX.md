@@ -101,3 +101,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14505 | Automate 4 cockpit journeys | Spec ready | features/QA-14505-automate-4-cockpit-journeys |
 | QA-14506 | Automate 4 cli journeys | Spec ready | features/QA-14506-automate-4-cli-journeys |
 | QA-14508 | Automate 4 http journeys | Spec ready | features/QA-14508-automate-4-http-journeys |
+| QA-14509 | Automate 2 http journeys | Spec ready | features/QA-14509-automate-2-http-journeys |
