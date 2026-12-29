@@ -7217,6 +7217,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14512-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14512/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-google-chat-retry-request-id-keeps-one-message",
+        "integration-google-chat-strict-reply-fails-without-new-thread",
+        "integration-outbound-delete-ends-delivery-keeps-sibling",
+        "integration-outbound-overlap-signing-key-rotation"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14507-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -9933,16 +9952,17 @@
       "given": "Managed Cloud, signed Engine and CLI, isolated Compose, synthetic webhook receiver and contract-faithful Google Chat REST fixture.",
       "action": "Run the same Chat workflow twice with one request ID, then reopen both step results and inspect the provider journal.",
       "expected": "Two product executions send the same Google Chat requestId and receive the original message resource, with exactly one message persisted.",
-      "readback": "Two authenticated requests preserved one request ID. Both outputs showed the original message resource and the fixture held exactly one localized message.",
+      "readback": "Live run on main (launcher-qa14512-cli): a connector from the built-in Google Chat template pointed at the loopback spaces.messages.create fixture. Two workflows run through the signed CLI sent requestId qa14512-request-0001 with the connector's bearer token, both executions succeeded, and both send steps, reopened over HTTP, showed the original message spaces/QA-SPACE/messages/QA-1. The fixture journal held two requests with the same requestId and exactly one message.",
       "channel": "Signed CLI, HTTP execution and delivery readback, and local provider receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 564
+        "path": "qa/cli/qa14512/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Two product executions send the same Google Chat requestId and receive the original message resource, with exactly one message persisted."
-      ]
+      ],
+      "suite": "launcher-qa14512-cli"
     },
     {
       "id": "integration-google-chat-strict-reply-fails-without-new-thread",
@@ -9952,16 +9972,17 @@
       "given": "Managed Cloud, signed Engine and CLI, isolated Compose, synthetic webhook receiver and contract-faithful Google Chat REST fixture.",
       "action": "Run the strict reply against a missing thread, reopen the failed step, then send the same operation to an existing thread.",
       "expected": "A strict reply to a missing thread returns provider 404 NOT_FOUND, produces a failed Engine execution, and creates no message. A reply to a known thread succeeds.",
-      "readback": "The local provider returned 404 NOT_FOUND. SubKit persisted http_4xx with upstream status 404, and the fixture held zero messages until the positive control replied to the existing thread.",
+      "readback": "Live run on main (launcher-qa14512-cli): the strict reply (REPLY_MESSAGE_OR_FAIL) to a missing thread reached the fixture once and was answered 404 NOT_FOUND. The execution and its send step read back failed over HTTP and through the signed CLI, with http_4xx and upstream status 404, and the fixture held zero messages. The same operation to the known thread succeeded and created one message in that thread.",
       "channel": "Signed CLI, HTTP execution and delivery readback, and local provider receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 552
+        "path": "qa/cli/qa14512/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A strict reply to a missing thread returns provider 404 NOT_FOUND, produces a failed Engine execution, and creates no message. A reply to a known thread succeeds."
-      ]
+      ],
+      "suite": "launcher-qa14512-cli"
     },
     {
       "id": "integration-outbound-delete-ends-delivery-keeps-sibling",
@@ -9971,16 +9992,17 @@
       "given": "Managed Cloud, signed Engine and CLI, isolated Compose storage and synthetic local HTTP receivers.",
       "action": "Start an event that reaches both receivers, delete one subscription through the signed CLI, then produce two more events.",
       "expected": "CLI deletes the selected active subscription. HTTP GET returns 404 not_found. New events reach only the sibling receiver.",
-      "readback": "CLI printed deleted and HTTP GET returned 404 not_found. The removed receiver saw only the original event. The sibling received all three events and its HTTP delivery history recorded three successes.",
+      "readback": "Live run on main (launcher-qa14512-cli): two subscriptions created through the signed CLI both received the first execution.succeeded event. subscriptions delete printed deleted and the reader's HTTP GET answered 404 not_found. Of the two later events, the removed receiver got none and nothing after the delete; the sibling got each once, and its HTTP delivery history held one success per delivery its receiver saw.",
       "channel": "Signed Linux CLI, independent HTTP subscription and delivery readback, and two loopback receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 299
+        "path": "qa/cli/qa14512/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "CLI deletes the selected active subscription. HTTP GET returns 404 not_found. New events reach only the sibling receiver."
-      ]
+      ],
+      "suite": "launcher-qa14512-cli"
     },
     {
       "id": "integration-outbound-overlap-signing-key-rotation",
@@ -9990,16 +10012,17 @@
       "given": "Managed Cloud, signed Engine and CLI, synthetic loopback receivers and verified Compose teardown.",
       "action": "Emit one event before, during and after overlapping signing keys and verify each envelope independently.",
       "expected": "The receiver independently verifies just the current signing key, both keys during overlap, and just the promoted key afterward.",
-      "readback": "The receiver verified the original key alone, both keys during overlap and the promoted key alone afterward.",
+      "readback": "Live run on main (launcher-qa14512-cli): the receiver verified each Standard Webhooks envelope itself. Before rotation one signature verified with the current key only, during the overlap two signatures verified the current and the next key, and after promotion one signature verified with the promoted key only. Each event arrived once and the HTTP delivery history held three successes.",
       "channel": "Signed Linux CLI and HTTP with independent loopback webhook receivers",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": 405
+        "path": "qa/cli/qa14512/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The receiver independently verifies just the current signing key, both keys during overlap, and just the promoted key afterward."
-      ]
+      ],
+      "suite": "launcher-qa14512-cli"
     },
     {
       "id": "integration-outbound-page-newest-deliveries-without-gaps",

@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 131 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 135 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -136,10 +136,10 @@
 | [intake-cli-collected-list-drops-discarded-item](intake-cli-collected-list-drops-discarded-item.md) | After an item is discarded, show only still-collected items in the signed CLI and verify the discarded item independently. | automated |
 | [intake-cli-default-selects-personal-category](intake-cli-default-selects-personal-category.md) | Open your personal intake category in the terminal without a filter | automated |
 | [intake-cli-move-preserves-original-item](intake-cli-move-preserves-original-item.md) | Re-sort an intake item while keeping its original | automated |
-| [integration-google-chat-retry-request-id-keeps-one-message](integration-google-chat-retry-request-id-keeps-one-message.md) | Retry a Google Chat send using the same provider request ID | spec only |
-| [integration-google-chat-strict-reply-fails-without-new-thread](integration-google-chat-strict-reply-fails-without-new-thread.md) | Refuse a strict Google Chat reply to a missing thread without opening another thread | spec only |
-| [integration-outbound-delete-ends-delivery-keeps-sibling](integration-outbound-delete-ends-delivery-keeps-sibling.md) | Stop one outbound subscription while keeping its sibling active | spec only |
-| [integration-outbound-overlap-signing-key-rotation](integration-outbound-overlap-signing-key-rotation.md) | Rotate the outbound signing key without breaking receiver verification | spec only |
+| [integration-google-chat-retry-request-id-keeps-one-message](integration-google-chat-retry-request-id-keeps-one-message.md) | Retry a Google Chat send using the same provider request ID | automated |
+| [integration-google-chat-strict-reply-fails-without-new-thread](integration-google-chat-strict-reply-fails-without-new-thread.md) | Refuse a strict Google Chat reply to a missing thread without opening another thread | automated |
+| [integration-outbound-delete-ends-delivery-keeps-sibling](integration-outbound-delete-ends-delivery-keeps-sibling.md) | Stop one outbound subscription while keeping its sibling active | automated |
+| [integration-outbound-overlap-signing-key-rotation](integration-outbound-overlap-signing-key-rotation.md) | Rotate the outbound signing key without breaking receiver verification | automated |
 | [integration-outbound-page-newest-deliveries-without-gaps](integration-outbound-page-newest-deliveries-without-gaps.md) | Page subscription deliveries newest first without gaps | spec only |
 | [integration-outbound-pause-and-resume-without-backfill](integration-outbound-pause-and-resume-without-backfill.md) | Pause and resume established outbound delivery without backfill | spec only |
 | [maintainer-route-future-events-after-active-subscription-retarget](maintainer-route-future-events-after-active-subscription-retarget.md) | Künftige Ereignisse einer aktiven Subscription an ein neues Ziel leiten | spec only |
