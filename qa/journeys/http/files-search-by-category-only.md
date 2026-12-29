@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Assign a category that appears in neither filename and search for the category term.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14515-http-files`
 
 **Then (acceptance criteria):**
 
 1. A category term in neither filename selects only the independently classified file.
 
-Harness: [`qa/exploratory/file-catalog-fields/journey.mjs`](../../../qa/exploratory/file-catalog-fields/journey.mjs)
+Harness: [`qa/http-files/qa14515/cases.mjs`](../../../qa/http-files/qa14515/cases.mjs)

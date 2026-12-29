@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Delete a synthetic file then compare the independent file list and statistics.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14515-http-files`
 
 **Then (acceptance criteria):**
 
 1. Deleting one file removes it from the independent list and live file statistics, while retaining the sibling.
 
-Harness: [`qa/exploratory/file-retention/journey.mjs`](../../../qa/exploratory/file-retention/journey.mjs)
+Harness: [`qa/http-files/qa14515/cases.mjs`](../../../qa/http-files/qa14515/cases.mjs)

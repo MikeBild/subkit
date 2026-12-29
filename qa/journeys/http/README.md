@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 243 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 245 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -270,11 +270,11 @@
 | [files-mixed-invalid-metadata-patch-is-atomic](files-mixed-invalid-metadata-patch-is-atomic.md) | Reject a mixed file patch containing a blank filename without saving its otherwise valid description. | automated |
 | [files-offset-pages-alphabetical](files-offset-pages-alphabetical.md) | Page through file inventory in filename order using offsets. | automated |
 | [files-reject-stale-description-acceptance](files-reject-stale-description-acceptance.md) | Refuse approval of an older description after another editor updates it. | automated |
-| [files-search-by-category-only](files-search-by-category-only.md) | Find a file using a term present only in its assigned category. | spec only |
+| [files-search-by-category-only](files-search-by-category-only.md) | Find a file using a term present only in its assigned category. | automated |
 | [files-search-finds-media-type-with-neutral-filename](files-search-finds-media-type-with-neutral-filename.md) | Locate a file by media type when the query is absent from both filenames. | automated |
 | [files-search-finds-unicode-filename-case-insensitively](files-search-finds-unicode-filename-case-insensitively.md) | Find the Unicode filename with lowercase text while excluding an unrelated file. | automated |
 | [files-size-sort-is-numeric](files-size-sort-is-numeric.md) | Sort independent file inventory results numerically by byte size, with both direction controls. | automated |
-| [files-stats-exclude-deleted-file](files-stats-exclude-deleted-file.md) | Delete one synthetic file and reconcile the inventory and statistics against its surviving sibling. | spec only |
+| [files-stats-exclude-deleted-file](files-stats-exclude-deleted-file.md) | Delete one synthetic file and reconcile the inventory and statistics against its surviving sibling. | automated |
 | [files-stats-reconcile-status-and-size-counts](files-stats-reconcile-status-and-size-counts.md) | Reconcile the file inventory total against the status and size counts after two distinct uploads. | automated |
 | [files-undo-restore-preserves-history](files-undo-restore-preserves-history.md) | Undo a restore using the version it displaced and verify the current bytes and history. | automated |
 | [finance-operator-reopen-exact-stripe-charge-reconciliation](finance-operator-reopen-exact-stripe-charge-reconciliation.md) | Reopen a single selected Stripe charge with amount, refund and the correct booking instant for reconciliation. | automated |
