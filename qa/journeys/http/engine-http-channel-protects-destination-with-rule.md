@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Synthetic local workspace with two independent member identities.  
 **When:** Exercise the documented HTTP operation and independently reopen the result.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14508-http-notifications`
 
 **Then (acceptance criteria):**
 
 1. A referenced destination cannot be removed; once its rule is removed the destination can be deleted.
 
-Harness: [`qa/exploratory/engine-http-channel-policy/journey.mjs`](../../../qa/exploratory/engine-http-channel-policy/journey.mjs)
+Harness: [`qa/http-notifications/qa14508/cases.mjs`](../../../qa/http-notifications/qa14508/cases.mjs)

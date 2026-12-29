@@ -7203,6 +7203,40 @@
         "execution-history-preserves-original-start-channel"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14508-http-release": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-release/qa14508/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-agent-skill-installer-includes-same-engine-reference-set",
+        "engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory",
+        "engine-cli-bundle-serves-verifiable-release-manifest"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14508-http-notifications": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-notifications/qa14508/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-http-channel-protects-destination-with-rule"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -28244,13 +28278,14 @@
       "readback": "All six expected reference pages were present and byte-identical.",
       "channel": "HTTP + shell installer",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 113
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The override directory contains the expected reference pages, each identical to a new direct read from the serving Engine."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory",
@@ -28263,13 +28298,14 @@
       "readback": "The installed skill was byte-identical to the public Markdown response.",
       "channel": "HTTP + shell installer",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 104
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The isolated installer creates the skill in its override directory, with the same bytes as the read-only Markdown route."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-cli-bundle-serves-verifiable-release-manifest",
@@ -28282,13 +28318,14 @@
       "readback": "Both files matched the separately downloaded signed release and signature verification succeeded.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 62
+        "path": "qa/http-release/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The served release checksum list and signature match the independently downloaded release and verify using the public key."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-release"
     },
     {
       "id": "engine-http-channel-protects-destination-with-rule",
@@ -28301,13 +28338,14 @@
       "readback": "{\"channel\": {\"active\": true, \"channel_id\": \"protected-channel\", \"circuit_open_until\": null, \"circuit_state\": \"closed\", \"consecutive_failures\": 0, \"created_at\": \"2026-11-26T15:27:20.648Z\", \"default_severity\": \"info\", \"id\": \"9ecb3b19-844e-4b0a-9517-3006eebe6c69\", \"platform\": \"slack\", \"rate_limit_per_minute\": 60, \"tenant_id\": \"ec9deb8d-d7b7-4424-89f4-41118e52d8fe\", \"updated_at\": \"2026-11-26T15:27:20.648Z\", \"workspace_id\": \"synthetic-notification-controls\"}, \"code\": \"conflict\", \"count\": 1, \"message\": \"channel_in_use\", \"rule\": {\"active\": true, \"created_at\": \"2026-11-26T15:27:20.659Z\", \"event_pattern\": \"execution.failed\", \"id\": \"ab5cedc8-be88-43fd-8c65-a2554bf58ed1\", \"name\": \"retain assigned destination\", \"request_source_filter\": null, \"severity\": \"info\", \"target_channel_id\": \"protected-channel\", \"target_workspace_id\": \"synthetic-notification-controls\", \"tenant_id\": \"ec9deb8d-d7b7-4424-89f4-41118e52d8fe\", \"updated_at\": \"2026-11-26T15:27:20.659Z\", \"workflow_pattern\": \"*\"}, \"status\": 409}",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-channel-policy/journey.mjs",
-        "line": 76
+        "path": "qa/http-notifications/qa14508/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A referenced destination cannot be removed; once its rule is removed the destination can be deleted."
-      ]
+      ],
+      "suite": "launcher-qa14508-http-notifications"
     },
     {
       "id": "engine-http-channel-rejects-fractional-rate",

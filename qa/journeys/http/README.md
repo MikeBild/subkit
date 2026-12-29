@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 233 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 237 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -192,10 +192,10 @@
 | [dns-operator-distinguish-active-and-revoked-cloudflare-token](dns-operator-distinguish-active-and-revoked-cloudflare-token.md) | Verify an accepted Cloudflare token, then prove a token rejected by the controlled destination cannot produce an active-token result. | automated |
 | [dns-operator-read-only-selected-zone-records](dns-operator-read-only-selected-zone-records.md) | Reopen the exact DNS records for the selected Cloudflare zone, preserving Unicode text and excluding records from the neighboring synthetic zone. | automated |
 | [docker-engine-reaches-host-through-host-docker-internal](docker-engine-reaches-host-through-host-docker-internal.md) | Verify Docker host probe and call outcomes after explicit fixture-scoped Egress consent; retain destination diagnostics and zero loopback receiver traffic. | automated |
-| [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | spec only |
-| [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | spec only |
-| [engine-cli-bundle-serves-verifiable-release-manifest](engine-cli-bundle-serves-verifiable-release-manifest.md) | Reopen the release checksum manifest and detached signature through the Engine and verify them independently. | spec only |
-| [engine-http-channel-protects-destination-with-rule](engine-http-channel-protects-destination-with-rule.md) | A referenced destination cannot be removed | spec only |
+| [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | automated |
+| [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | automated |
+| [engine-cli-bundle-serves-verifiable-release-manifest](engine-cli-bundle-serves-verifiable-release-manifest.md) | Reopen the release checksum manifest and detached signature through the Engine and verify them independently. | automated |
+| [engine-http-channel-protects-destination-with-rule](engine-http-channel-protects-destination-with-rule.md) | A referenced destination cannot be removed | automated |
 | [engine-http-channel-rejects-fractional-rate](engine-http-channel-rejects-fractional-rate.md) | A fractional per-minute limit is rejected, does not create a destination, and an integer correction succeeds. | spec only |
 | [engine-http-channel-replaces-rate-ceiling](engine-http-channel-replaces-rate-ceiling.md) | A channel rate edit takes effect on the same destination while another channel retains its own distinct limit. | spec only |
 | [engine-http-channel-retains-explicit-default-severity](engine-http-channel-retains-explicit-default-severity.md) | A new channel retains its explicit default severity instead of replacing it with the omitted-value default. | spec only |

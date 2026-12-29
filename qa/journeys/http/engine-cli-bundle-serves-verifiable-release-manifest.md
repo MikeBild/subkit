@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Fetch the manifest and detached signature and verify them using the release public key.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14508-http-release`
 
 **Then (acceptance criteria):**
 
 1. The served release checksum list and signature match the independently downloaded release and verify using the public key.
 
-Harness: [`qa/exploratory/release-distribution-contract/journey.mjs`](../../../qa/exploratory/release-distribution-contract/journey.mjs)
+Harness: [`qa/http-release/qa14508/cases.mjs`](../../../qa/http-release/qa14508/cases.mjs)
