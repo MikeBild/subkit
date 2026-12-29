@@ -7237,6 +7237,23 @@
         "engine-http-channel-protects-destination-with-rule"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14509-http-installer-files": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-installer-files/qa14509/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "engine-installer-powershell-retains-windows-binary-and-destination",
+        "files-clear-category-removes-filter-match"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -29521,13 +29538,14 @@
       "readback": "Both responses named the Windows x64 asset and the user-local Programs directory.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/release-distribution-contract/journey.mjs",
-        "line": 48
+        "path": "qa/http-installer-files/qa14509/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The Windows route serves a PowerShell script that selects the Windows x64 executable and a user-local Programs destination."
-      ]
+      ],
+      "suite": "launcher-qa14509-http-installer-files"
     },
     {
       "id": "files-category-edit-retains-existing-description",
@@ -29560,13 +29578,14 @@
       "readback": "The prior category filter became empty, the file used the default category, and independent download confirmed the original bytes.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-metadata-validation/journey.mjs",
-        "line": 94
+        "path": "qa/http-installer-files/qa14509/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Clearing the previous category assigns the default other category, removes the prior filter match, and keeps the original downloadable."
-      ]
+      ],
+      "suite": "launcher-qa14509-http-installer-files"
     },
     {
       "id": "files-clear-description-removes-search-match",

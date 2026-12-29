@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 237 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 239 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -255,9 +255,9 @@
 | [engine-http-rule-sets-source-selector-on-existing-rule](engine-http-rule-sets-source-selector-on-existing-rule.md) | An existing unrestricted rule can be limited to two sources without replacing its routing or changing an unrestricted sibling. | spec only |
 | [engine-http-scraper-information-negotiates-readable-representations](engine-http-scraper-information-negotiates-readable-representations.md) | Read the same crawler information in browser HTML and terminal Markdown via HTTP content negotiation. | automated |
 | [engine-http-status-probes-distinguish-liveness-and-readiness](engine-http-status-probes-distinguish-liveness-and-readiness.md) | Distinguish liveness and readiness | automated |
-| [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | spec only |
+| [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | automated |
 | [files-category-edit-retains-existing-description](files-category-edit-retains-existing-description.md) | Update file category without losing the previously stored description. | automated |
-| [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | spec only |
+| [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | automated |
 | [files-clear-description-removes-search-match](files-clear-description-removes-search-match.md) | Remove a file description and verify a term present only there no longer returns the file. | spec only |
 | [files-content-history-retains-twenty-earlier-versions](files-content-history-retains-twenty-earlier-versions.md) | Replace a file across the history retention boundary and independently read the twenty latest earlier versions. | spec only |
 | [files-cursor-walks-inventory-with-stable-total](files-cursor-walks-inventory-with-stable-total.md) | Traverse separate newest-first pages and verify that the total stays stable and every file appears once. | automated |
