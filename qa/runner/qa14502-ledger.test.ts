@@ -40,8 +40,20 @@ async function runLedger() {
     tenant_id: tenant,
     user_id: user,
     rows: [
-      { created_at: "2026-12-01T10:00:00.000Z", model: "synthetic-cached", prompt_tokens: 50000, completion_tokens: 0, cache_read_tokens: 50000 },
-      { created_at: "2026-12-01T10:01:00.000Z", model: "synthetic-cached", prompt_tokens: 50000, completion_tokens: 0, cache_read_tokens: 0 },
+      {
+        created_at: "2026-12-01T10:00:00.000Z",
+        model: "synthetic-cached",
+        prompt_tokens: 50000,
+        completion_tokens: 0,
+        cache_read_tokens: 50000,
+      },
+      {
+        created_at: "2026-12-01T10:01:00.000Z",
+        model: "synthetic-cached",
+        prompt_tokens: 50000,
+        completion_tokens: 0,
+        cache_read_tokens: 0,
+      },
     ],
   };
   const child = Bun.spawn(["bun", "qa/mcp/qa14502/ledger.mjs"], {
@@ -60,7 +72,9 @@ async function runLedger() {
 
 async function rowsIn(table: string) {
   return withDatabase(async (sql) =>
-    (await sql.unsafe(`SELECT cache_read_tokens FROM ${table} ORDER BY id`)).map((row: { cache_read_tokens: number }) => row.cache_read_tokens),
+    (await sql.unsafe(`SELECT cache_read_tokens FROM ${table} ORDER BY id`)).map(
+      (row: { cache_read_tokens: number }) => row.cache_read_tokens,
+    ),
   );
 }
 
@@ -79,42 +93,51 @@ afterAll(async () => {
   await admin.close();
 });
 
-test.skipIf(!adminUrl)("bug #1755: ledger writes into subkit.llm_usage when subkit is on the search_path", async () => {
-  await layout(["CREATE SCHEMA subkit", `CREATE TABLE subkit.llm_usage (${columns})`]);
-  await admin.unsafe(`ALTER DATABASE "${database}" SET search_path = subkit, public`);
+test.skipIf(!adminUrl)(
+  "bug #1755: ledger writes into subkit.llm_usage when subkit is on the search_path",
+  async () => {
+    await layout(["CREATE SCHEMA subkit", `CREATE TABLE subkit.llm_usage (${columns})`]);
+    await admin.unsafe(`ALTER DATABASE "${database}" SET search_path = subkit, public`);
 
-  const result = await runLedger();
+    const result = await runLedger();
 
-  expect(result.stderr).not.toContain("llm_usage.llm_usage");
-  expect(result.status).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
-  expect(await rowsIn("subkit.llm_usage")).toEqual([50000, 0]);
-});
+    expect(result.stderr).not.toContain("llm_usage.llm_usage");
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
+    expect(await rowsIn("subkit.llm_usage")).toEqual([50000, 0]);
+  },
+);
 
-test.skipIf(!adminUrl)("ledger writes into subkit.llm_usage when subkit is off the search_path", async () => {
-  await layout(["CREATE SCHEMA subkit", `CREATE TABLE subkit.llm_usage (${columns})`]);
+test.skipIf(!adminUrl)(
+  "ledger writes into subkit.llm_usage when subkit is off the search_path",
+  async () => {
+    await layout(["CREATE SCHEMA subkit", `CREATE TABLE subkit.llm_usage (${columns})`]);
 
-  const result = await runLedger();
+    const result = await runLedger();
 
-  expect(result.status).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
-  expect(await rowsIn("subkit.llm_usage")).toEqual([50000, 0]);
-});
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
+    expect(await rowsIn("subkit.llm_usage")).toEqual([50000, 0]);
+  },
+);
 
-test.skipIf(!adminUrl)("ledger prefers subkit.llm_usage over an older public.llm_usage", async () => {
-  await layout([
-    "CREATE SCHEMA subkit",
-    `CREATE TABLE subkit.llm_usage (${columns})`,
-    `CREATE TABLE public.llm_usage (${columns})`,
-  ]);
-  await admin.unsafe(`ALTER DATABASE "${database}" SET search_path = subkit, public`);
+test.skipIf(!adminUrl)(
+  "ledger prefers subkit.llm_usage over an older public.llm_usage",
+  async () => {
+    await layout([
+      "CREATE SCHEMA subkit",
+      `CREATE TABLE subkit.llm_usage (${columns})`,
+      `CREATE TABLE public.llm_usage (${columns})`,
+    ]);
+    await admin.unsafe(`ALTER DATABASE "${database}" SET search_path = subkit, public`);
 
-  const result = await runLedger();
+    const result = await runLedger();
 
-  expect(result.status).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
-  expect(await rowsIn("public.llm_usage")).toEqual([]);
-});
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ inserted: 2, table: "subkit.llm_usage" });
+    expect(await rowsIn("public.llm_usage")).toEqual([]);
+  },
+);
 
 test.skipIf(!adminUrl)("ledger falls back to public.llm_usage for the older layout", async () => {
   await layout([`CREATE TABLE public.llm_usage (${columns})`]);
@@ -126,12 +149,15 @@ test.skipIf(!adminUrl)("ledger falls back to public.llm_usage for the older layo
   expect(await rowsIn("public.llm_usage")).toEqual([50000, 0]);
 });
 
-test.skipIf(!adminUrl)("ledger fails clearly when the Engine database has no llm_usage table", async () => {
-  await layout([]);
+test.skipIf(!adminUrl)(
+  "ledger fails clearly when the Engine database has no llm_usage table",
+  async () => {
+    await layout([]);
 
-  const result = await runLedger();
+    const result = await runLedger();
 
-  expect(result.status).not.toBe(0);
-  expect(result.stderr).toContain("the Engine database has no llm_usage table");
-  expect(result.stdout).toBe("");
-});
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("the Engine database has no llm_usage table");
+    expect(result.stdout).toBe("");
+  },
+);
