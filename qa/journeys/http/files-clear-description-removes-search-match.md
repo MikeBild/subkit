@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Add a unique description, search for its term, and clear the description.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14514-http-files`
 
 **Then (acceptance criteria):**
 
 1. Clearing an existing description removes the description-only search hit and keeps the file identity and name.
 
-Harness: [`qa/exploratory/file-metadata-clear/journey.mjs`](../../../qa/exploratory/file-metadata-clear/journey.mjs)
+Harness: [`qa/http-files/qa14514/cases.mjs`](../../../qa/http-files/qa14514/cases.mjs)

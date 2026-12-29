@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Replace a synthetic file 21 times and independently reopen its history and download.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14514-http-files`
 
 **Then (acceptance criteria):**
 
 1. After 21 replacements, version 22 is current, versions 21 through 2 remain, and version 1 has aged out.
 
-Harness: [`qa/exploratory/file-retention/journey.mjs`](../../../qa/exploratory/file-retention/journey.mjs)
+Harness: [`qa/http-files/qa14514/cases.mjs`](../../../qa/http-files/qa14514/cases.mjs)

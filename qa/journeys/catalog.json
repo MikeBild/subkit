@@ -7357,6 +7357,25 @@
         "files-clear-category-removes-filter-match"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14514-http-files": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-files/qa14514/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "files-clear-description-removes-search-match",
+        "files-content-history-retains-twenty-earlier-versions",
+        "files-empty-metadata-patch-preserves-record",
+        "files-human-description-filter-excludes-cleared"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -29712,16 +29731,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Add a unique description, search for its term, and clear the description.",
       "expected": "Clearing an existing description removes the description-only search hit and keeps the file identity and name.",
-      "readback": "The independent reader first found the file, then found no hit after clearing the description. The file ID and name were retained.",
+      "readback": "Live run on main (launcher-qa14514-http-files): the reader's search for a unique term found nothing before the writer set a description containing it, found exactly the file afterwards, and found nothing after PATCH description null. The reader reopened the same file ID with the original name and a null description.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-metadata-clear/journey.mjs",
-        "line": 114
+        "path": "qa/http-files/qa14514/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Clearing an existing description removes the description-only search hit and keeps the file identity and name."
-      ]
+      ],
+      "suite": "launcher-qa14514-http-files"
     },
     {
       "id": "files-content-history-retains-twenty-earlier-versions",
@@ -29731,16 +29751,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Replace a synthetic file 21 times and independently reopen its history and download.",
       "expected": "After 21 replacements, version 22 is current, versions 21 through 2 remain, and version 1 has aged out.",
-      "readback": "The history contained versions 22 through 2, newest first. Only version 22 was current and its bytes matched.",
+      "readback": "Live run on main (launcher-qa14514-http-files): 21 replacements answered versions 2 through 22 with the same file ID. The reader's history listed versions 22 through 2 newest first with matching SHA-256 values, only version 22 current and version 1 gone; the reader's file showed version 22 and the reader's browser download returned the version 22 bytes.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-retention/journey.mjs",
-        "line": 103
+        "path": "qa/http-files/qa14514/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After 21 replacements, version 22 is current, versions 21 through 2 remain, and version 1 has aged out."
-      ]
+      ],
+      "suite": "launcher-qa14514-http-files"
     },
     {
       "id": "files-cursor-walks-inventory-with-stable-total",
@@ -29810,16 +29831,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Send an empty metadata patch, then submit a valid description edit.",
       "expected": "An empty PATCH returns 400 bad_request without changing a file. A subsequent nonempty metadata edit is independently readable.",
-      "readback": "The empty PATCH returned 400 bad_request and readback was unchanged. The valid follow-up succeeded with the same file ID.",
+      "readback": "Live run on main (launcher-qa14514-http-files): an empty PATCH answered 400 bad_request and the reader's readback of name, description, category, version, hash and update time was unchanged. The following description edit answered 200 and the reader read the new description on the same file ID and name.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-metadata-validation/journey.mjs",
-        "line": 113
+        "path": "qa/http-files/qa14514/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An empty PATCH returns 400 bad_request without changing a file. A subsequent nonempty metadata edit is independently readable."
-      ]
+      ],
+      "suite": "launcher-qa14514-http-files"
     },
     {
       "id": "files-human-description-filter-excludes-cleared",
@@ -29829,16 +29851,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Save a manual description, list human-described files, then clear the description.",
       "expected": "A manual description appears under the human filter and clearing it removes the file from that filter while retaining its identity.",
-      "readback": "The file appeared before clearing and was absent from the human filter afterward. Independent detail readback confirmed null description and the same ID.",
+      "readback": "Live run on main (launcher-qa14514-http-files): after the writer saved a manual description, the reader's description_source=human filter listed exactly the file. After PATCH description null the filter no longer listed it, an unfiltered search still found it, and the reader reopened the same ID and name with a null description.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/file-catalog-fields/journey.mjs",
-        "line": 108
+        "path": "qa/http-files/qa14514/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A manual description appears under the human filter and clearing it removes the file from that filter while retaining its identity."
-      ]
+      ],
+      "suite": "launcher-qa14514-http-files"
     },
     {
       "id": "files-list-limit-boundary-rejects-over-maximum",

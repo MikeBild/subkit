@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 239 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 243 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -258,13 +258,13 @@
 | [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | automated |
 | [files-category-edit-retains-existing-description](files-category-edit-retains-existing-description.md) | Update file category without losing the previously stored description. | automated |
 | [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | automated |
-| [files-clear-description-removes-search-match](files-clear-description-removes-search-match.md) | Remove a file description and verify a term present only there no longer returns the file. | spec only |
-| [files-content-history-retains-twenty-earlier-versions](files-content-history-retains-twenty-earlier-versions.md) | Replace a file across the history retention boundary and independently read the twenty latest earlier versions. | spec only |
+| [files-clear-description-removes-search-match](files-clear-description-removes-search-match.md) | Remove a file description and verify a term present only there no longer returns the file. | automated |
+| [files-content-history-retains-twenty-earlier-versions](files-content-history-retains-twenty-earlier-versions.md) | Replace a file across the history retention boundary and independently read the twenty latest earlier versions. | automated |
 | [files-cursor-walks-inventory-with-stable-total](files-cursor-walks-inventory-with-stable-total.md) | Traverse separate newest-first pages and verify that the total stays stable and every file appears once. | automated |
 | [files-delete-removes-version-history](files-delete-removes-version-history.md) | After a file is deleted, its version history returns not_found, while the history of an unrelated file remains accessible. | automated |
 | [files-duplicate-replacement-retains-both-originals](files-duplicate-replacement-retains-both-originals.md) | Reject replacement using another file's bytes and preserve both files, then accept distinct replacement bytes. | automated |
-| [files-empty-metadata-patch-preserves-record](files-empty-metadata-patch-preserves-record.md) | Reject an empty file metadata patch and verify a later valid change succeeds. | spec only |
-| [files-human-description-filter-excludes-cleared](files-human-description-filter-excludes-cleared.md) | Show a human-authored description in the human filter and remove the entry from that filter after clearing it. | spec only |
+| [files-empty-metadata-patch-preserves-record](files-empty-metadata-patch-preserves-record.md) | Reject an empty file metadata patch and verify a later valid change succeeds. | automated |
+| [files-human-description-filter-excludes-cleared](files-human-description-filter-excludes-cleared.md) | Show a human-authored description in the human filter and remove the entry from that filter after clearing it. | automated |
 | [files-list-limit-boundary-rejects-over-maximum](files-list-limit-boundary-rejects-over-maximum.md) | Accept the maximum page limit and reject a limit over the maximum without altering stored records. | automated |
 | [files-missing-version-restore-preserves-current](files-missing-version-restore-preserves-current.md) | Reject restoring a missing version, retain the current version, and allow restoration of a known historical version. | automated |
 | [files-mixed-invalid-metadata-patch-is-atomic](files-mixed-invalid-metadata-patch-is-atomic.md) | Reject a mixed file patch containing a blank filename without saving its otherwise valid description. | automated |
