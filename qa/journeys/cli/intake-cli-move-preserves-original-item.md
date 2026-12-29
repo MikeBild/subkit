@@ -2,15 +2,15 @@
 
 CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Einen Intake-Eintrag unter Beibehaltung des Originals umsortieren  
-**Who:** Workspace-Mitglied  
-**Given:** Signierte v12.1.6 auf Managed Linux. Zwei getrennte synthetische Workspaces mit jeweils zwei echten Mitgliedern und frischen CLI-/HTTP-Lesevorgängen.  
-**When:** Einen ausgewählten Eintrag im Terminal verschieben und in beiden Kategorien aus einer anderen Sitzung lesen.  
-**Read back through:** CLI und HTTP  
-**Status:** spec only, waiting for a harness
+**Goal:** Re-sort an intake item while keeping its original  
+**Who:** Workspace member  
+**Given:** Signed v12.1.6 on Managed Linux. Two separate synthetic workspaces, each with two real members and fresh CLI/HTTP reads.  
+**When:** Move a selected item in the terminal and read both categories from a different session.  
+**Read back through:** CLI and HTTP  
+**Status:** automated · suite `launcher-qa14507-cli`
 
 **Then (acceptance criteria):**
 
-1. Der ausgewählte Eintrag erscheint unter derselben ID mit unverändertem Titel und Original in der Zielkategorie. Der Nachbareintrag bleibt am bisherigen Ort.
+1. The selected item appears in the target category under the same ID with its title and original unchanged. The neighbouring item stays where it was.
 
-Harness: [`qa/exploratory/intake-cli-recovery/journey.mjs`](../../../qa/exploratory/intake-cli-recovery/journey.mjs)
+Harness: [`qa/cli/qa14507/cases.mjs`](../../../qa/cli/qa14507/cases.mjs)

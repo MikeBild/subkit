@@ -2,15 +2,15 @@
 
 CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Persönliches Intake-Projekt im Terminal ohne Filter öffnen  
-**Who:** Workspace-Mitglied  
-**Given:** Signierte v12.1.6 auf Managed Linux. Zwei getrennte synthetische Workspaces mit jeweils zwei echten Mitgliedern und frischen CLI-/HTTP-Lesevorgängen.  
-**When:** Persönliche Standardeinstellungen beider Mitglieder setzen, CLI-Liste ohne Kategorie und unabhängige HTTP-Leseproben vergleichen.  
-**Read back through:** CLI und HTTP  
-**Status:** spec only, waiting for a harness
+**Goal:** Open your personal intake category in the terminal without a filter  
+**Who:** Workspace member  
+**Given:** Signed v12.1.6 on Managed Linux. Two separate synthetic workspaces, each with two real members and fresh CLI/HTTP reads.  
+**When:** Set the personal defaults of both members, then compare the CLI list without a category against independent HTTP read probes.  
+**Read back through:** CLI and HTTP  
+**Status:** automated · suite `launcher-qa14507-cli`
 
 **Then (acceptance criteria):**
 
-1. Die geänderte persönliche Standardkategorie bestimmt die ungefilterte Intake-CLI-Liste. Die Einstellung einer zweiten Person bleibt erhalten.
+1. The changed personal default category determines the unfiltered intake CLI list. A second person's setting stays intact.
 
-Harness: [`qa/exploratory/intake-cli-recovery/journey.mjs`](../../../qa/exploratory/intake-cli-recovery/journey.mjs)
+Harness: [`qa/cli/qa14507/cases.mjs`](../../../qa/cli/qa14507/cases.mjs)

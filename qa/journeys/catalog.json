@@ -7167,6 +7167,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14507-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14507/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "intake-cli-default-selects-personal-category",
+        "intake-cli-move-preserves-original-item"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14502-mcp": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -9821,40 +9838,42 @@
     {
       "id": "intake-cli-default-selects-personal-category",
       "surface": "cli",
-      "persona": "Workspace-Mitglied",
-      "goal": "Persönliches Intake-Projekt im Terminal ohne Filter öffnen",
-      "given": "Signierte v12.1.6 auf Managed Linux. Zwei getrennte synthetische Workspaces mit jeweils zwei echten Mitgliedern und frischen CLI-/HTTP-Lesevorgängen.",
-      "action": "Persönliche Standardeinstellungen beider Mitglieder setzen, CLI-Liste ohne Kategorie und unabhängige HTTP-Leseproben vergleichen.",
-      "expected": "Die geänderte persönliche Standardkategorie bestimmt die ungefilterte Intake-CLI-Liste. Die Einstellung einer zweiten Person bleibt erhalten.",
-      "readback": "[{\"id\": \"independent-readback\", \"status\": \"passed\", \"actual\": {\"baseline\": {\"category\": \"inbox\", \"can_collect\": true}, \"authorDefault\": {\"category\": \"release-research\", \"can_collect\": true}, \"peerDefault\": {\"category\": \"release-operations\", \"can_collect\": true}, \"collectorItems\": [\"49a645e9-86fb-42c7-8047-e5c0ca72e690\"], \"peerItems\": [\"b32915c5-d01e-41b4-91cb-686a52f22591\"], \"chosenId\": \"49a645e9-86fb-42c7-8047-e5c0ca72e690\", \"peerId\": \"b32915c5-d01e-41b4-91cb-686a52f22591\", \"independentChosen\": [\"49a645e9-86fb-42c7-8047-e5c0ca72e690\"], \"independentPeer\": [\"b32915c5-d01e-41b4-91cb-686a52f22591\"]}, \"commands\": [{\"actor\": \"3fea34fb-625e-4ff1-ae",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace member",
+      "goal": "Open your personal intake category in the terminal without a filter",
+      "given": "Signed v12.1.6 on Managed Linux. Two separate synthetic workspaces, each with two real members and fresh CLI/HTTP reads.",
+      "action": "Set the personal defaults of both members, then compare the CLI list without a category against independent HTTP read probes.",
+      "expected": "The changed personal default category determines the unfiltered intake CLI list. A second person's setting stays intact.",
+      "readback": "Live run on main (launcher-qa14507-cli) in two separate server-mode workspaces with the same category names: the collector's starting default was inbox and held an item of its own. After the peer set release-operations and the collector set release-research through intake default, each member's intake list --json without a category named their own default and held exactly their own item. Each member's GET /v1/intake/default-category answered their own default, and the owner's HTTP reads of both categories held exactly the expected item. No item of one workspace appeared in the other.",
+      "channel": "CLI and HTTP",
       "source": {
-        "path": "qa/exploratory/intake-cli-recovery/journey.mjs",
-        "line": 91
+        "path": "qa/cli/qa14507/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die geänderte persönliche Standardkategorie bestimmt die ungefilterte Intake-CLI-Liste. Die Einstellung einer zweiten Person bleibt erhalten."
-      ]
+        "The changed personal default category determines the unfiltered intake CLI list. A second person's setting stays intact."
+      ],
+      "suite": "launcher-qa14507-cli"
     },
     {
       "id": "intake-cli-move-preserves-original-item",
       "surface": "cli",
-      "persona": "Workspace-Mitglied",
-      "goal": "Einen Intake-Eintrag unter Beibehaltung des Originals umsortieren",
-      "given": "Signierte v12.1.6 auf Managed Linux. Zwei getrennte synthetische Workspaces mit jeweils zwei echten Mitgliedern und frischen CLI-/HTTP-Lesevorgängen.",
-      "action": "Einen ausgewählten Eintrag im Terminal verschieben und in beiden Kategorien aus einer anderen Sitzung lesen.",
-      "expected": "Der ausgewählte Eintrag erscheint unter derselben ID mit unverändertem Titel und Original in der Zielkategorie. Der Nachbareintrag bleibt am bisherigen Ort.",
-      "readback": "[{\"id\": \"independent-readback\", \"status\": \"passed\", \"actual\": {\"before\": {\"id\": \"042048ed-bb79-4243-b7fa-e6d3c6bd9113\", \"version\": 1, \"category\": \"untriaged-project\", \"title\": \"Move original comparison\", \"original\": {\"body\": \"Synthetic original Move original comparison\", \"title\": \"Move original comparison\", \"origin\": \"note\", \"captured_at\": \"2026-11-26T17:52:08.601Z\"}, \"state\": \"collected\", \"admittedTarget\": null, \"collectedBy\": {\"kind\": \"user\", \"id\": \"039a35e0-6400-4f1f-a7cd-aab6b0d5e7b8\"}}, \"after\": {\"id\": \"042048ed-bb79-4243-b7fa-e6d3c6bd9113\", \"version\": 2, \"category\": \"reviewed-project\", \"title\": \"Move original comparison\", \"original\": {\"",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace member",
+      "goal": "Re-sort an intake item while keeping its original",
+      "given": "Signed v12.1.6 on Managed Linux. Two separate synthetic workspaces, each with two real members and fresh CLI/HTTP reads.",
+      "action": "Move a selected item in the terminal and read both categories from a different session.",
+      "expected": "The selected item appears in the target category under the same ID with its title and original unchanged. The neighbouring item stays where it was.",
+      "readback": "Live run on main (launcher-qa14507-cli) in two separate server-mode workspaces: after the collector's intake move --item <id> --category reviewed-project --json, the owner's HTTP read found the same ID with its title and original snapshot unchanged in reviewed-project. The peer's signed CLI and the owner's HTTP reads listed only the moved item in reviewed-project and only the neighbouring item, unchanged at version 1, in untriaged-project. No item of one workspace appeared in the other.",
+      "channel": "CLI and HTTP",
       "source": {
-        "path": "qa/exploratory/intake-cli-recovery/journey.mjs",
-        "line": 115
+        "path": "qa/cli/qa14507/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Der ausgewählte Eintrag erscheint unter derselben ID mit unverändertem Titel und Original in der Zielkategorie. Der Nachbareintrag bleibt am bisherigen Ort."
-      ]
+        "The selected item appears in the target category under the same ID with its title and original unchanged. The neighbouring item stays where it was."
+      ],
+      "suite": "launcher-qa14507-cli"
     },
     {
       "id": "integration-google-chat-retry-request-id-keeps-one-message",

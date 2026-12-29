@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 129 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 131 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -134,8 +134,8 @@
 | [http-execution-stats-local-calendar-date-crosses-utc-midnight](http-execution-stats-local-calendar-date-crosses-utc-midnight.md) | Place a run under its correct local calendar date when that date differs from UTC. | automated |
 | [http-execution-stats-status-selector-reconciles-terminal-runs](http-execution-stats-status-selector-reconciles-terminal-runs.md) | Isolate a terminal outcome in execution statistics without counting runs with the opposite outcome. | automated |
 | [intake-cli-collected-list-drops-discarded-item](intake-cli-collected-list-drops-discarded-item.md) | After an item is discarded, show only still-collected items in the signed CLI and verify the discarded item independently. | automated |
-| [intake-cli-default-selects-personal-category](intake-cli-default-selects-personal-category.md) | Persönliches Intake-Projekt im Terminal ohne Filter öffnen | spec only |
-| [intake-cli-move-preserves-original-item](intake-cli-move-preserves-original-item.md) | Einen Intake-Eintrag unter Beibehaltung des Originals umsortieren | spec only |
+| [intake-cli-default-selects-personal-category](intake-cli-default-selects-personal-category.md) | Open your personal intake category in the terminal without a filter | automated |
+| [intake-cli-move-preserves-original-item](intake-cli-move-preserves-original-item.md) | Re-sort an intake item while keeping its original | automated |
 | [integration-google-chat-retry-request-id-keeps-one-message](integration-google-chat-retry-request-id-keeps-one-message.md) | Retry a Google Chat send using the same provider request ID | spec only |
 | [integration-google-chat-strict-reply-fails-without-new-thread](integration-google-chat-strict-reply-fails-without-new-thread.md) | Refuse a strict Google Chat reply to a missing thread without opening another thread | spec only |
 | [integration-outbound-delete-ends-delivery-keeps-sibling](integration-outbound-delete-ends-delivery-keeps-sibling.md) | Stop one outbound subscription while keeping its sibling active | spec only |
