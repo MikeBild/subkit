@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 327 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 329 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -39,8 +39,8 @@
 | [chat-composer-keeps-private-handoff-with-its-owner](chat-composer-keeps-private-handoff-with-its-owner.md) | Keep a waiting chat attachment private and claim it yourself | automated |
 | [chat-composer-reject-stale-selection-atomically](chat-composer-reject-stale-selection-atomically.md) | Refuse an outdated selection completely and correct it | automated |
 | [chat-composer-rejects-oversized-attachment-without-creating-file](chat-composer-rejects-oversized-attachment-without-creating-file.md) | Refuse an oversized chat attachment without a partial effect | automated |
-| [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Nur ausgewählte bereitgestellte Datei entfernen | spec only |
-| [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Wieder bereitgestellte Datei ohne Duplikat verlängern | spec only |
+| [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Remove only the selected staged file | automated |
+| [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Renew a restaged file without a duplicate | automated |
 | [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | spec only |
 | [chat-web-watcher-tesla-financing-scheduled-in-three-turns](chat-web-watcher-tesla-financing-scheduled-in-three-turns.md) | Turn a daily Tesla 0% financing question into a saved, scheduled watcher without supplying contracts | spec only |
 | [chat-web-watcher-hymer-listings-scheduled-in-three-turns](chat-web-watcher-hymer-listings-scheduled-in-three-turns.md) | Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once | spec only |

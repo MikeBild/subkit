@@ -6966,6 +6966,30 @@
         "chat-composer-rejects-oversized-attachment-without-creating-file"
       ]
     },
+    "launcher-qa14511-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14511/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-composer-remove-one-pending-entry-without-deleting-original",
+        "chat-composer-restage-renews-without-duplicate"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -12166,40 +12190,42 @@
     {
       "id": "chat-composer-remove-one-pending-entry-without-deleting-original",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Nur ausgewählte bereitgestellte Datei entfernen",
+      "persona": "Workspace member",
+      "goal": "Remove only the selected staged file",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Einen von zwei ausstehenden Einträgen im Cockpit entfernen.",
-      "expected": "Der andere bleibt ausstehend und beide Originaldateien bleiben lesbar.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: 204, nur keep.txt blieb ausstehend, beide Originaldownloads stimmten.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Remove one of two pending entries in the Cockpit.",
+      "expected": "The other entry stays pending and both original files remain readable.",
+      "readback": "Launcher run on main@ca408ef4d471 (launcher-qa14511-cockpit): keep.txt and discard.txt were staged over HTTP (201) and the open Cockpit composer offered both. The click on the remove button of the discard.txt chip sent the Cockpit's DELETE of that entry (204) and the composer kept offering only keep.txt. The member's second key listed exactly the keep.txt entry, both original files were still in the member's files and downloaded with identical sha256, and a fresh Cockpit session offered only keep.txt.",
+      "channel": "Cockpit and the public HTTP read",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14511/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Der andere bleibt ausstehend und beide Originaldateien bleiben lesbar."
-      ]
+        "The other entry stays pending and both original files remain readable."
+      ],
+      "suite": "launcher-qa14511-cockpit"
     },
     {
       "id": "chat-composer-restage-renews-without-duplicate",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Wieder bereitgestellte Datei ohne Duplikat verlängern",
+      "persona": "Workspace member",
+      "goal": "Renew a restaged file without a duplicate",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Eine bereits übernommene Datei erneut und nochmals bereitstellen.",
-      "expected": "Ausstehende Datei bleibt eindeutig und die Frist wird verlängert.",
-      "readback": "Bulk retest on v13.4.0 (runner suite chat-composer, attempt 20261127T223204Z-63369a74): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite chat-composer, attempt 20261127T143015Z-52c13b5d): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite chat-composer, attempt 20261127T072343Z-ae8d9cb8): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite chat-composer, attempt 20261126T103512Z-956e461c): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite chat-composer, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions composer-readback. Reviewed readback: Zwei Stages mit identischer Datei- und Pending-ID, spätere Frist, ursprüngliche Gesprächsanlage intakt.",
-      "channel": "Cockpit und öffentliche HTTP-Lesung",
+      "action": "Stage a file that has already been claimed again, and then once more.",
+      "expected": "The pending file stays unique (no duplicate pending entry) and its expiry is extended.",
+      "readback": "Launcher run on main@ca408ef4d471 (launcher-qa14511-cockpit): reusable.txt was staged (201) and claimed into a new conversation (200), leaving the composer empty. Staging the same file id again and 1.5 seconds later once more both answered 201 with the same file and the same pending id; the expiry moved 1.5 seconds later and lay 24 hours after the second stage. The member's second key listed exactly one pending entry with the renewed expiry, the conversation still held exactly the file with identical sha256, and a fresh Cockpit session offered one reusable.txt chip.",
+      "channel": "Cockpit and the public HTTP read",
       "source": {
-        "path": "qa/exploratory/chat-composer-handoff/cases.mjs",
+        "path": "qa/cockpit/qa14511/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Ausstehende Datei bleibt eindeutig und die Frist wird verlängert."
-      ]
+        "The pending file stays unique (no duplicate pending entry) and its expiry is extended."
+      ],
+      "suite": "launcher-qa14511-cockpit"
     },
     {
       "id": "chat-first-draft-saved-automatically-before-final-run",

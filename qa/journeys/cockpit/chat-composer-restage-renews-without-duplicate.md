@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Wieder bereitgestellte Datei ohne Duplikat verlängern  
-**Who:** Workspace-Mitglied  
+**Goal:** Renew a restaged file without a duplicate  
+**Who:** Workspace member  
 **Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
-**When:** Eine bereits übernommene Datei erneut und nochmals bereitstellen.  
-**Read back through:** Cockpit und öffentliche HTTP-Lesung  
-**Status:** spec only, waiting for a harness
+**When:** Stage a file that has already been claimed again, and then once more.  
+**Read back through:** Cockpit and the public HTTP read  
+**Status:** automated · suite `launcher-qa14511-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Ausstehende Datei bleibt eindeutig und die Frist wird verlängert.
+1. The pending file stays unique (no duplicate pending entry) and its expiry is extended.
 
-Harness: [`qa/exploratory/chat-composer-handoff/cases.mjs`](../../../qa/exploratory/chat-composer-handoff/cases.mjs)
+Harness: [`qa/cockpit/qa14511/journey.mjs`](../../../qa/cockpit/qa14511/journey.mjs)
