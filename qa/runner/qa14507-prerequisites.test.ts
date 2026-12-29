@@ -3,7 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const ids = ["intake-cli-default-selects-personal-category", "intake-cli-move-preserves-original-item"];
+const ids = [
+  "intake-cli-default-selects-personal-category",
+  "intake-cli-move-preserves-original-item",
+];
 const storage = {
   QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT: "http://127.0.0.1:9000",
   QA_EXTERNAL_OBJECT_STORAGE_BUCKET: "synthetic",
@@ -96,14 +99,18 @@ test("Edge: a refused comparison database blocks both journeys, which need two w
       QA_COMPARISON_UNAVAILABLE: "A second isolated workspace is unavailable: synthetic refusal.",
     };
     delete env.QA_COMPARISON_BASE;
-    const child = Bun.spawn(["node", "qa/cli/qa14507/journey.mjs"], { env, stdout: "pipe", stderr: "pipe" });
+    const child = Bun.spawn(["node", "qa/cli/qa14507/journey.mjs"], {
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const [status, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
     expect(status, stderr).toBe(0);
     const attempt = JSON.parse(await readFile(join(dir, "attempt.json"), "utf8"));
     expect(attempt.verdict_before_log_check).toBe("blocked");
-    expect(attempt.attempts.map((row: { id: string; status: string }) => [row.id, row.status])).toEqual(
-      ids.map((id) => [id, "blocked"]),
-    );
+    expect(
+      attempt.attempts.map((row: { id: string; status: string }) => [row.id, row.status]),
+    ).toEqual(ids.map((id) => [id, "blocked"]));
     for (const row of attempt.attempts) expect(row.reason).toContain("second isolated workspace");
     expect(attempt.http).toEqual([]);
   } finally {
