@@ -65,6 +65,7 @@ export interface DomainTransformStep extends DomainStepBase {
   kind: "transform";
   expression?: string | undefined;
   input_from?: string | undefined;
+  file?: { source: string } | undefined;
   language?:
     | "javascript"
     | "readability"

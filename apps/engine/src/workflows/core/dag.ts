@@ -105,6 +105,10 @@ function collectStepReferences(
     }
   }
 
+  if (step.kind === "transform" && typeof step.file?.source === "string") {
+    scanString(step.file.source, true);
+  }
+
   if (step.kind === "transform" && typeof step.input_from === "string") {
     const head = step.input_from.split(/[.[]/)[0] ?? "";
     if (head !== step.id) add(head, "transform_input");
