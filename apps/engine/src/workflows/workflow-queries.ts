@@ -179,7 +179,7 @@ export async function listWorkflowSummaries(
     .from(workflows)
     .leftJoin(workflowVersions, eq(workflowVersions.id, workflows.current_version_id))
     .where(and(...tenantConds))
-    .orderBy(desc(workflows.created_at));
+    .orderBy(desc(workflows.created_at), desc(workflows.id));
 
   const toSummary = (r: {
     id: string;
