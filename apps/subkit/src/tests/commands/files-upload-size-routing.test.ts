@@ -356,8 +356,7 @@ describe("bug #1774: sk files upload --no-dedup names an existing file as such",
     }
   });
 
-  // An Engine that already holds the content as FID, or stores it anew.
-  async function upload(size: number, known: boolean, flags: string[]) {
+  async function uploadToEngine(size: number, known: boolean, flags: string[]) {
     const reply = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), {
         status,
@@ -407,7 +406,7 @@ describe("bug #1774: sk files upload --no-dedup names an existing file as such",
     ["inline", 12],
   ] as const) {
     test(`${label}: known content is reported as the existing file in text`, async () => {
-      const { stdout, sentBytes } = await upload(size, true, ["--no-dedup"]);
+      const { stdout, sentBytes } = await uploadToEngine(size, true, ["--no-dedup"]);
       expect(stdout).toStartWith(`already existed  ${FID}`);
       expect(stdout).toContain("bytes transferred and verified");
       expect(stdout).not.toContain("uploaded");
@@ -416,21 +415,25 @@ describe("bug #1774: sk files upload --no-dedup names an existing file as such",
     });
 
     test(`${label}: known content is reported as the existing file in JSON`, async () => {
-      const { stdout } = await upload(size, true, ["--no-dedup", "--json"]);
+      const { stdout } = await uploadToEngine(size, true, ["--no-dedup", "--json"]);
       expect(JSON.parse(stdout)).toMatchObject({ id: FID, dedup: true });
       expect(stdout).not.toContain(SLOT);
     });
 
     test(`${label}: new content is still reported as uploaded`, async () => {
-      expect((await upload(size, false, ["--no-dedup"])).stdout).toStartWith(`uploaded  ${SLOT}`);
-      const { stdout } = await upload(size, false, ["--no-dedup", "--json"]);
+      expect((await uploadToEngine(size, false, ["--no-dedup"])).stdout).toStartWith(
+        `uploaded  ${SLOT}`,
+      );
+      const { stdout } = await uploadToEngine(size, false, ["--no-dedup", "--json"]);
       expect(JSON.parse(stdout)).toMatchObject({ id: SLOT, dedup: false });
     });
   }
 
   test("a plain inline upload of known content keeps its output", async () => {
-    expect((await upload(12, true, [])).stdout).toStartWith(`uploaded  ${FID}`);
-    expect(JSON.parse((await upload(12, true, ["--json"])).stdout)).not.toHaveProperty("dedup");
+    expect((await uploadToEngine(12, true, [])).stdout).toStartWith(`uploaded  ${FID}`);
+    expect(JSON.parse((await uploadToEngine(12, true, ["--json"])).stdout)).not.toHaveProperty(
+      "dedup",
+    );
   });
 
   test("the help text promises a transfer, not a second file", () => {

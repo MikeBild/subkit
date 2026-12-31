@@ -29,7 +29,6 @@ export interface FileWire {
 }
 
 export interface UploadedFileWire extends FileWire {
-  /** True when the content already existed and this is the existing file. */
   dedup?: boolean | undefined;
 }
 
