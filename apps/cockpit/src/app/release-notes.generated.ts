@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "486f97c1412fb5dcb85504768ad430ad13fd8061",
+  "source": "f73bb20cc60e737beacb3ffa30a063e565c4f9f8",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3091,9 +3091,12 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.20.1",
     "notes": [],
-    "highlights": null
+    "highlights": [
+      "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
+      "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
+    ]
   },
   "highlights": {
     "12.1.0": [
