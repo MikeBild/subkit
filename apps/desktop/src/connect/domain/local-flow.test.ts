@@ -149,6 +149,21 @@ describe("choosing to run SubKit only on this Mac", () => {
     expect(run(failed, { type: "LocalRetry" }).effects).toEqual([{ kind: "localBegin" }]);
     expect(run(received(opened()), { type: "LocalRetry" }).effects).toEqual([]);
   });
+
+  test("a setup that failed on the last step can be finished again", () => {
+    const input = { name: "Anna", ai: null };
+    const atName = run(opened(), { type: "LocalNext" }).state;
+    const finished = run(atName, { type: "LocalFinish", input }).state;
+    const failed = run(received(finished, { error: "failed" }), { type: "LocalFinish", input });
+    expect(failed.effects).toEqual([{ kind: "localFinish", input }]);
+    expect(viewOf(failed.state)?.screen).toMatchObject({ step: 2 });
+    const starting = received(INITIAL_STATE, {
+      configured: true,
+      attention: true,
+      error: "failed",
+    });
+    expect(run(starting, { type: "LocalFinish", input }).effects).toEqual([]);
+  });
 });
 
 describe("a local workspace that is starting", () => {

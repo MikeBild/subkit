@@ -308,14 +308,14 @@ describe("tasks/service observing runs", () => {
       state: "sleeping",
       sleep_reason: "provider_throttled",
       next_check_at: run.deadline_at,
-      no_progress_count: 2,
+      no_progress_count: 1,
     });
     const woken = await resumeTaskRun(
       { tenant_id: w.tenant_id, task_run_id: run.id },
       ctx.db,
       deps,
     );
-    expect(woken).toMatchObject({ resumed: true, run: { state: "running", no_progress_count: 2 } });
+    expect(woken).toMatchObject({ resumed: true, run: { state: "running", no_progress_count: 1 } });
     const checked = await observe({ ...same, requested_check_at: far });
     expect(checked.run).toMatchObject({
       state: "sleeping",

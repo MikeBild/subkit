@@ -242,6 +242,7 @@ export const chatEn = {
   "chat.cause.provider_overloaded": "The AI provider is overloaded right now.",
   "chat.cause.tool_schema_invalid": "A tool input schema is incompatible with the AI provider.",
   "chat.cause.provider_unreachable": "The AI provider could not be reached.",
+  "chat.cause.provider_refused": "The AI provider refused the request.",
   "chat.cause.model_unsupported": "The selected AI model does not support this request.",
   "chat.cause.provider_context_too_large": "The conversation is too long for the model.",
   "chat.cause.spend_limit_reached": "This month’s AI budget is reached.",
@@ -931,6 +932,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.cause.tool_schema_invalid":
     "Ein Tool-Eingabeschema ist mit dem KI-Anbieter nicht kompatibel.",
   "chat.cause.provider_unreachable": "Der KI-Anbieter war nicht erreichbar.",
+  "chat.cause.provider_refused": "Der KI-Anbieter hat die Anfrage abgelehnt.",
   "chat.cause.model_unsupported": "Das gewählte KI-Modell unterstützt diese Anfrage nicht.",
   "chat.cause.provider_context_too_large": "Die Unterhaltung ist zu lang für das Modell.",
   "chat.cause.spend_limit_reached": "Das KI-Budget dieses Monats ist erreicht.",

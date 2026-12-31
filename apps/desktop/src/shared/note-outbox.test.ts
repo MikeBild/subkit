@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  dropOwners,
   EMPTY_OUTBOX,
+  endedOwners,
   enqueueNote,
-  keepOwners,
   noteDelivered,
   outboxOwner,
   parseOutbox,
-  signedInOwners,
   waitingFor,
 } from "./note-outbox.ts";
 import {
@@ -91,11 +91,13 @@ describe("bug #1621: a waiting note belongs to the sign-in that captured it", ()
     const data = signedIn(emptyStore(), "installation-a", "/a");
     const owner = outboxOwner(activeProfile(data)) ?? "";
     const outbox = enqueueNote(EMPTY_OUTBOX, owner, note("one", "r-1"));
-    expect(keepOwners(outbox, signedInOwners(data))).toBe(outbox);
+    const left = (after: typeof data) => dropOwners(outbox, endedOwners(data, after));
+    expect(left(data)).toBe(outbox);
+    expect(dropOwners(outbox, endedOwners(emptyStore(), emptyStore()))).toBe(outbox);
     const profileId = activeProfile(data)?.id ?? "";
-    expect(keepOwners(outbox, signedInOwners(signOutProfile(data, profileId)))).toEqual([]);
-    expect(keepOwners(outbox, signedInOwners(removeProfile(data, profileId)))).toEqual([]);
+    expect(left(signOutProfile(data, profileId))).toEqual([]);
+    expect(left(removeProfile(data, profileId))).toEqual([]);
     const again = signedIn(removeProfile(data, profileId), "installation-b", "/b");
-    expect(keepOwners(outbox, signedInOwners(again))).toEqual([]);
+    expect(left(again)).toEqual([]);
   });
 });

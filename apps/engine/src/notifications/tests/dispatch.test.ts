@@ -80,7 +80,7 @@ describe("notifications: dispatchEvent", () => {
     const sent = adapter.sends[0];
     expect(sent?.channel_id).toBe("C_ONCALL");
     expect(sent?.workspace_id).toBe("W_DISPATCH");
-    expect(sent?.text ?? "").toContain("execution.failed");
+    expect(sent?.text ?? "").toStartWith("A run failed");
     const deliveryRows = await ctx.db
       .select()
       .from(notificationDeliveries)

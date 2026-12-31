@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { CardElement } from "chat";
 import { eq } from "drizzle-orm";
-import { SLACK_DECISION_COPY } from "../../chat/public/decision-copy.ts";
+import { SLACK_DECISION_COPY, slackDecisionCopy } from "../../chat/public/decision-copy.ts";
 import {
   conversationElicitations,
   conversations,
@@ -54,7 +54,7 @@ beforeEach(() => {
 
 async function heldRun(
   withApproval: boolean,
-): Promise<{ task_run_id: string; approval_id: string }> {
+): Promise<{ task_run_id: string; task_id: string; approval_id: string }> {
   const tenant_id = ctx.tenant_id;
   const [task] = await ctx.db
     .insert(tasks)
@@ -126,15 +126,15 @@ async function heldRun(
     })
     .returning();
   if (!run) throw new Error("seed run");
-  return { task_run_id: run.id, approval_id };
+  return { task_run_id: run.id, task_id: task.id, approval_id };
 }
 
-function waitingEvent(task_run_id: string) {
+function waitingEvent(task_run_id: string, task_id = nextId()) {
   return {
     tenant_id: ctx.tenant_id,
     type: "task_run.waiting",
     severity: "warn" as const,
-    payload: { task_run_id, task_id: nextId(), trigger: "manual", waiting_reason: "approval" },
+    payload: { task_run_id, task_id, trigger: "manual", waiting_reason: "approval" },
   };
 }
 
@@ -170,7 +170,7 @@ describe("Slack decision card on notifications", () => {
   }, 60_000);
 
   test("dispatch attaches the card to the Slack delivery and keeps the text fallback", async () => {
-    const { task_run_id, approval_id } = await heldRun(true);
+    const { task_run_id, task_id, approval_id } = await heldRun(true);
     await ctx.db.insert(notificationRules).values({
       tenant_id: ctx.tenant_id,
       name: "held-runs",
@@ -182,10 +182,12 @@ describe("Slack decision card on notifications", () => {
     const adapter = new FakeAdapter();
     const result = await dispatchEvent(
       { db: ctx.db, resolveAdapter: () => adapter },
-      waitingEvent(task_run_id),
+      waitingEvent(task_run_id, task_id),
     );
     expect(result.delivered).toBe(1);
-    expect(adapter.sends[0]?.text).toContain("task_run.waiting");
+    expect(adapter.sends[0]?.text).toStartWith(
+      slackDecisionCopy("de").heldRunTitle("Weekly report"),
+    );
     expect(actionIds(adapter.sends[0]?.card)).toContain(
       `sk_decide:approve:tool_approval:${approval_id}`,
     );

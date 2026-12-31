@@ -310,9 +310,17 @@ describe("personal notes stay with their person", () => {
       archive_reason: "superseded",
       text: "Prefers answers in short bullet points.",
     });
-    expect(
-      (await callNotes(suite, "POST", `/${noteId}/restore`, suite.memberHeaders)).body.code,
-    ).toBe("address_taken");
+    const back = await callNotes(suite, "POST", `/${noteId}/restore`, suite.memberHeaders);
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({
+      id: noteId,
+      text: "Prefers answers in short bullet points.",
+    });
+    const corrected = await callNotes(suite, "GET", `/${nextId}`, suite.memberHeaders);
+    expect(corrected.body).toMatchObject({ archive_reason: "superseded" });
+    const again = await callNotes(suite, "POST", `/${nextId}/restore`, suite.memberHeaders);
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ id: nextId, text: "Prefers numbered lists." });
 
     const exported = await callNotes(suite, "POST", "/export", suite.memberHeaders, {
       labels: { ...DEFAULT_EXPORT_LABELS, title: "Notes of mine" },

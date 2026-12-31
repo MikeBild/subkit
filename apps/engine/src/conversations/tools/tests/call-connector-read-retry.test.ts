@@ -205,7 +205,7 @@ describe("call_connector never repeats what may change something", () => {
 });
 
 describe("call_connector returns the refusal when a retry would not help", () => {
-  test.each([400, 401, 403, 404, 500, 502, 504])("status %p is not retried", async (status) => {
+  test.each([400, 401, 403, 404, 500])("status %p is not retried", async (status) => {
     const id = await seed(`retry-status-${status}`);
     const api = upstream({ status }, { status: 200 });
     await withSelfHostedDriverFetchForTests(api.fetchImpl, () =>

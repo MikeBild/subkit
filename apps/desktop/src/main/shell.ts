@@ -6,7 +6,7 @@ import { parseDeepLink } from "../shared/deep-link.ts";
 import type { DropVia } from "../shared/drop-model.ts";
 import { type Locale, resolveLocale } from "../shared/i18n.ts";
 import type { ConnectView } from "../shared/ipc.ts";
-import { outboxOwner, signedInOwners } from "../shared/note-outbox.ts";
+import { endedOwners, outboxOwner } from "../shared/note-outbox.ts";
 import { completeStep } from "../shared/onboarding.ts";
 import {
   activeProfile,
@@ -52,7 +52,7 @@ export class Shell implements ShellCore {
   readonly store = new ProfileStore(
     join(USER_DATA, "profiles.json"),
     (error) => this.record("store", error),
-    (data) => this.shellUi.keepNotesOf(signedInOwners(data)),
+    (before, after) => this.shellUi.discardNotesOf(endedOwners(before, after)),
   );
   private readonly vault = new SecretVault(join(USER_DATA, "device-vault.json"));
   private readonly outbox = new NoteOutboxFile(join(USER_DATA, "quick-notes.json"));
@@ -178,7 +178,6 @@ export class Shell implements ShellCore {
   start(initialLink: string | null, hidden: boolean): void {
     this.store.load();
     this.outbox.load();
-    this.shellUi.keepNotesOf(signedInOwners(this.store.data));
     this.device.load();
     this.store.update(dropPendingProfiles);
     const roots = [

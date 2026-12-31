@@ -16,6 +16,7 @@ import { askUserTextTool } from "./ask-user/text.ts";
 import { authenticateOAuthTool } from "./authenticate-oauth.ts";
 import { authorWorkflowTool } from "./author-workflow.ts";
 import { callConnectorTool } from "./call-connector.ts";
+import { isRetryableRead, type ReadRetryDriver } from "./call-connector-read-retry.ts";
 import { cannotHelpTool } from "./cannot-help.ts";
 import { diagnoseLatestExecutionTool } from "./diagnose-latest-execution.ts";
 import { discoverConnectorEndpointsTool } from "./discover-connector-endpoints.ts";
@@ -328,6 +329,31 @@ export function getTool(name: string): ConversationTool | undefined {
 
 export function listTools(): ConversationTool[] {
   return [...registry.values()];
+}
+
+const READ_DRIVERS: ReadonlySet<string> = new Set(["http", "graphql", "s3"]);
+
+const readsOverHttp = (input: { method?: string }) => isRetryableRead("http", input);
+
+export function toolCallOnlyReads(call: {
+  tool: string;
+  input: unknown;
+  outcome: string | null;
+  driver: string | null;
+}): boolean {
+  if (call.outcome === "denied" || call.outcome === "expired") return true;
+  if (call.tool === "call_connector") {
+    const input = (call.input ?? {}) as { method?: string; body?: unknown; allow_writes?: unknown };
+    if (call.driver === "postgres") return input.allow_writes !== true;
+    if (call.driver === null)
+      return input.allow_writes !== true && input.method !== undefined && readsOverHttp(input);
+    return READ_DRIVERS.has(call.driver) && isRetryableRead(call.driver as ReadRetryDriver, input);
+  }
+  if (call.tool === "load_skill") return true;
+  if (call.tool === "probe_connector")
+    return readsOverHttp((call.input ?? {}) as { method?: string });
+  const category = getTool(call.tool)?.category;
+  return category === "tenant_read" || category === "draft_write";
 }
 
 import { diagnoseWorkflowTool, proposeWorkflowRepairTool } from "./gate-repair.ts";

@@ -36,13 +36,16 @@ function testAnswerActor(actor_id: string | null | undefined, override?: AnswerA
 
 export async function createConversationWithTurn(
   params: svc.CreateConversationParams &
-    Pick<svc.RunConversationTurnParams, "onEvent" | "runtime_context" | "principal"> & {
+    Pick<
+      svc.RunConversationTurnParams,
+      "onEvent" | "runtime_context" | "principal" | "outage_retried"
+    > & {
       answer_actor?: AnswerActor;
     } & AskBeforeWritingOption,
   db: Db,
 ): Promise<svc.ConversationTurnOutcome> {
   const { onEvent, runtime_context, answer_actor, ask_before_writing, ...rest } = params;
-  const { principal: givenPrincipal, ...createParams } = rest;
+  const { principal: givenPrincipal, outage_retried, ...createParams } = rest;
   const principal = ask_before_writing
     ? await personWhoAsksBeforeWriting(db, createParams.tenant_id, createParams.actor_id)
     : givenPrincipal;
@@ -60,6 +63,7 @@ export async function createConversationWithTurn(
         user_message: created.initial_message,
         answer_actor: testAnswerActor(createParams.actor_id, answer_actor),
         user_memory: created.user_memory,
+        ...(outage_retried ? { outage_retried } : {}),
         turn_abort_ctrl: ctrl,
         ...(onEvent ? { onEvent } : {}),
         ...(runtime_context ? { runtime_context } : {}),

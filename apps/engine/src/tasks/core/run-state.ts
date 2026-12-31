@@ -33,6 +33,7 @@ export interface TaskRunObservation {
   result_confirmed_by: string | null;
   result_rejected: boolean;
   result_basis_run_id?: string | null;
+  connector_access_failed?: boolean;
 }
 
 export interface TaskRunProgress {
@@ -147,7 +148,7 @@ export function decideTaskRunState(
   const no_progress_count =
     progressed || observation.human_input_since_last_turn || check
       ? 0
-      : run.no_progress_count + (turn ? 1 : 0);
+      : run.no_progress_count + (turn && !failure?.retry_at ? 1 : 0);
   const counters = {
     turns_used,
     no_progress_count,
@@ -198,7 +199,9 @@ export function decideTaskRunState(
   if (playbook.status === "cancelled")
     return settle("failed", { failure_code: "playbook_cancelled" });
   if ((playbook.status === "prepared" || playbook.awaiting_result_confirmation) && !rejected) {
-    const basis = observation.result_basis_run_id ?? null;
+    const basis = observation.connector_access_failed
+      ? null
+      : (observation.result_basis_run_id ?? null);
     return basis ? settle("completed", { result_basis_run_id: basis }) : settle("result_ready");
   }
   if (observation.pending_elicitation === "question_expired")

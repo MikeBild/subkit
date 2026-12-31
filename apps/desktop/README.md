@@ -278,6 +278,11 @@ The writes use the installation's cookie session and the CSRF token from
   the `enableCookieEncryption` fuse encrypts in packaged builds. `src/main/vault.ts` is the
   device vault: typed items sealed with `safeStorage`, among them the runner keys as system
   items.
+- Local JSON files go through `JsonFile` in `src/main/store.ts`. Only a missing file counts as
+  empty. A corrupt file is kept next to the original as `<name>.kept-<time>-<id>` before the
+  first write, and a file that cannot be read is never written. While `pgdata/PG_VERSION`
+  exists, the local workspace never creates new secrets, and an unknown engine version is backed
+  up before the engine migrates.
 - Packaged builds refuse debugging switches, and the fuses in `electron-builder.base.yml` turn
   off `RunAsNode`, `NODE_OPTIONS` and `--inspect`, load only the integrity-checked `app.asar`
   and take the extra privileges away from `file://` (`grantFileProtocolExtraPrivileges: false`).

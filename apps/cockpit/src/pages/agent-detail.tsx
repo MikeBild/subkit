@@ -18,6 +18,7 @@ import {
   agentTrigger,
   agentUses,
   failureReason,
+  stateWords,
   TaskPage,
   type TaskView,
   taskRunBars,
@@ -131,29 +132,26 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
     const key = failureReason(run);
     return key ? t(key) : undefined;
   };
-  const history: RunHistoryRun[] = list.flatMap((run) => {
-    const outcome = taskRunOutcome(run.state);
-    if (!outcome) return [];
-    return [
-      {
-        id: run.id,
-        when: dateTime(run.created_at),
-        outcome,
-        note: noteFor(run),
-        action:
-          outcome === "fail" ? (
-            <Button
-              data-testid="agent-run-continue"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void navigate({ to: taskRunContinueHref(task, run, words) })}
-            >
-              {t("agc.discuss")}
-            </Button>
-          ) : undefined,
-      },
-    ];
+  const history: RunHistoryRun[] = list.map((run) => {
+    const outcome = taskRunOutcome(run.state) ?? "open";
+    return {
+      id: run.id,
+      when: dateTime(run.created_at),
+      outcome,
+      note: outcome === "open" ? stateWords(run.state, run, words) : noteFor(run),
+      action:
+        outcome === "fail" ? (
+          <Button
+            data-testid="agent-run-continue"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void navigate({ to: taskRunContinueHref(task, run, words) })}
+          >
+            {t("agc.discuss")}
+          </Button>
+        ) : undefined,
+    };
   });
   const canGrant = permissions.includes("task:grant");
   return (

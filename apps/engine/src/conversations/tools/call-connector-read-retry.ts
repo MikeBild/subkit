@@ -1,7 +1,7 @@
 import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { graphqlApprovalOperation } from "../../identity/index.ts";
 
-export const READ_RETRY_STATUSES: ReadonlySet<number> = new Set([429, 503]);
+export const READ_RETRY_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
 export const READ_RETRY_DEFAULT_WAIT_MS = 350;
 export const READ_RETRY_MAX_WAIT_MS = 2000;
 
@@ -35,6 +35,25 @@ export function readRetryDelayMs(
   const asked = retryAfterHeaderMs(header(headers, "retry-after"), nowMs);
   if (asked === null) return READ_RETRY_DEFAULT_WAIT_MS;
   return asked > READ_RETRY_MAX_WAIT_MS ? null : asked;
+}
+
+const DROPPED_CODES: ReadonlySet<string> = new Set([
+  "ECONNRESET",
+  "EPIPE",
+  "UND_ERR_SOCKET",
+  "ConnectionClosed",
+]);
+const DROPPED_TEXT = /\bECONNRESET\b|\bsocket hang up\b|\bconnection (?:was )?(?:reset|closed)\b/iu;
+
+export function isDroppedConnection(error: unknown): boolean {
+  let current = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && DROPPED_CODES.has(code)) return true;
+    if (DROPPED_TEXT.test(current.message)) return true;
+    current = current.cause;
+  }
+  return false;
 }
 
 export function waitForRetry(ms: number, signal?: AbortSignal): Promise<boolean> {
@@ -71,17 +90,31 @@ export async function withReadRetry<T extends { status: number; headers: Record<
 ): Promise<{ result: T; retried: ReadRetryAttempt | null }> {
   const now = options.now ?? Date.now;
   const started = now();
-  const first = await send();
-  if (!options.retryable) return { result: first, retried: null };
-  const delay = readRetryDelayMs(first.status, first.headers, now());
-  if (delay === null) return { result: first, retried: null };
+  let first: T | null = null;
+  let dropped: unknown;
+  try {
+    first = await send();
+  } catch (error) {
+    if (!options.retryable || !isDroppedConnection(error)) throw error;
+    dropped = error;
+  }
+  const unchanged = () => {
+    if (first === null) throw dropped;
+    return { result: first, retried: null };
+  };
+  if (!options.retryable) return unchanged();
+  const delay =
+    first === null
+      ? READ_RETRY_DEFAULT_WAIT_MS
+      : readRetryDelayMs(first.status, first.headers, now());
+  if (delay === null) return unchanged();
   const attempt: ReadRetryAttempt = {
-    status: first.status,
+    status: first?.status ?? 0,
     waited_ms: delay,
     latency_ms: now() - started,
   };
   const waited = await (options.wait ?? waitForRetry)(delay, options.signal);
-  if (!waited || options.signal?.aborted) return { result: first, retried: null };
+  if (!waited || options.signal?.aborted) return unchanged();
   await options.onRetry?.(attempt);
   return { result: await send(), retried: attempt };
 }

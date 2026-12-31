@@ -471,7 +471,8 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
         };
       return stepTo(local.step - 1);
     case "LocalFinish":
-      return local?.step === 1
+      return local?.step === 1 ||
+        (local?.step === LAST_SETUP_STEP && local.error && !local.starting)
         ? stepTo(LAST_SETUP_STEP, { kind: "localFinish", input: command.input })
         : NOTHING;
     case "LocalDiscover":

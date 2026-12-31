@@ -3,9 +3,16 @@ import { and, eq } from "drizzle-orm";
 import { audit } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ChannelGateway as ChatAdapter } from "../chat/gateway.ts";
-import { tenantLanguage } from "../chat/index.ts";
+import {
+  absoluteLink,
+  safeCockpitPath,
+  stillConcerns,
+  subjectName,
+  tenantLanguage,
+} from "../chat/index.ts";
 import { deliver as chatDeliver } from "../chat/outbound.ts";
 import type { ChatDelivery, OutboundSendResult } from "../chat/types.ts";
+import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/client.ts";
 import {
   type NotificationChannelRow,
@@ -23,7 +30,9 @@ import {
   normalizeSeverity,
   severityMeets,
 } from "./matcher.ts";
+import { notificationText, remedyPath, subjectPath } from "./message.ts";
 import { tryAcquire } from "./rate-limit.ts";
+import { type EnqueueRedelivery, nextRedelivery, refusedByRateLimit } from "./redelivery.ts";
 import { LATE_RUN_CARD_EVENTS, slackDecisionBlocks } from "./slack-decision-card.ts";
 
 export interface NotificationAdapter {
@@ -39,6 +48,8 @@ export interface DispatchDeps {
   db: Db;
   resolveAdapter?: AdapterResolver;
   now?: () => number;
+  enqueueRedelivery?: EnqueueRedelivery;
+  redelivery?: { event_id: number; rule_id: string; attempt: number };
 }
 
 type DeliveryStatus = "sent" | "rate_limited" | "breaker_open" | "failed" | "skipped";
@@ -94,7 +105,39 @@ async function ensureChannel(
   return row;
 }
 
-function buildText(event: NotificationEvent, severity: NotificationSeverity): string {
+export type { EnqueueRedelivery };
+
+function configuredBaseUrl(): string {
+  try {
+    return getConfig().server.public_base_url ?? "";
+  } catch {
+    return "";
+  }
+}
+
+async function buildText(
+  db: Db,
+  event: NotificationEvent,
+  severity: NotificationSeverity,
+): Promise<string> {
+  try {
+    const path = safeCockpitPath(remedyPath(event)) ?? subjectPath(event);
+    const text = notificationText(event, {
+      name: await subjectName(db, event),
+      locale: await tenantLanguage(db, event.tenant_id),
+      link: absoluteLink(configuredBaseUrl(), path),
+    });
+    if (text) return text;
+  } catch (err) {
+    logger.warn({
+      module: "notifications",
+      action: "message.failed",
+      msg: "could not build the notification text; the event name is sent instead",
+      tenant_id: event.tenant_id,
+      event_type: event.type,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
   const head = `[${severity.toUpperCase()}] ${event.type}`;
   const wf = event.workflow_id ?? event.workflow_slug;
   const tail = wf ? ` (workflow=${wf})` : "";
@@ -232,9 +275,29 @@ export async function dispatchEvent(
   const { db } = deps;
   const now = deps.now?.() ?? Date.now();
 
-  const rules = await matchRules(db, event.tenant_id, event);
+  const { redelivery } = deps;
+  const matched = await matchRules(db, event.tenant_id, event);
+  const rules = redelivery ? matched.filter((rule) => rule.row.id === redelivery.rule_id) : matched;
   const result: DispatchResult = { matched: rules.length, delivered: 0, outcomes: [] };
   if (rules.length === 0) return result;
+  if (redelivery && !(await stillConcerns(db, event, redelivery.event_id))) return result;
+  const deliverLater = async (rule_id: string, earliest_ms: number) => {
+    const next = nextRedelivery(rule_id, redelivery?.attempt ?? 0, earliest_ms);
+    if (!next || !deps.enqueueRedelivery) return;
+    try {
+      await deps.enqueueRedelivery(next);
+    } catch (err) {
+      logger.error({
+        module: "notifications",
+        action: "redelivery.enqueue_failed",
+        msg: "a held notification could not be queued for a later delivery",
+        tenant_id: event.tenant_id,
+        rule_id,
+        event_type: event.type,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
   let note: Promise<string | null> | null = null;
   const lateNote = () => {
     note ??= lateRunNote(db, event);
@@ -334,6 +397,7 @@ export async function dispatchEvent(
           reason: "circuit_open",
         });
         auditOutcome(event.tenant_id, outcome, event, db);
+        await deliverLater(rule.row.id, (channel.circuit_open_until?.getTime() ?? now) - now);
         continue;
       }
 
@@ -365,6 +429,7 @@ export async function dispatchEvent(
           ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}),
         });
         auditOutcome(event.tenant_id, outcome, event, db);
+        await deliverLater(rule.row.id, acquired.retryAfterMs ?? 0);
         continue;
       }
     }
@@ -397,7 +462,7 @@ export async function dispatchEvent(
       workspace_id: channel.workspace_id,
       channel_id: channel.channel_id,
       kind: "message",
-      text: buildText(event, rule.severity),
+      text: await buildText(db, event, rule.severity),
       ...(card ? { card } : {}),
       notification: {
         severity: event.severity ?? rule.severity,
@@ -472,6 +537,8 @@ export async function dispatchEvent(
         error: errMsg,
       });
       auditOutcome(event.tenant_id, outcome, event, db);
+      const refusedForMs = refusedByRateLimit(err);
+      if (refusedForMs !== null) await deliverLater(rule.row.id, refusedForMs);
     }
   }
 

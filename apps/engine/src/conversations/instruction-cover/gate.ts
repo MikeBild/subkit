@@ -51,6 +51,8 @@ export type AskReason =
   | "ask_before_writing"
   | "no_person"
   | "write_gate"
+  | "workspace_external_rule"
+  | "workspace_change_rule"
   | "no_browser_session";
 
 export interface PolicyRecord {
@@ -311,6 +313,20 @@ export async function resolvePersonCover(input: PersonCoverInput): Promise<Perso
   }
 }
 
+function askedBecause(
+  planned: PolicyRecord,
+  rule: ToolModeRule | "held_writes",
+): Pick<PolicyRecord, "ask_reason" | "ask_detail"> {
+  if (rule === "workspace_external_rule" || rule === "workspace_change_rule")
+    return { ask_reason: rule };
+  if (planned.ask_reason)
+    return {
+      ask_reason: planned.ask_reason,
+      ...(planned.ask_detail ? { ask_detail: planned.ask_detail } : {}),
+    };
+  return { ask_reason: rule === "ask_before_writing" ? "ask_before_writing" : "write_gate" };
+}
+
 export async function recordPersonCover(p: {
   readonly db: Db;
   readonly tenant_id: string;
@@ -337,9 +353,7 @@ export async function recordPersonCover(p: {
         bound_action: planned.bound_action,
         because: null,
         rule_id: null,
-        ask_reason:
-          planned.ask_reason ??
-          (p.resolved_rule === "ask_before_writing" ? "ask_before_writing" : "write_gate"),
+        ...askedBecause(planned, p.resolved_rule),
       };
   await p.db
     .update(conversationToolCalls)

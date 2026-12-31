@@ -18,7 +18,12 @@ export {
   safeCockpitPath,
 } from "./decisions/blocks.ts";
 export * from "./decisions/link-token.ts";
-export { heldTaskRun, tenantLanguage } from "./decisions/persistence/subject.ts";
+export {
+  heldTaskRun,
+  stillConcerns,
+  subjectName,
+  tenantLanguage,
+} from "./decisions/persistence/subject.ts";
 export { markChatEventSeen } from "./dedup.ts";
 export * from "./dispatcher.ts";
 export { ensureDmAutoRegistration } from "./dm-autoregister.ts";
