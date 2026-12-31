@@ -116,3 +116,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-28 | Automate 1 cli journeys | Spec ready | features/UI-28-automate-1-cli-journeys |
 | QA-14518 | Automate 4 http journeys | Spec ready | features/QA-14518-automate-4-http-journeys |
 | QA-14520 | Automate 4 cli journeys | Spec ready | features/QA-14520-automate-4-cli-journeys |
+| QA-14521 | Prove that nothing runs or writes before the final-run confirmation | Spec ready | features/QA-14521-prove-that-nothing-runs-or-writes-before-the-fin |
