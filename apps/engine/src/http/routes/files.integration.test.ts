@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { parseFileIdOrThrow } from "../../api/files-schemas.ts";
 import { apiKeys, auditLog, files, roles, users } from "../../db/schema/index.ts";
+import { NoopScanner } from "../../files/scanner.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
@@ -325,6 +326,151 @@ describe("files HTTP integration", () => {
     expect(gr.status).toBe(200);
     const text = await gr.text();
     expect(text).toBe(content);
+  });
+
+  async function transferBytes(content: string, filename: string) {
+    const created = await post("/v1/files/batch-create", srv.apiKey, {
+      files: [{ filename, content_type: "text/plain", size_bytes: Buffer.byteLength(content) }],
+    });
+    expect(created.status).toBe(201);
+    const slot = ((await created.json()) as { files: Array<{ id: string; upload_url: string }> })
+      .files[0]!;
+    const stored = await fetch(`${srv.baseUrl}${slot.upload_url}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${srv.apiKey}`, connection: "close" },
+      body: content,
+    });
+    expect(stored.status).toBe(200);
+    return slot.id;
+  }
+
+  async function forceUpload(content: string, filename: string) {
+    const slot = await transferBytes(content, filename);
+    const response = await post(`/v1/files/${slot}/finalize`, srv.apiKey, {
+      sha256: sha256Hex(content),
+    });
+    expect(response.status).toBe(200);
+    const file = (await response.json()) as { id: string; status: string; dedup?: boolean };
+    return { slot, file };
+  }
+
+  async function activeIdsWithContent(content: string) {
+    const rows = await srv.db
+      .select({ id: files.id })
+      .from(files)
+      .where(
+        and(
+          eq(files.tenant_id, srv.tenantId),
+          eq(files.sha256, sha256Hex(content)),
+          isNull(files.deleted_at),
+        ),
+      );
+    return rows.map((row) => `fid_${row.id}`);
+  }
+
+  test("bug #1774: finalize tells a new file from an existing one with the same content", async () => {
+    const content = "forced-retransmission-of-known-content";
+    const first = await forceUpload(content, "delivery.txt");
+    expect(first.file).toMatchObject({ id: first.slot, status: "ready", dedup: false });
+    const before = await (await getFile(first.file.id, srv.apiKey)).json();
+
+    const again = await forceUpload(content, "delivery-again.txt");
+    expect(again.slot).not.toBe(first.slot);
+    expect(again.file).toMatchObject({ id: first.file.id, status: "ready", dedup: true });
+
+    expect((await getFile(again.slot, srv.apiKey)).status).toBe(404);
+    expect(await (await getFile(first.file.id, srv.apiKey)).json()).toEqual(before);
+    expect(await activeIdsWithContent(content)).toEqual([first.file.id]);
+  });
+
+  test("bug #1774: an inline upload tells a new file from an existing one", async () => {
+    const body = {
+      filename: "inline-delivery.txt",
+      content_base64: Buffer.from("inline-retransmission").toString("base64"),
+    };
+    const first = await post("/v1/files/inline", srv.apiKey, body);
+    expect(first.status).toBe(201);
+    const file = (await first.json()) as { id: string };
+    expect(file).toMatchObject({ dedup: false });
+
+    const again = await post("/v1/files/inline", srv.apiKey, body);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ id: file.id, dedup: true });
+  });
+
+  test("bug #1774: finalize of deleted content answers a file that exists again", async () => {
+    const content = "forced-retransmission-of-deleted-content";
+    const first = await forceUpload(content, "deleted-delivery.txt");
+    expect((await deleteFile(first.file.id, srv.apiKey)).ok).toBe(true);
+
+    const again = await forceUpload(content, "deleted-delivery.txt");
+    expect(again.file).toMatchObject({ id: first.file.id, deleted_at: null, dedup: true });
+    expect(await activeIdsWithContent(content)).toEqual([first.file.id]);
+    expect(await (await getContent(again.file.id, srv.apiKey)).text()).toBe(content);
+  });
+
+  test("bug #1774: a wrong sha256 is a mismatch even when the bytes are already known", async () => {
+    const content = "known-content-with-a-wrong-checksum";
+    const known = await forceUpload(content, "known.txt");
+    const before = await (await getFile(known.file.id, srv.apiKey)).json();
+
+    const slot = await transferBytes(content, "known-again.txt");
+    const rejected = await post(`/v1/files/${slot}/finalize`, srv.apiKey, {
+      sha256: "0".repeat(64),
+    });
+    expect(rejected.status).toBe(422);
+    expect(await rejected.json()).toMatchObject({ code: "sha256_mismatch" });
+
+    expect(await (await getFile(slot, srv.apiKey)).json()).toMatchObject({
+      status: "failed",
+      sha256: null,
+    });
+    expect(await (await getFile(known.file.id, srv.apiKey)).json()).toEqual(before);
+    expect(await (await getContent(known.file.id, srv.apiKey)).text()).toBe(content);
+    expect(await activeIdsWithContent(content)).toEqual([known.file.id]);
+  });
+
+  test("bug #1774: uploads of the same new content finalized at once share one file", async () => {
+    const content = "new-content-finalized-in-parallel";
+    const slots = [
+      await transferBytes(content, "parallel-1.txt"),
+      await transferBytes(content, "parallel-2.txt"),
+      await transferBytes(content, "parallel-3.txt"),
+    ];
+    const allScanning = Promise.withResolvers<void>();
+    let scanning = 0;
+    const scan = spyOn(NoopScanner, "scan").mockImplementation(async () => {
+      if (++scanning === slots.length) allScanning.resolve();
+      await allScanning.promise;
+      return { verdict: "clean", engine: "noop" };
+    });
+    try {
+      const answers = await Promise.all(
+        slots.map((slot) =>
+          post(`/v1/files/${slot}/finalize`, srv.apiKey, { sha256: sha256Hex(content) }),
+        ),
+      );
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+      const found = (await Promise.all(answers.map((answer) => answer.json()))) as Array<{
+        id: string;
+        status: string;
+        dedup: boolean;
+      }>;
+      const [active, ...others] = await activeIdsWithContent(content);
+      expect(others).toEqual([]);
+      expect(found.map(({ id, status }) => ({ id, status }))).toEqual(
+        slots.map(() => ({ id: active!, status: "ready" })),
+      );
+      expect(found.filter((file) => !file.dedup)).toHaveLength(1);
+      const leftovers = await Promise.all(
+        slots
+          .filter((slot) => slot !== active)
+          .map(async (slot) => (await getFile(slot, srv.apiKey)).status),
+      );
+      expect(leftovers).toEqual([404, 404]);
+    } finally {
+      scan.mockRestore();
+    }
   });
 
   test("expired upload slots fail closed before object-store I/O", async () => {

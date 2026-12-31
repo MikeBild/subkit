@@ -27169,7 +27169,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description Created */
@@ -27178,7 +27178,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description bad_input */
@@ -27285,7 +27285,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description not_found */
@@ -46195,6 +46195,10 @@ export interface components {
             conversation_id: string;
             /** @description Staged attachments to take; all staged ones when left out. */
             ids?: string[];
+        };
+        UploadedFile: components["schemas"]["File"] & {
+            /** @description True when a file with this content already existed: the transferred bytes were verified and discarded, and this is the existing file. A separate upload id is gone. False when the upload became a new file. */
+            dedup?: boolean;
         };
         File: {
             id: components["schemas"]["FileId"];

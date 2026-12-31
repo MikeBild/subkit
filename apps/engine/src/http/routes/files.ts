@@ -4,13 +4,13 @@ import { ErrorSchema } from "../../api/common-schemas.ts";
 import {
   BatchCreateRequestSchema,
   BatchCreateResponseSchema,
-  FileSchema,
   FinalizeRequestSchema,
   InlineUploadSchema,
   MAX_FINALIZE_VERIFY_BYTES,
   MAX_INLINE_BYTES,
   parseFileIdOrThrow,
   toFileId,
+  UploadedFileSchema,
 } from "../../api/files-schemas.ts";
 import {
   deleteFileOperation,
@@ -151,11 +151,11 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
     responses: {
       201: {
         description: "Created",
-        content: { "application/json": { schema: FileSchema } },
+        content: { "application/json": { schema: UploadedFileSchema } },
       },
       200: {
         description: "Dedup hit",
-        content: { "application/json": { schema: FileSchema } },
+        content: { "application/json": { schema: UploadedFileSchema } },
       },
       400: {
         description: "bad_input",
@@ -201,7 +201,10 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
     if (outcome.scan_timed_out) {
       c.header("Retry-After", String(SCANNER_TIMEOUT_SECONDS));
     }
-    return c.json(toFileWire(outcome.row), outcome.created ? 201 : 200);
+    return c.json(
+      { ...toFileWire(outcome.row), dedup: !outcome.created },
+      outcome.created ? 201 : 200,
+    );
   });
 
   const batchCreateRoute = createRoute({
@@ -263,7 +266,7 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
     responses: {
       200: {
         description: "Finalized",
-        content: { "application/json": { schema: FileSchema } },
+        content: { "application/json": { schema: UploadedFileSchema } },
       },
       404: {
         description: "not_found",
@@ -324,7 +327,7 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
         if (outcome.scan_timed_out) {
           c.header("Retry-After", String(SCANNER_TIMEOUT_SECONDS));
         }
-        return c.json(toFileWire(outcome.row), 200);
+        return c.json({ ...toFileWire(outcome.row), dedup: outcome.dedup }, 200);
     }
   });
 

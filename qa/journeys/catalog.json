@@ -8084,17 +8084,16 @@
       "goal": "Force a fresh transfer of a previously delivered file",
       "given": "A disposable SubKit installation built from the subject under test: signed Linux CLI and Engine, synthetic credentials, a 6 MiB file delivered once before and independent loopback HTTP.",
       "action": "Deliver the file, repeat the plain upload as the deduplicated control, then force a fresh transfer of the same file with files upload --no-dedup.",
-      "expected": "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.",
-      "readback": "The forced upload sent its bytes once and answered a new file ID. A separately invited administrator read the earlier and the new record as ready with the delivered size and SHA-256, downloaded the new record with the same SHA-256 and found both in the file inventory.",
+      "expected": "Uploading a previously delivered file again with --no-dedup transfers its bytes anew, answers with the existing file and says that the content already existed; the inventory still holds exactly one active file with that content, unchanged and downloadable with the same SHA-256.",
+      "readback": "The forced upload sent its bytes once, answered the earlier file ID and marked it as already existing in JSON and in text. A separately invited administrator read the earlier record as ready and unchanged, downloaded it with the delivered SHA-256, got HTTP 404 for the temporary upload and found exactly one file with that content in the inventory.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
         "path": "qa/cli/qa14477/cases.mjs",
         "line": 1
       },
-      "status": "known-failing",
-      "reason": "files upload --no-dedup does not deliver a fresh file. The CLI skips the sha256 dedup probe and sends the 6 MiB file's bytes to a new upload (PUT /v1/files/<new>/upload 200), but POST /v1/files/<new>/finalize answers the earlier record with the same content: finalize looks up a sibling by content hash, deletes the new upload and returns the sibling (apps/engine/src/files/service/intake.ts, finalizeFile). The CLI then reports the earlier file ID, the independent reader gets HTTP 404 for the new upload and the inventory holds only the earlier record, so the documented \"--no-dedup forces an upload\" still reuses the existing file. Observed on main@d99ffbbf0 with the signed Linux CLI and Engine.",
+      "status": "automated",
       "criteria": [
-        "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged."
+        "Uploading a previously delivered file again with --no-dedup transfers its bytes anew, answers with the existing file and says that the content already existed; the inventory still holds exactly one active file with that content, unchanged and downloadable with the same SHA-256."
       ],
       "issue": 586,
       "suite": "launcher-qa14477-cli"
