@@ -254,3 +254,8 @@ export function mockStarts(tree: Tree): MockStart[] {
       return DRIVER.test(path) ? scriptStarts(path, tree) : [];
     });
 }
+
+/** Mock bootstraps next to a launcher that the discovery cannot tie to any engine start. */
+export function unfollowedBootstraps(_tree: Tree): string[] {
+  return [];
+}

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { mockBootstraps, mockStarts, type Tree } from "./mock-launchers.ts";
+import { mockBootstraps, mockStarts, type Tree, unfollowedBootstraps } from "./mock-launchers.ts";
 
 const root = join(import.meta.dir, "../..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -45,6 +45,8 @@ test("the discovery sees every way a launcher starts its engine", () => {
     "qa/scheduler-recovery/journey.mjs", // journey that spawns its engine itself
     "qa/desktop/oidc-server-fixture/run.sh", // bootstrap sent by a shell helper
     "qa/desktop/bundled-server-oidc-fixture.sh", // NODE_ENV from a variable
+    "qa/chat-first/run.sh", // bootstrap in the global setup of a Playwright config
+    "qa/cli/files-lifecycle.py", // Python journey that starts Compose itself
   ])
     expect(launchers).toContain(launcher);
   // This journey bootstraps without a model.
@@ -59,6 +61,33 @@ test("bug #1784: both engine modes of the desktop OIDC launcher opt in", () => {
     { docker: false, optsIn: true },
     { docker: true, optsIn: true },
   ]);
+});
+
+test("bug #1784: the discovery notices when any one launcher loses its opt-in", () => {
+  const optIn = /SUBKIT_ALLOW_MOCK(?=["']?\s*[:=]\s*["']?1)/g;
+  const without: Tree = {
+    files: repository.files,
+    read: (path) => read(path).replace(optIn, "REMOVED_OPT_IN"),
+  };
+  const noticed = new Set(
+    mockStarts(without)
+      .filter((start) => !start.optsIn)
+      .map((start) => start.launcher),
+  );
+  const carriers = repository.files.filter(
+    (path) =>
+      !path.startsWith("qa/runner/") &&
+      !/\.md$|\.test\.\w+$|\/test_[^/]*$/.test(path) &&
+      without.read(path) !== read(path),
+  );
+  expect(carriers.length).toBeGreaterThan(100);
+  // A Compose file belongs to the launcher next to it.
+  const launcherOf = (path: string) => path.replace(/[^/]+\.ya?ml$/, "run.sh");
+  expect(carriers.filter((path) => !noticed.has(launcherOf(path)))).toEqual([]);
+});
+
+test("bug #1784: no mock bootstrap next to a launcher escapes the discovery", () => {
+  expect(unfollowedBootstraps(repository)).toEqual([]);
 });
 
 const clean = starts.filter(
@@ -143,13 +172,16 @@ test.each(suites.map(({ suite, journey }) => [suite, journey] as const))(
 const mockJourney = "await post({ llm_provider: 'mock', llm_api_key: 'mock' });";
 const nativeEngine = 'env -i NODE_ENV=production \\\n  PORT="$port" "$binary" >engine.log &';
 
-/** The opt-in verdict for each engine start of one synthetic suite. */
-function verdicts(suite: Record<string, string>): boolean[] {
+function treeOf(suite: Record<string, string>): Tree {
   const files = Object.fromEntries(
     Object.entries(suite).map(([name, text]) => [`qa/new-suite/${name}`, text]),
   );
-  const tree: Tree = { files: Object.keys(files), read: (path) => files[path] ?? "" };
-  return mockStarts(tree).map((start) => start.optsIn);
+  return { files: Object.keys(files), read: (path) => files[path] ?? "" };
+}
+
+/** The opt-in verdict for each engine start of one synthetic suite. */
+function verdicts(suite: Record<string, string>): boolean[] {
+  return mockStarts(treeOf(suite)).map((start) => start.optsIn);
 }
 
 test("a new suite that bootstraps with the mock is found without the opt-in and passes with it", () => {
@@ -196,6 +228,81 @@ test("the mock bootstrap is found behind an import, a suite variable and a Pytho
     "journey.py": 'post(llm_provider="mock")',
   };
   expect(verdicts(python)).toEqual([false]);
+});
+
+test("bug #1784: a mock bootstrap in a Playwright suite is found", () => {
+  const playwright = 'node_modules/.bin/playwright test -c "$suite/playwright.config.ts"';
+  const run = `${nativeEngine}\n${playwright}`;
+  const config = (options: string) => `export default defineConfig({ ${options} });`;
+  const setup = { "setup.ts": mockJourney };
+  for (const options of [
+    'testDir: ".", globalSetup: "./setup.ts"',
+    'globalSetup: "./setup"',
+    "globalSetup: ['./other.ts', './setup.ts']",
+    'globalSetup: require.resolve("./setup")',
+    'globalSetup: join(import.meta.dirname, "setup.ts")',
+  ])
+    expect(verdicts({ "run.sh": run, "playwright.config.ts": config(options), ...setup })).toEqual([
+      false,
+    ]);
+  // Playwright finds the test files itself: no file names them.
+  const specs = {
+    "playwright.config.ts": config('testDir: "./specs"'),
+    "specs/a.spec.ts": mockJourney,
+  };
+  expect(verdicts({ "run.sh": run, ...specs })).toEqual([false]);
+  // Without -c Playwright takes the config of the directory.
+  const implicit = `${nativeEngine}\ncd "$here" && bunx playwright test`;
+  expect(verdicts({ "run.sh": implicit, ...specs })).toEqual([false]);
+  // The opt-in counts as for every other suite, and a suite without the mock needs none.
+  const optedIn = run.replace("PORT", "SUBKIT_ALLOW_MOCK=1 PORT");
+  expect(verdicts({ "run.sh": optedIn, ...specs })).toEqual([true]);
+  const other = mockJourney.replace("'mock'", "'openai'");
+  expect(verdicts({ "run.sh": run, ...specs, "specs/a.spec.ts": other })).toEqual([]);
+});
+
+test("a mock bootstrap in a file that a journey starts or a Python journey imports is found", () => {
+  const launch = (journey: string) => `${nativeEngine}\n${journey}`;
+  const spawned = {
+    "run.sh": launch('node "$here/journey.mjs"'),
+    "journey.mjs": "spawn('node', [join(here, 'setup.mjs')]);",
+    "setup.mjs": mockJourney,
+  };
+  expect(verdicts(spawned)).toEqual([false]);
+  const python = {
+    "run.sh": launch('python3 "$here/journey.py"'),
+    "common.py": 'post(llm_provider="mock")',
+  };
+  for (const statement of ["from common import setup", "import json, common"])
+    expect(verdicts({ ...python, "journey.py": `${statement}\n` })).toEqual([false]);
+  expect(verdicts({ ...python, "journey.py": "import json\n" })).toEqual([]);
+});
+
+test("a journey that starts the Compose engine itself needs the opt-in in that call", () => {
+  const python = (up: string) => ({ "journey.py": `${up}\npost(llm_provider="mock")` });
+  const up = (options: string) => `run([*COMPOSE, "up", "--wait", "--wait-timeout", "9"${options}`;
+  expect(verdicts(python(up("])")))).toEqual([false]);
+  expect(verdicts(python(up(', "engine"])')))).toEqual([false]);
+  expect(verdicts(python(up(', "postgres"])')))).toEqual([]);
+  expect(verdicts(python(up('],\n  env={**os.environ, "SUBKIT_ALLOW_MOCK": "1"})')))).toEqual([
+    true,
+  ]);
+  const script = `compose('up', '-d', 'engine');\n${mockJourney}`;
+  expect(verdicts({ "journey.mjs": script })).toEqual([false]);
+  expect(verdicts({ "journey.mjs": script.replace(mockJourney, "") })).toEqual([]);
+});
+
+test("a mock bootstrap that no launcher next to it leads to is reported", () => {
+  const suite = {
+    "run.sh": `${nativeEngine}\nnode "$here/journey.mjs"`,
+    "journey.mjs": "await import(process.env.SETUP);",
+    "setup.mjs": mockJourney,
+  };
+  expect(unfollowedBootstraps(treeOf(suite))).toEqual(["qa/new-suite/setup.mjs"]);
+  const followed = { ...suite, "journey.mjs": "import './setup.mjs';" };
+  expect(unfollowedBootstraps(treeOf(followed))).toEqual([]);
+  // A journey that is run by hand has no launcher.
+  expect(unfollowedBootstraps(treeOf({ "journey.mjs": mockJourney }))).toEqual([]);
 });
 
 test("a mock bootstrap sent from shell text is found", () => {
