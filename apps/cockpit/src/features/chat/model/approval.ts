@@ -33,6 +33,7 @@ export interface ChatApproval {
   decidedByOthers?: boolean;
   binding?: ApprovalBinding;
   device?: DeviceConfirmation;
+  deviceAsk?: { reason: string; detail: string | null };
   paymentId?: string;
   changes?: { label: string; preview?: string }[];
 }
@@ -131,6 +132,14 @@ export function chatApproval(
     ...(decidedByOthers ? { decidedByOthers } : {}),
     ...(binding ? { binding } : {}),
     ...(device ? { device } : {}),
+    ...(device && pending.prompt?.ask_reason
+      ? {
+          deviceAsk: {
+            reason: pending.prompt.ask_reason,
+            detail: pending.prompt.ask_detail ?? null,
+          },
+        }
+      : {}),
     ...(device && pending.prompt?.payment_id ? { paymentId: pending.prompt.payment_id } : {}),
     ...(pending.prompt?.kind === "partial_diff_approval" && pending.prompt.diffs?.length
       ? { changes: pending.prompt.diffs }

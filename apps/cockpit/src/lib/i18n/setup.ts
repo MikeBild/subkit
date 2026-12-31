@@ -292,6 +292,8 @@ export const setupEn = {
   "chat.policy.ask.ruleExpired": "Your rule for this action has expired. Renew it under Rules.",
   "chat.policy.ask.ruleLimit": "Your rule for this action has reached its limit for today.",
   "chat.policy.ask.ruleContent": "Your rule covers a different text than this one.",
+  "chat.policy.ask.workspaceRule": "A rule in your workspace requires approval for this action.",
+  "chat.policy.ask.sending": "SubKit cannot tell who will receive this, so it asks before sending.",
   "audit.action.userSetupUpdated": "Setup choices changed",
   "audit.action.approvalRuleCreated": "Approval rule saved",
   "audit.action.approvalRuleDismissed": "Approval rule declined",
@@ -608,6 +610,10 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
     "Deine Regel für diese Aktion ist abgelaufen. Verlängere sie unter Regeln.",
   "chat.policy.ask.ruleLimit": "Deine Regel für diese Aktion hat ihr Tageslimit erreicht.",
   "chat.policy.ask.ruleContent": "Deine Regel deckt einen anderen Text als diesen.",
+  "chat.policy.ask.workspaceRule":
+    "Eine Regel deines Arbeitsbereichs verlangt für diese Aktion eine Freigabe.",
+  "chat.policy.ask.sending":
+    "SubKit kann nicht erkennen, wer das empfängt, und fragt deshalb vor dem Senden.",
   "audit.action.userSetupUpdated": "Einrichtung geändert",
   "audit.action.approvalRuleCreated": "Regel gespeichert",
   "audit.action.approvalRuleDismissed": "Regel abgelehnt",

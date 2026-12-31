@@ -46,7 +46,7 @@ import { elicitationRefusalResult } from "../../elicitation-refusal.ts";
 import { decideDeviceTool } from "../../instruction-cover/device-decision.ts";
 import { recordPersonCover } from "../../instruction-cover/gate.ts";
 import type { JobRequest, JobState } from "../../instruction-cover/job.ts";
-import { requestLocalConfirmation } from "../../local-confirmation.ts";
+import { askReasonFields, requestLocalConfirmation } from "../../local-confirmation.ts";
 import type { ToolContext, ToolResult } from "../index.ts";
 import { send, toolResult } from "./send.ts";
 
@@ -123,9 +123,11 @@ async function askPerson(
     readonly args: Input;
     readonly limit: Date | null;
     readonly reason: string;
+    readonly detail: string | null;
   },
 ): Promise<ToolResult> {
   const { ctx } = call;
+  const ask = askReasonFields(p.reason, p.detail);
   await recordPendingCommand(db, ctx.tenant_id, call.tool_call_id, pending);
   const requested = await requestLocalConfirmation(db, {
     tenant_id: ctx.tenant_id,
@@ -148,6 +150,7 @@ async function askPerson(
         target: p.target,
       }),
     },
+    ask,
     requested_at: call.now,
     limits: [p.limit],
   });
@@ -170,6 +173,7 @@ async function askPerson(
         question: p.question,
         target: { tool: call.spec.name, args: p.args },
         device: requested.confirmation,
+        ...ask,
         expires_at: requested.confirmation.deadline_at,
       },
     },
@@ -248,6 +252,7 @@ async function signIn(db: Db, call: VaultToolCall, page: VaultPage): Promise<Too
       args: input,
       limit: null,
       reason: decision.reason,
+      detail: "detail" in decision ? (decision.detail ?? null) : null,
     });
   }
   if (decision.by === "request") {
@@ -386,6 +391,7 @@ async function pay(db: Db, call: VaultToolCall, page: VaultPage): Promise<ToolRe
     args: { ...input, payment_id: payment.id },
     limit: new Date(payment.expires_at),
     reason: "always_ask",
+    detail: "payment",
   });
 }
 

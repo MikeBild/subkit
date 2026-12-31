@@ -32,6 +32,7 @@ import {
   handoverDeclined,
   isStuck,
   latestPageStep,
+  openValues,
   pageWasOpened,
   resolveRef,
   sameElement,
@@ -79,7 +80,7 @@ import {
 } from "../../instruction-cover/gate.ts";
 import { deviceSignature } from "../../instruction-cover/job.ts";
 import { interactivePersonRefusal } from "../../instruction-cover/session.ts";
-import { requestLocalConfirmation } from "../../local-confirmation.ts";
+import { askReasonFields, requestLocalConfirmation } from "../../local-confirmation.ts";
 import { requestHandover } from "../../persistence/handover.ts";
 import type { ToolContext, ToolResult } from "../index.ts";
 import { taskRunMarkerOf } from "../sdk-wrap/task-run-guard.ts";
@@ -211,7 +212,12 @@ export async function dispatchPending(
       db,
       p.tenant_id,
       p.tool_call_id,
-      stepRecord({ ...pending, stalled }, done, p.tool_call_id, changedUnknown(output)),
+      stepRecord(
+        { ...pending, stalled, completed: output.ok && !stalled },
+        done,
+        p.tool_call_id,
+        changedUnknown(output),
+      ),
     );
   }
   return output;
@@ -414,7 +420,7 @@ export async function executeDeviceTool(
     element: resolved.element,
     page_origin: resolved.page_origin,
     app: resolved.app,
-    filled: steps.flatMap((step) => step.filled ?? []),
+    filled: openValues(steps),
     named_urls: covering.facts.urls,
   });
   const args = parseCommandArgs(
@@ -490,6 +496,10 @@ export async function executeDeviceTool(
       key: spec.name === "browser_press" && input.action === "key" ? text(input, "key") : null,
     });
     const question = confirmationQuestion(locale, target);
+    const ask = askReasonFields(
+      decision.reason,
+      "detail" in decision ? (decision.detail ?? null) : null,
+    );
     await recordPendingCommand(db, ctx.tenant_id, tool_call_id, pending);
     const requested = await requestLocalConfirmation(db, {
       tenant_id: ctx.tenant_id,
@@ -507,6 +517,7 @@ export async function executeDeviceTool(
         command_id: pending.command_id,
         binding_hash: bindingHash({ device_id, kind: spec.kind, args: args.args, target }),
       },
+      ask,
       requested_at: now,
       limits: [],
     });
@@ -530,6 +541,7 @@ export async function executeDeviceTool(
           question,
           target: { tool: spec.name, args: input },
           device: requested.confirmation,
+          ...ask,
           expires_at: requested.confirmation.deadline_at,
         },
       },

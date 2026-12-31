@@ -280,6 +280,20 @@ test("a device step names the device, what it uses and its single target", () =>
   expect(cell(en, "device")).toBe("Your device");
 });
 
+test("a device step says why it asks, without internal codes", () => {
+  const rule = { ...onDevice, deviceAsk: { reason: "workspace_external_rule", detail: null } };
+  expect(render(rule, "de")).toContain(
+    "Eine Regel deines Arbeitsbereichs verlangt für diese Aktion eine Freigabe.",
+  );
+  const sending = render(
+    { ...onDevice, deviceAsk: { reason: "always_ask", detail: "sending" } },
+    "en",
+  );
+  expect(sending).toContain("SubKit cannot tell who will receive this");
+  expect(sending).not.toContain("approval-ask-detail");
+  expect(render(onDevice, "en")).not.toContain("approval-ask-reason");
+});
+
 test("a card payment step asks to approve the payment instead of a plain confirm", () => {
   const paying: ChatApproval = {
     ...onDevice,

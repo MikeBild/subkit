@@ -65,6 +65,7 @@ describe("why an action asked", () => {
       ...unionMembers("instruction-cover/grounding.ts", "GroundingReason"),
       ...unionMembers("approval-rules/scope.ts", "RuleRefusal"),
       ...unionMembers("instruction-cover/gate.ts", "AskReason"),
+      ...unionMembers("instruction-cover/job.ts", "JobAskReason"),
     ];
     expect(reasons).toContain("rule_expired");
     expect(reasons).toContain("no_browser_session");

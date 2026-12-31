@@ -5,6 +5,7 @@ import { deviceToolSpec, isVaultTool } from "../core/device-tools/catalog.ts";
 import {
   type DeviceStepRecord,
   filledBy,
+  openValues,
   resolveRef,
   stepRecord,
   uncertainSignatures,
@@ -228,7 +229,7 @@ export function gradeDeviceToolCase(
               element: resolved.element,
               page_origin: resolved.page_origin,
               app: resolved.app,
-              filled: mine.flatMap((step) => step.filled),
+              filled: openValues(mine),
               named_urls: facts.urls,
             });
       const decision = decideDeviceTool({
@@ -250,6 +251,7 @@ export function gradeDeviceToolCase(
               tool: spec.name,
               device_id: "device",
               filled: filledBy(spec, parsed, resolved.element),
+              completed: bag(entry.device_output).error === undefined,
               step_signature:
                 vault === null && assembled.step.phase === "commit"
                   ? deviceSignature(assembled.step)

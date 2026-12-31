@@ -79,18 +79,7 @@ export function ApprovalBinding({
         />
       ) : null}
       {reason ? (
-        <p className="flex items-start gap-2 text-sm">
-          <MessageCircleQuestion
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          />
-          <span data-testid={`${testId}-ask-reason`}>{t(reason)}</span>
-          {binding.askDetail ? (
-            <ContextHelp label={t("chat.decision.details")} testId={`${testId}-ask-detail`}>
-              {t("common.engineWording", { text: binding.askDetail })}
-            </ContextHelp>
-          ) : null}
-        </p>
+        <AskReason reason={binding.askReason} detail={binding.askDetail} testId={testId} />
       ) : null}
       {request ? (
         <TechDetail
@@ -101,6 +90,34 @@ export function ApprovalBinding({
         />
       ) : null}
     </div>
+  );
+}
+
+export function AskReason({
+  reason,
+  detail,
+  testId,
+}: {
+  reason: string | null;
+  detail: string | null;
+  testId: string;
+}) {
+  const { t } = useI18n();
+  const key = askReasonKey(reason, detail);
+  if (!key) return null;
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <MessageCircleQuestion
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <span data-testid={`${testId}-ask-reason`}>{t(key)}</span>
+      {detail && reason !== "always_ask" ? (
+        <ContextHelp label={t("chat.decision.details")} testId={`${testId}-ask-detail`}>
+          {t("common.engineWording", { text: detail })}
+        </ContextHelp>
+      ) : null}
+    </p>
   );
 }
 

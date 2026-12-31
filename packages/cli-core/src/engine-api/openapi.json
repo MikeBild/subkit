@@ -45598,6 +45598,14 @@
                         "additionalProperties": false,
                         "description": "The device, capability, redacted target and deadline of a local step that asks (kind local_confirmation)."
                       },
+                      "ask_reason": {
+                        "type": "string",
+                        "description": "Why the local step asks instead of running, as a stable code."
+                      },
+                      "ask_detail": {
+                        "type": "string",
+                        "description": "What exactly the reason refers to, for example the class that always asks."
+                      },
                       "payment_id": {
                         "type": "string",
                         "format": "uuid",
