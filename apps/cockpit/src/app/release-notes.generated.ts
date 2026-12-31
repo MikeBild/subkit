@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "0f1ec81b3ef98be90d051851336881f4d7bdc082",
+  "source": "253537583ead49dd82ce022fd78ed04cd40cccec",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3099,11 +3099,19 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.21.0",
     "notes": [
       "reliable tasks, chat drafts, notifications and approvals (#1792)"
     ],
-    "highlights": null
+    "highlights": [
+      "**Your draft stays in its chat.** Text, files and a waiting message now belong to one conversation. Switch to another chat and back, and everything is still there. A waiting message can no longer end up in a different chat.",
+      "**Tasks tell you the truth.** If a connector refuses access or fails, the run waits for your review instead of reporting success. A short outage of the AI provider pauses the run, and SubKit tries again later.",
+      "**Notifications you can read.** Slack, Google Chat and Telegram messages name the task or workflow, the reason and a link, in the language of your workspace. A message held back by a limit arrives later, unless the matter is already settled.",
+      "**Approvals say why they ask.** Cards for browser, app and connector steps show the actual reason. Finishing one action no longer lets the next message go out without a question.",
+      "**SubKit Desktop protects local data.** Damaged settings are kept as a copy, unreadable files are never overwritten, and a failed start can be tried again.",
+      "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
+      "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
+    ]
   },
   "highlights": {
     "12.1.0": [
