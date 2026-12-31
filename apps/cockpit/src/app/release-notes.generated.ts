@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "f73bb20cc60e737beacb3ffa30a063e565c4f9f8",
+  "source": "0f1ec81b3ef98be90d051851336881f4d7bdc082",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3088,15 +3088,22 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**Late and missed runs explain themselves.** A result that arrives late says why, and your inbox lists agent tasks whose planned runs did not happen.",
         "**Rules hold in long chats.** When SubKit shortens a long chat, your goals and standing rules stay in the summary."
       ]
+    },
+    {
+      "version": "v14.20.1",
+      "notes": [],
+      "highlights": [
+        "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
+        "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.20.1",
-    "notes": [],
-    "highlights": [
-      "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
-      "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
-    ]
+    "version": null,
+    "notes": [
+      "reliable tasks, chat drafts, notifications and approvals (#1792)"
+    ],
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3603,6 +3610,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.20.1": [
       "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
       "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
+    ],
+    "14.21.0": [
+      "**Your draft stays in its chat.** Text, files and a waiting message now belong to one conversation. Switch to another chat and back, and everything is still there. A waiting message can no longer end up in a different chat.",
+      "**Tasks tell you the truth.** If a connector refuses access or fails, the run waits for your review instead of reporting success. A short outage of the AI provider pauses the run, and SubKit tries again later.",
+      "**Notifications you can read.** Slack, Google Chat and Telegram messages name the task or workflow, the reason and a link, in the language of your workspace. A message held back by a limit arrives later, unless the matter is already settled.",
+      "**Approvals say why they ask.** Cards for browser, app and connector steps show the actual reason. Finishing one action no longer lets the next message go out without a question.",
+      "**SubKit Desktop protects local data.** Damaged settings are kept as a copy, unreadable files are never overwritten, and a failed start can be tried again.",
+      "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
+      "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
     ]
   }
 };

@@ -204,7 +204,7 @@ services:
       ]
 
   engine:
-    image: ${SUBKIT_IMAGE:-ghcr.io/mikebild/subkit:${SUBKIT_IMAGE_TAG:-14.20.1}}
+    image: ${SUBKIT_IMAGE:-ghcr.io/mikebild/subkit:${SUBKIT_IMAGE_TAG:-14.21.0}}
     restart: unless-stopped
     depends_on:
       postgres:
