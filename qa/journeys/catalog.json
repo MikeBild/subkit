@@ -7465,6 +7465,22 @@
         "files-stats-exclude-deleted-file"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14519-http-files": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-files/qa14519/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "http-file-finalize-before-upload-recovers"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -30502,16 +30518,17 @@
       "given": "Synthetic local workspace with two independent member identities.",
       "action": "Exercise a upload lifecycle operation and read it back through an independent workspace identity.",
       "expected": "apps/engine/src/http/routes/files.ts:251-273,295-311. Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it.",
-      "readback": "{\"code\": \"not_found\", \"error\": 404, \"readback\": {\"code\": null, \"status\": 200, \"text\": \"Synthetic upload following a premature finalize\"}, \"state\": \"pending\"}",
+      "readback": "Live run on main (launcher-qa14519-http-files): the writer finalized a freshly allocated upload slot before uploading anything and got 404 not_found. The reader still saw the same file pending; the writer's upload to the granted URL answered 200 and the second finalize answered 200 ready. The reader then saw the file ready with the uploaded SHA-256 and downloaded exactly the uploaded bytes in their browser session.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-upload-lifecycle/journey.mjs",
-        "line": 100
+        "path": "qa/http-files/qa14519/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/routes/files.ts:251-273,295-311. Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it."
-      ]
+      ],
+      "suite": "launcher-qa14519-http-files"
     },
     {
       "id": "http-file-finalize-repeat-preserves-content",

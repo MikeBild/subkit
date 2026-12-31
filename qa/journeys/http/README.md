@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 245 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 246 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -292,7 +292,7 @@
 | [http-execution-transform-only-has-zero-model-and-external-cost](http-execution-transform-only-has-zero-model-and-external-cost.md) | A pure local transform execution has no model calls, tokens, external calls or charges. | spec only |
 | [http-file-batch-mixed-slot-map](http-file-batch-mixed-slot-map.md) | A mixed batch maps each input position to its existing file or a separate upload grant for new bytes. | spec only |
 | [http-file-bounded-range-returns-exact-inclusive-slice](http-file-bounded-range-returns-exact-inclusive-slice.md) | A closed byte range returns precisely its inclusive endpoints and range headers, leaving the full download unchanged. | spec only |
-| [http-file-finalize-before-upload-recovers](http-file-finalize-before-upload-recovers.md) | Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it. | spec only |
+| [http-file-finalize-before-upload-recovers](http-file-finalize-before-upload-recovers.md) | Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it. | automated |
 | [http-file-finalize-repeat-preserves-content](http-file-finalize-repeat-preserves-content.md) | A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable. | spec only |
 | [http-file-first-version-is-current-on-create](http-file-first-version-is-current-on-create.md) | A file with no replacement already exposes exactly one current version, version one. | spec only |
 | [http-file-history-keeps-original-name-and-media-type](http-file-history-keeps-original-name-and-media-type.md) | Replacing content with a different filename and media type leaves the original filename and media type in history. | spec only |
