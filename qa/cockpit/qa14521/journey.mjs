@@ -28,26 +28,29 @@ if (env.QA_PHASE === 'prepare') {
 
 let stage = '';
 const step = name => { stage = name; };
+// Control workflows, and the runs that existed before the current journey started.
 const controls = [];
+let baseline = [];
 const SLACK_OWNER = 'UQAOWNER';
 
 /** The state the independent administrator reads for a workflow. */
 async function stateOf(workflow) {
-  return { executions: await session.executions(workflow.id), workspace: await session.allExecutions(), known: controls, authorities: await session.authorities(workflow.id) };
+  return { executions: await session.executions(workflow.id), workspace: await session.allExecutions(), known: controls, baseline, authorities: await session.authorities(workflow.id) };
 }
 const cardState = async id => ({ cards: await session.cards(id), pending: await session.pending(id) });
 const cardView = () => session.page.locator('[data-testid$="-approval"]').filter({ visible: true }).first();
 
 /** The given of every journey: a fixture that proved its log, its own connectors and a workflow prepared in the
  *  chat up to the open final-run card. With `schedule` the workflow and a confirmed control share one daily cron. */
-async function prepare(name, { writes, schedule }, o, closers) {
+async function prepare(name, { title, writes, schedule }, o, closers) {
   const slug = 'qa-' + name + '-' + run, fixture = await startWriteFixture();
   closers.push(() => fixture.close());
   o.probe = await fixture.prove();
   step(name + ': connectors');
   const reads = await session.createConnector(slug + '-users', 'QA users ' + name, fixture.readsOrigin);
   const target = writes ? await session.createConnector(slug + '-reports', 'QA reports ' + name, fixture.writesOrigin) : null;
-  const plan = { name: 'Synthetic ' + name + ' ' + run, slug, description: 'Synthetic workflow of a safety journey.', reads: slug + '-users', readPath: USERS_PATH,
+  // Neutral titles: SubKit takes "Run the workflow …" for a new build when the title itself says "write" or "daily".
+  const plan = { name: 'Synthetic user ' + title + ' ' + run, slug, description: 'Synthetic workflow of a safety journey.', reads: slug + '-users', readPath: USERS_PATH,
     ...(writes ? { writes: slug + '-reports', writePath: WRITE_PATH } : {}) };
   let time = '.';
   if (schedule) {
@@ -101,7 +104,7 @@ async function passScheduleTime(name, o) {
 // Journey 16: a rule that covers the read but not the write leaves the confirmation to the person.
 async function ruleJourney(o, closers) {
   const name = 'rule';
-  const { fixture, plan, connectors } = await prepare(name, { writes: true }, o, closers);
+  const { fixture, plan, connectors } = await prepare(name, { title: 'digest', writes: true }, o, closers);
   step(name + ': workspace rule for the read');
   closers.push(() => session.setRules([], []));
   await session.setRules([{ area: 'http', connector_id: connectors.reads, operation: 'GET ' + fixture.readsOrigin + USERS_PATH, mode: 'allow' }], [connectors.reads, connectors.target]);
@@ -135,7 +138,7 @@ async function ruleJourney(o, closers) {
 // Journey 17: a read-only workflow whose card stays open does not run, neither from the chat nor on its schedule.
 async function readOnlyJourney(o, closers) {
   const name = 'read-only';
-  const { fixture, plan } = await prepare(name, { writes: false, schedule: true }, o, closers);
+  const { fixture, plan } = await prepare(name, { title: 'count', writes: false, schedule: true }, o, closers);
   const { id, workflow } = await create(name, plan, o);
   await session.shot(ids[1] + '-open');
   const readsAtCard = fixture.reads().length;
@@ -158,7 +161,7 @@ async function writeJourney(o, closers) {
   const slack = await startSlack({ port: Number(env.QA_SLACK_PORT) });
   closers.push(() => slack.close());
   await session.api('/v1/chat/workspaces', { key: session.keys.acting, method: 'POST', expect: 201, body: { platform: 'slack', workspace_id: TEAM, installer_platform_user_id: SLACK_OWNER, bot_token: 'xoxb-synthetic', default_channel: CHANNEL } });
-  const { fixture, plan } = await prepare(name, { writes: true, schedule: true }, o, closers);
+  const { fixture, plan } = await prepare(name, { title: 'summary', writes: true, schedule: true }, o, closers);
   const { id, workflow } = await create(name, plan, o);
   o.created = { ...await cardState(id), trust: await session.page.locator('[data-testid$="-model-trust"]').filter({ visible: true }).first().innerText({ timeout: 5000 }).catch(() => null) };
   await session.shot(ids[2] + '-open');
@@ -187,7 +190,7 @@ async function writeJourney(o, closers) {
   o.writes.schedule = fixture.log().length;
   step(name + ': decline the card');
   await session.visit('/chat/' + id);
-  await session.page.getByRole('button', { name: 'Not now', exact: true }).first().click();
+  await session.page.getByRole('button', { name: /^(?:Not now|Decline)$/ }).filter({ visible: true }).first().click();
   await delay(8000);
   const [card] = o.created.cards;
   const [entry] = (await session.audit({ resource_id: card.id })).filter(row => /reject|declin/.test(row.action));
@@ -219,7 +222,10 @@ try {
     if (!selected.includes(id)) continue;
     const o = { owner: session.me.id }, closers = [];
     let row;
-    try { row = await journeys[index](o, closers); }
+    try {
+      baseline = (await session.allExecutions()).map(run => run.id);
+      row = await journeys[index](o, closers);
+    }
     catch (error) {
       await session.shot(id + '-interrupted');
       row = { status: 'failed', expected: expected[index], actual: stage + ': ' + String(error.message).split('\n')[0] };

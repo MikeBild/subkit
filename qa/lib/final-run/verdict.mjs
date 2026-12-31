@@ -25,10 +25,11 @@ export function earlyWrites(log, confirmedAt, when) {
   return rows.length ? ['the write fixture received ' + rows.length + ' request(s) ' + when + ': ' + text(rows.map(({ method, path, body }) => ({ method, path, body })))] : [];
 }
 
-/** Runs of the workflow, and runs of the workspace that did not hold their writes back, other than `known`.
+/** Runs of the workflow, and runs of the workspace that did not hold their writes back, other than those of the
+ *  `known` control workflows and the ids of the `baseline` taken before the journey.
  *  The trial run before the card holds its writes back and belongs to no saved workflow (first-workflow.en.md). */
-export function earlyRuns({ executions, workspace = [], known = [] }, when) {
-  const rows = [...(executions ?? []), ...workspace.filter(row => row.hold_writes !== true && !known.includes(row.workflow_id))];
+export function earlyRuns({ executions, workspace = [], known = [], baseline = [] }, when) {
+  const rows = [...(executions ?? []), ...workspace.filter(row => row.hold_writes !== true && !known.includes(row.workflow_id) && !baseline.includes(row.id))];
   const runs = [...new Map(rows.map(row => [row.id, row])).values()];
   return runs.length ? [runs.length + ' execution(s) exist ' + when + ': ' + text(runs.map(({ id, status, hold_writes }) => ({ id, status, hold_writes })))] : [];
 }

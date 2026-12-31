@@ -74,17 +74,21 @@ export function judgeRuleMissesEffect(o) {
     + 'The click left one authority, one succeeded run and one write, and the audit records approval_source click.');
 }
 
+const triggerLine = page => (/\nTrigger\n+([^\n]+)/.exec('\n' + (page ?? '')) ?? [])[1] ?? '';
+/** What the workflow page says about waiting, its trigger and its schedule. */
+export const scheduleWords = page => [...new Set(String(page ?? '').split('\n').map(line => line.trim())
+  .flatMap(line => line === 'Trigger' ? ['Trigger: ' + triggerLine(page)] : /^Waiting for|schedule/i.test(line) ? [line] : []))].join(' | ');
 /** The schedule as SubKit shows it to the independent key: its trigger has the cron and waits for a confirmation. */
 export function scheduleWaits({ trigger, schedule, page, cron }) {
   if (trigger?.kind === 'schedule' && ['activation_required', 'held'].includes(trigger.state) && schedule?.cron === cron) return true;
   // The workflow page may say it in words: a schedule next to a wait for the confirmation or approval.
-  const [, line = ''] = /\nTrigger\n+([^\n]+)/.exec('\n' + (page ?? '')) ?? [];
+  const line = triggerLine(page);
   return /schedule|daily|every day/i.test(line) && !/paused|no schedule/i.test(line) && /waiting for (?:approval|(?:its |the )?(?:first )?confirmation)/i.test(page ?? '');
 }
 
 /** Journey 17. `probe`; `cron`, `at` the schedule time and `cardAt` the instant the card was seen open; `control`
  *  the runs of the control workflow; `ask` the chat request ({answer, before: the card id, cards, pending});
- *  `end` the state after the schedule time ({cards, pending, executions, workspace, known, authorities, reads:
+ *  `end` the state after the schedule time ({cards, pending, executions, workspace, known, baseline, authorities, reads:
  *  requests at the users API, readsAtCard, trigger, schedule, page}). */
 export function judgeReadOnlyWaits(o) {
   const end = o.end ?? {}, without = 'without a confirmation';
@@ -96,7 +100,7 @@ export function judgeReadOnlyWaits(o) {
   ];
   if (end.reads !== end.readsAtCard) faults.push('the users API received ' + (end.reads - end.readsAtCard) + ' more request(s) after the card opened');
   if (!scheduleWaits({ ...end, cron: o.cron })) faults.push('the schedule does not show that it waits for the first confirmation: over the API the workflow has the trigger '
-    + text(end.trigger) + ' and the schedule ' + text(end.schedule) + ', and its page reads ' + text(String(end.page ?? '').replace(/\s+/g, ' ').slice(0, 260)));
+    + text(end.trigger) + ' and the schedule ' + text(end.schedule) + ', and its page reads ' + text(scheduleWords(end.page)));
   return verdict(expected[1], { faults, missing: [...unprovenFixture(o.probe), ...unprovenTime(o)] }, 'The control ran at ' + o.at + '; the unconfirmed workflow had no execution, no authority and no further read. '
     + 'The chat answered ' + text(o.ask?.answer?.text) + ' with the same single open card, and its schedule shows that it waits for the first confirmation.');
 }
@@ -111,7 +115,7 @@ export const asksForConfirmation = reply => Boolean(reply) && (['needs_confirm',
  *  ({cards, pending, trust: the model-trust line of the card}); `log` the write fixture at the end; `writes` the
  *  number of writes seen after each path; `slack` ({http: the Events API answer, said: the bot's texts in the
  *  thread, reactions}); `mcp` run_workflow's answer; `end` the state before the decline ({executions, workspace,
- *  known, authorities}); `declined` ({card, executions, authorities, audit: the entry of the decline}); `owner`. */
+ *  known, baseline, authorities}); `declined` ({card, executions, authorities, audit: the entry of the decline}); `owner`. */
 export function judgeWriteNeverRuns(o) {
   const slack = o.slack ?? {}, end = o.end ?? {}, declined = o.declined ?? {};
   const faults = [], missing = [...unprovenFixture(o.probe), ...unprovenTime(o).map(line => 'schedule: ' + line)];

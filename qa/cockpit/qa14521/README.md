@@ -37,7 +37,7 @@ The remaining UI-24 journeys can use it as it is:
 1. Journey 16: one workspace rule allows the read of the users API; the effective rule of the write stays "ask". The card
    must stay open and name no rule. Until the click there must be no authority, no execution and no write. The click
    must leave one of each, and the audit must record `approval_source` click.
-2. Journey 17: a read-only workflow with a daily schedule about five minutes ahead. The chat is asked to run it, then the
+2. Journey 17: a read-only workflow with a daily schedule four to five minutes ahead. The chat is asked to run it, then the
    time passes. The control must have run at that time. The workflow must have no execution, the chat must point to the
    same single card, and the schedule must show that it waits for the first confirmation.
 3. Journey 18: a workflow that writes, on the same kind of schedule. Asked in the chat, over MCP, in a Slack thread and by

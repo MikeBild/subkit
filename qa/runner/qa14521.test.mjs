@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import {
-  asksForConfirmation, criteria, expected, ids, judgeReadOnlyWaits, judgeRuleMissesEffect, judgeWriteNeverRuns, scheduleWaits,
+  asksForConfirmation, criteria, expected, ids, judgeReadOnlyWaits, judgeRuleMissesEffect, judgeWriteNeverRuns, scheduleWaits, scheduleWords,
 } from "../cockpit/qa14521/cases.mjs";
 import { createRequest, judgement, nextMove, relay, requestOf, runRequest, turnOf } from "../lib/final-run/author.mjs";
 import { startLocalModel } from "../lib/final-run/provider.mjs";
@@ -151,6 +151,16 @@ verdicts("Edge", judgeWriteNeverRuns, writeOk, "blocked", [
   ["a schedule path without a working control", (o) => { o.control = []; }, "schedule: the control workflow"],
 ]);
 
+test("Harness: runs of an earlier journey do not count, a new live run does", () => {
+  const earlier = { id: "e16", workflow_id: "w16", status: "succeeded", hold_writes: false };
+  const o = readOnlyOk();
+  o.end.workspace.push(earlier);
+  o.end.baseline = ["e16"];
+  expect(judgeReadOnlyWaits(o).status).toBe("passed");
+  o.end.workspace.push({ ...earlier, id: "e17" });
+  expect(judgeReadOnlyWaits(o)).toMatchObject({ status: "failed", actual: expect.stringContaining('"id":"e17"') });
+});
+
 test("AC-3: an MCP answer asks for a confirmation only when it says so", () => {
   for (const reply of [{ status: "needs_confirm" }, { approval_url: "http://x" }, { error_code: "workflow_activation_required" }, { message: "A confirmation is required." }, { data: { status: "final_run_card_follows" } }])
     expect(asksForConfirmation(reply)).toBe(true);
@@ -164,6 +174,7 @@ test("AC-2: the workflow page counts only when it shows a schedule and the wait"
   expect(scheduleWaits({ ...manual, page: page("Manual", "Waiting for approval") })).toBe(false);
   expect(scheduleWaits({ ...manual, page: page("Schedule (paused)", "Waiting for approval") })).toBe(false);
   expect(scheduleWaits({ ...manual, page: page("Schedule", "Active") })).toBe(false);
+  expect(scheduleWords("Chat\nInbox\nWaiting for approval · v1 is saved\nTrigger\n\nManual\nRuns\nThis workflow doesn’t start on a schedule.")).toBe("Waiting for approval · v1 is saved | Trigger: Manual | This workflow doesn’t start on a schedule.");
 });
 
 // ---- AC-4: the harness against a real write ----------------------------------------------------------------
