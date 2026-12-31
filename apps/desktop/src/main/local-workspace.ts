@@ -225,8 +225,9 @@ export class LocalWorkspaceController {
   }
 
   private secret(name: (typeof LOCAL_ENGINE_VAULT_KEYS)[number], create: () => string): string {
-    const stored = this.host.vault.get(name);
-    if (stored === null && hasLocalData(this.layout()))
+    const existing = hasLocalData(this.layout());
+    const stored = existing || this.host.vault.opens(name) ? this.host.vault.get(name) : null;
+    if (stored === null && existing)
       throw new Error(`local_secrets_missing: the device vault has no ${name}`);
     const value = stored ?? create();
     if (stored === null) this.host.vault.set(name, value);

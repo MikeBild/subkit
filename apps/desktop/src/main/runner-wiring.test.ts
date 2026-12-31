@@ -30,7 +30,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function enroll(state: { unreadable?: boolean; opens: () => boolean }) {
+async function enroll(state: { unreadable?: boolean; unknown?: boolean; opens: () => boolean }) {
   const userData = mkdtempSync(join(tmpdir(), "runner-wiring-"));
   dirs.push(userData);
   const stored: string[] = [];
@@ -49,7 +49,7 @@ async function enroll(state: { unreadable?: boolean; opens: () => boolean }) {
     },
     allowances: {
       unreadable: state.unreadable ?? false,
-      runnerIdFor: () => (state.unreadable ? null : "known"),
+      runnerIdFor: () => (state.unreadable || state.unknown ? null : "known"),
       rememberRunner: () => {},
     },
     computer: () => ({ enabled: false, apps: [], helper: null }),
@@ -96,11 +96,12 @@ describe("the runner key", () => {
     const opens = () => {
       throw new Error("local_keychain_unavailable");
     };
-    expect(await enroll({ opens })).toEqual({
-      stored: [],
-      errors: ["runner.wiring"],
-      enrollments: 0,
-    });
+    for (const unknown of [false, true])
+      expect(await enroll({ opens, unknown })).toEqual({
+        stored: [],
+        errors: ["runner.wiring"],
+        enrollments: 0,
+      });
   });
 
   test("is replaced once the keychain can no longer open it", async () => {

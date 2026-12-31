@@ -24,7 +24,7 @@ mock.module("electron", () => ({
     isEncryptionAvailable: () => available,
     encryptString: (value: string) => Buffer.from(value),
     decryptString: (sealed: Buffer) => {
-      if (!decrypts) throw new Error("decrypt failed");
+      if (!decrypts || sealed.toString() === "lost") throw new Error("decrypt failed");
       return sealed.toString();
     },
   },
@@ -163,6 +163,18 @@ describe("secrets of the local workspace", () => {
     },
   );
 
+  test("without existing data a secret the keychain cannot open is replaced", async () => {
+    sealedVault();
+    writeFileSync(
+      vaultPath(),
+      readFileSync(vaultPath(), "utf8").replaceAll(/"sealed": "[^"]+"/g, '"sealed": "bG9zdA=="'),
+    );
+    const { controller } = setup();
+    await controller.begin();
+    expect(controller.view(true).error).toBeNull();
+    expect(readdirSync(userData).some((name) => name.includes(".kept-"))).toBe(true);
+  }, 30_000);
+
   test("once the keychain is back the same retry opens the data", async () => {
     existingData();
     sealedVault();
@@ -203,6 +215,18 @@ describe("trying again after a failure", () => {
     runtime.repair("engine");
     await controller.begin();
     expect(controller.view(true)).toMatchObject({ attention: false, error: null, working: false });
+  }, 30_000);
+
+  test("a setup whose first sign-in failed is finished by the next try", async () => {
+    const { controller, runtime, answers } = setup();
+    answers.signIn = 500;
+    await controller.finish({ name: "Anna", ai: null });
+    expect(controller.view(true)).toMatchObject({ error: "failed", configured: false });
+    answers.signIn = 200;
+    await controller.finish({ name: "Anna", ai: null });
+    expect(controller.view(true)).toMatchObject({ error: null, configured: true });
+    expect(controller.ready).toBe(true);
+    expect(runtime.calls().filter((name) => name === "engine")).toHaveLength(1);
   }, 30_000);
 
   test("a crash that recovers signs in again without a retry", async () => {

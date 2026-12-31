@@ -441,8 +441,8 @@ export class LocalEngine {
     this.crashes = plan.crashes;
     setTimeout(() => {
       void (async () => {
-        if (this.state.phase !== "restarting") return;
         await this.stopProcesses();
+        if (this.state.phase !== "restarting") return;
         this.stopping = false;
         this.emit({ type: "retry" });
         try {
