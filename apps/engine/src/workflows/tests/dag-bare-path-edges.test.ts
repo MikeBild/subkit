@@ -116,3 +116,77 @@ test("data selector references at either boundary remain dependencies", () => {
     expect(dag.edges.filter((edge) => edge.reason === "data_selector")).toEqual([]);
   }
 });
+
+describe("bug #1771: plain instruction text is not a step reference", () => {
+  const search = (over: Record<string, unknown>) =>
+    ({
+      id: "search",
+      kind: "web_search",
+      connection: "openai",
+      query: "new listings",
+      output_schema: { type: "array" },
+      ...over,
+    }) as WorkflowDef["steps"][number];
+
+  test("prose that ends a sentence with a step id adds no edge", () => {
+    const dag = buildStepDag(
+      wf([
+        search({
+          query: "Refine the search. Then read digest.",
+          instructions: "Rate how well it matches the search. The digest. comes later.",
+        }),
+        {
+          id: "digest",
+          kind: "model",
+          prompt: "Write the digest. Use the search. ${scope.search.data}",
+          system: "You write a digest. Never repeat the search.",
+          output_schema: { type: "object" },
+        },
+        {
+          id: "send",
+          kind: "request",
+          method: "POST",
+          url: "https://send.example.test/x",
+          body: { text: "We send. The digest. follows." },
+        },
+      ]),
+    );
+    expect(dag.edges).toEqual([
+      { from: "digest", to: "search", reason: "scope_placeholder" },
+      { from: "digest", to: "search", reason: "js_scope" },
+    ]);
+    expect(detectCycles(dag)).toEqual({ has_cycle: false, cycles: [] });
+  });
+
+  test("an explicit self reference inside instructions is still a cycle", () => {
+    const dag = buildStepDag(wf([search({ instructions: "Compare with ${scope.search.data}" })]));
+    expect(detectCycles(dag).cycles).toContainEqual({
+      nodes: ["search"],
+      reasons: ["scope_placeholder"],
+    });
+  });
+
+  test("a bare path in every expression field stays a reference, also to the step itself", () => {
+    const fields: Array<[string, Record<string, unknown>]> = [
+      ["when", { kind: "branch", when: "ID.data.ok", then_steps: [] }],
+      ["for_each", { kind: "request", method: "GET", for_each: "ID.data" }],
+      ["data_selector", { kind: "request", method: "GET", data_selector: "ID.data" }],
+      ["items_from", { kind: "notify_once", items_from: "ID.data", commit_after: "x" }],
+      ["input_from", { kind: "transform", language: "html-to-markdown", input_from: "ID.data" }],
+      ["expression", { kind: "transform", language: "structured-data", expression: "ID.data" }],
+    ];
+    for (const [field, step] of fields) {
+      for (const target of ["source", "consumer"]) {
+        const text = String(step[field]).replace("ID", target);
+        const dag = buildStepDag(
+          wf([
+            { id: "source", kind: "transform", expression: "return 1;" },
+            { id: "consumer", ...step, [field]: text } as WorkflowDef["steps"][number],
+          ]),
+        );
+        expect(dag.edges).toContainEqual({ from: "consumer", to: target, reason: "jsonata_bare" });
+        expect(detectCycles(dag).has_cycle).toBe(target === "consumer");
+      }
+    }
+  });
+});

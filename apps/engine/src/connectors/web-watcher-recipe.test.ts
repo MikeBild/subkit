@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { cycleIssues, stepCycles } from "../workflows/core/definition.ts";
 import { webSearchEmptyValue } from "../workflows/core/web-search-step-checks.ts";
 import { type StepDef, WorkflowDefSchema } from "../workflows/types.ts";
 import { validateWorkflowDef } from "../workflows/validator.ts";
-import { getSolutionRecipe } from "./solutions.ts";
+import { getSolutionRecipe, loadSolutionRecipes } from "./solutions.ts";
 
 const recipe = getSolutionRecipe("web-watcher-to-email");
 
@@ -109,4 +110,13 @@ describe("solution recipe: Web watcher → email", () => {
     const messages = validateWorkflowDef(def).errors.map((e) => e.message);
     expect(messages.some((m) => m.includes("must admit the empty value []"))).toBe(true);
   });
+});
+
+test("bug #1771: every built-in solution passes the patch gate and the save validator", () => {
+  const verdicts = loadSolutionRecipes().map((solution) => {
+    const def = WorkflowDefSchema.parse(solution.workflow);
+    return { slug: solution.slug, patch: stepCycles(def).cycles, save: cycleIssues(def) };
+  });
+  expect(verdicts.map((v) => v.slug)).toContain("web-watcher-to-email");
+  expect(verdicts.filter((v) => v.patch.length > 0 || v.save.length > 0)).toEqual([]);
 });
