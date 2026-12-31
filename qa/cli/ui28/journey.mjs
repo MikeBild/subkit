@@ -11,7 +11,8 @@ import { createJourney, now } from '../../lib/product-journey.mjs';
 import { exercise, expected, id, judge } from './cases.mjs';
 
 const { QA_BASE: base, QA_CLI: cliPath, QA_RESULTS: results, QA_RUNTIME: runtime, PATH } = process.env;
-const journey = createJourney(id);
+// The name becomes the operator's device label, which the Engine limits to 64 characters; the id is longer.
+const journey = createJourney('ui28-cli');
 const claimed = journey.report.http;
 const secrets = [];
 const redact = text => secrets.reduce((value, secret) => value.replaceAll(secret, '[redacted]'), text);
@@ -76,5 +77,5 @@ try {
 }
 save(id + '.json', row);
 save('setup.json', { requests: setup });
-save('attempt.json', { ...journey.report, surface: 'Signed Linux CLI and public HTTP', started, finished: now(), http: claimed,
+save('attempt.json', { journey: id, surface: 'Signed Linux CLI and public HTTP', started, finished: now(), http: claimed, executions: [],
   attempts: [{ id, ...row, evidence: id + '.json' }], verdict_before_log_check: row.status });
