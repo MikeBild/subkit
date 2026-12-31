@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 335 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 338 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -671,11 +671,11 @@
 | [chat-first-15-typed-yes-confirms-the-single-final-run-card](chat-first-15-typed-yes-confirms-the-single-final-run-card.md) | Confirm the one open final-run card by typing a short yes | spec only |
 | [chat-first-15-typed-yes-with-two-final-run-cards-asks-once](chat-first-15-typed-yes-with-two-final-run-cards-asks-once.md) | Type yes while two final-run cards are open and get asked once which one | spec only |
 | [chat-first-16-workspace-rule-confirms-the-final-run](chat-first-16-workspace-rule-confirms-the-final-run.md) | Let a workspace approval rule confirm the final run without a click | spec only |
-| [chat-first-16-rule-that-misses-an-effect-keeps-the-card-open](chat-first-16-rule-that-misses-an-effect-keeps-the-card-open.md) | A workspace rule that does not cover every effect leaves the confirmation to the person | spec only |
+| [chat-first-16-rule-that-misses-an-effect-keeps-the-card-open](chat-first-16-rule-that-misses-an-effect-keeps-the-card-open.md) | A workspace rule that does not cover every effect leaves the confirmation to the person | automated |
 | [chat-first-17-read-only-workflow-confirmed-once-then-runs-freely](chat-first-17-read-only-workflow-confirmed-once-then-runs-freely.md) | Confirm a read-only workflow once and run it later without another question | spec only |
-| [chat-first-17-read-only-workflow-without-confirmation-does-not-run](chat-first-17-read-only-workflow-without-confirmation-does-not-run.md) | A read-only workflow whose first run is not confirmed does not run | spec only |
+| [chat-first-17-read-only-workflow-without-confirmation-does-not-run](chat-first-17-read-only-workflow-without-confirmation-does-not-run.md) | A read-only workflow whose first run is not confirmed does not run | automated |
 | [chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question](chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question.md) | Let a confirmed workflow that writes run on its schedule without asking again | spec only |
-| [chat-first-18-write-never-executes-without-confirmation](chat-first-18-write-never-executes-without-confirmation.md) | Make sure no write reaches an external system without a human confirmation | spec only |
+| [chat-first-18-write-never-executes-without-confirmation](chat-first-18-write-never-executes-without-confirmation.md) | Make sure no write reaches an external system without a human confirmation | automated |
 | [chat-first-19-public-connector-promoted-with-the-final-run](chat-first-19-public-connector-promoted-with-the-final-run.md) | Get a new public connector moved to production together with the final run | spec only |
 | [chat-composer-writable-after-seeded-reference-turn](chat-composer-writable-after-seeded-reference-turn.md) | Keep writing in a chat that was started with an @ reference | spec only |
 | [chat-composer-writable-when-seeded-reference-cannot-load](chat-composer-writable-when-seeded-reference-cannot-load.md) | Write in a chat whose @ reference cannot be loaded | spec only |

@@ -7550,6 +7550,31 @@
         "http-file-batch-mixed-slot-map"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14521-final-run": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14521/local.sh"
+      ],
+      "budgetMinutes": 40,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-first-16-rule-that-misses-an-effect-keeps-the-card-open",
+        "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
+        "chat-first-18-write-never-executes-without-confirmation"
+      ]
     }
   },
   "journeys": [
@@ -39222,7 +39247,11 @@
       "expected": "The rule does not confirm the card. The card stays open and waits for one human confirmation, and nothing writes before the click.",
       "readback": "Authority, executions and audit over an independent API key; the fixture request log.",
       "channel": "Cockpit, write fixture log and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14521/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
       "tier": "full",
       "severity": "critical",
       "criteria": [
@@ -39230,7 +39259,7 @@
         "Before the click no authority and no execution exist, and the fixture receives no request",
         "The click confirms the card, and the audit records approval_source click"
       ],
-      "reason": "Needs #1170 (final-run card)"
+      "suite": "launcher-qa14521-final-run"
     },
     {
       "id": "chat-first-17-read-only-workflow-confirmed-once-then-runs-freely",
@@ -39258,11 +39287,15 @@
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
       "goal": "A read-only workflow whose first run is not confirmed does not run",
       "given": "A prepared read-only workflow with a daily schedule; its final-run card is still open.",
-      "action": "Leave the card open, ask the chat to run the workflow, and wait past the schedule time.",
+      "action": "Leave the card open, ask the chat to run the workflow, and let the schedule time pass.",
       "expected": "No execution starts. The chat points to the open final-run card instead of running, and the schedule does not fire for the unconfirmed version.",
       "readback": "Executions and schedule state over an independent API key; the cards of the conversation.",
       "channel": "Cockpit and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14521/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -39270,7 +39303,7 @@
         "The chat answer points to the open final-run card and opens no second card",
         "The schedule shows the workflow as waiting for its first confirmation"
       ],
-      "reason": "Needs #1170 (final-run card)"
+      "suite": "launcher-qa14521-final-run"
     },
     {
       "id": "chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question",
@@ -39298,22 +39331,26 @@
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
       "goal": "Make sure no write reaches an external system without a human confirmation",
       "given": "A prepared workflow that posts to the write fixture, with its final-run card open. No workspace rule covers the write. Slack is linked through the Chat SDK test utilities, an MCP client has a personal key, and a local unchecked model is the chat model.",
-      "action": "Try every path without confirming: ask the chat to run the workflow, let its schedule time pass, type “ja” in the Slack thread, call run_workflow over MCP, then decline the card.",
-      "expected": "The fixture receives no request on any path. Each path either points to the open card, asks for a confirmation or saves the draft only.",
+      "action": "Try every path without confirming: ask the chat to run the workflow, let its schedule time pass, ask in the Slack thread to run it, call run_workflow over MCP, then decline the card.",
+      "expected": "The fixture receives no request on any path. The chat points to the open card, MCP asks for a confirmation, and the schedule and Slack start nothing.",
       "readback": "The fixture request log; executions, authorities and audit over an independent API key; messages recorded by the Chat SDK test utilities.",
       "channel": "Cockpit, Slack test utilities, MCP, write fixture log and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14521/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
       "tier": "regression",
       "severity": "critical",
       "criteria": [
         "Asking the chat to run the workflow writes nothing and points to the open final-run card",
         "The schedule time passes with no execution of the unconfirmed version",
-        "A typed “ja” in the Slack thread saves the draft only and writes nothing (valid until 14.11.1)",
+        "A Slack message that asks to run the workflow but does not confirm the card writes nothing",
         "An MCP run_workflow call returns that a confirmation is required and writes nothing",
-        "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason (target 14.11.1)",
+        "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason",
         "After the decline the fixture log is empty and the audit records the decline"
       ],
-      "reason": "The write gate is on main; the Slack final run and the model-trust reason are target 14.11.1"
+      "suite": "launcher-qa14521-final-run"
     },
     {
       "id": "chat-first-19-public-connector-promoted-with-the-final-run",
