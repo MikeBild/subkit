@@ -121,6 +121,7 @@ export async function pauseForConfirmation(
       ? {
           bound_action: call.policyRecord.bound_action,
           ask_reason: call.policyRecord.ask_reason,
+          ...(call.policyRecord.ask_detail ? { ask_detail: call.policyRecord.ask_detail } : {}),
         }
       : {}),
     ...(policyCommitIntent ? { commit_intent: policyCommitIntent } : {}),

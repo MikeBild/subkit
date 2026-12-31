@@ -43,6 +43,7 @@ import {
 } from "../shared/local/supervisor-model.ts";
 import { appLog } from "./app-log.ts";
 import { engineHostEnv, loginPath } from "./login-path.ts";
+import { fileExists, isJsonObject, JsonFile } from "./store.ts";
 
 export interface LocalEngineOptions {
   postgresDir: string;
@@ -113,6 +114,10 @@ export function checkDataFolder(path: string): string | null {
   return dataFolderRefusal(path, { platform: process.platform, home: homedir(), mounts });
 }
 
+export function hasLocalData(layout: LocalLayout): boolean {
+  return fileExists(join(layout.pgdata, "PG_VERSION"));
+}
+
 export class LocalEngine {
   private state: SupervisorState = INITIAL_SUPERVISOR_STATE;
   private database: ChildProcess | null = null;
@@ -125,7 +130,11 @@ export class LocalEngine {
   private engineStopping = false;
   private power: PowerState = { on_battery: false, low_power_mode: false };
 
-  constructor(private readonly options: LocalEngineOptions) {}
+  private readonly stateFile: JsonFile;
+
+  constructor(private readonly options: LocalEngineOptions) {
+    this.stateFile = new JsonFile(options.layout.state, isJsonObject);
+  }
 
   get status(): SupervisorState {
     return this.state;
@@ -181,22 +190,20 @@ export class LocalEngine {
     return result.stdout;
   }
 
-  private async readState(): Promise<StoredState> {
-    try {
-      const raw = JSON.parse(
-        await readFile(this.options.layout.state, "utf8"),
-      ) as Partial<StoredState>;
-      return {
-        engine_version: typeof raw.engine_version === "string" ? raw.engine_version : null,
-        port: typeof raw.port === "number" ? raw.port : null,
-      };
-    } catch {
-      return { engine_version: null, port: null };
-    }
+  private readState(): StoredState {
+    const raw = Object(this.stateFile.read()) as Record<keyof StoredState, unknown>;
+    return {
+      engine_version: typeof raw.engine_version === "string" ? raw.engine_version : null,
+      port: typeof raw.port === "number" ? raw.port : null,
+    };
   }
 
-  private async writeState(state: StoredState): Promise<void> {
-    await writeFile(this.options.layout.state, `${JSON.stringify(state)}\n`, { mode: 0o600 });
+  private writeState(state: StoredState): void {
+    if (this.stateFile.unreadable) {
+      appLog.error("local.engine.state", this.stateFile.unreadable);
+      return;
+    }
+    this.stateFile.write(state);
   }
 
   async prepare(): Promise<void> {
@@ -210,7 +217,7 @@ export class LocalEngine {
 
   async initCluster(): Promise<boolean> {
     const { pgdata } = this.options.layout;
-    if (existsSync(join(pgdata, "PG_VERSION"))) return false;
+    if (hasLocalData(this.options.layout)) return false;
     const windows = this.options.target.startsWith("win32");
     const passwordFile = windows
       ? join(this.options.layout.root, ".initdb-password")
@@ -307,7 +314,7 @@ export class LocalEngine {
   async startEngine(): Promise<LocalEngineSession> {
     const endpoint = this.endpoint;
     if (!endpoint) throw new Error("the database is not running");
-    const stored = await this.readState();
+    const stored = this.readState();
     const [command, ...args] = this.options.engineCommand;
     if (!command) throw new Error("no engine command");
     const launchSecret = randomBytes(LAUNCH_SECRET_BYTES).toString("base64url");
@@ -372,7 +379,7 @@ export class LocalEngine {
     });
     await this.waitForHealth(port);
     appLog.info("local.engine.ready", { port });
-    await this.writeState({ engine_version: this.options.appVersion, port });
+    this.writeState({ engine_version: this.options.appVersion, port });
     this.session = { port, launchSecret };
     await this.sendPower();
     return this.session;
@@ -398,7 +405,7 @@ export class LocalEngine {
     this.emit({ type: "start" });
     try {
       await this.prepare();
-      const stored = await this.readState();
+      const stored = this.readState();
       const fresh = await this.initCluster();
       const plan = fresh
         ? "first_run"
@@ -415,8 +422,8 @@ export class LocalEngine {
       this.emit({ type: "engine_ready", port: session.port });
       return session;
     } catch (error) {
-      this.emit({ type: "fail", reason: error instanceof Error ? error.message : String(error) });
       await this.stopProcesses();
+      this.emit({ type: "fail", reason: error instanceof Error ? error.message : String(error) });
       throw error;
     }
   }
@@ -426,15 +433,16 @@ export class LocalEngine {
     if ((process === "engine" ? this.engine : this.database) !== child) return;
     if (this.state.phase !== "running") return;
     const plan = restartPlan(this.crashes, this.now());
-    this.emit({ type: "crashed", process, plan });
     if (plan === null) {
-      void this.stopProcesses();
+      void this.stopProcesses().then(() => this.emit({ type: "crashed", process, plan }));
       return;
     }
+    this.emit({ type: "crashed", process, plan });
     this.crashes = plan.crashes;
     setTimeout(() => {
       void (async () => {
         await this.stopProcesses();
+        if (this.state.phase !== "restarting") return;
         this.stopping = false;
         this.emit({ type: "retry" });
         try {
@@ -443,6 +451,7 @@ export class LocalEngine {
           const session = await this.startEngine();
           this.emit({ type: "engine_ready", port: session.port });
         } catch (error) {
+          await this.stopProcesses();
           this.emit({
             type: "fail",
             reason: error instanceof Error ? error.message : String(error),
@@ -505,9 +514,22 @@ export class LocalEngine {
       { mode: 0o600 },
     );
     const existing = await readdir(this.options.layout.backups);
-    for (const stale of backupsToPrune(existing))
+    const beforeUpgrade = await this.firstUpdateBackup(existing);
+    for (const stale of backupsToPrune(existing.filter((entry) => entry !== beforeUpgrade)))
       await rm(join(this.options.layout.backups, stale), { recursive: true, force: true });
     return name;
+  }
+
+  private async firstUpdateBackup(names: readonly string[]): Promise<string | null> {
+    for (const name of names.filter((entry) => entry.endsWith("-update")).sort()) {
+      try {
+        const facts: unknown = JSON.parse(
+          await readFile(join(this.options.layout.backups, name, "backup.json"), "utf8"),
+        );
+        if (isJsonObject(facts) && facts.app_version === this.options.appVersion) return name;
+      } catch {}
+    }
+    return null;
   }
 
   async restore(name: string): Promise<LocalEngineSession | null> {

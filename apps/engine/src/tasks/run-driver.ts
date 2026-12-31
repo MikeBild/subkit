@@ -1,6 +1,6 @@
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
 import { handoverCardOf } from "@shared/device/handover-card.ts";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
   getTaskRunCheck,
@@ -8,6 +8,7 @@ import {
   readPlaybook,
   TASK_RUN_CONTINUATION_ORIGIN,
   type TurnFailure,
+  toolCallOnlyReads,
   updatePlaybook,
 } from "../conversations/public/authoring.ts";
 import {
@@ -30,7 +31,11 @@ import {
   tasks,
 } from "../db/schema/index.ts";
 import { errorFields, logger } from "../logging/index.ts";
-import { type TaskRunToolCall, taskRunCallMarks } from "./core/progress.ts";
+import {
+  type TaskRunToolCall,
+  taskRunCallMarks,
+  taskRunConnectorAccessFailed,
+} from "./core/progress.ts";
 import {
   answerWaitOver,
   TASK_TURN_STOPPED,
@@ -66,6 +71,7 @@ export {
 } from "./core/turn-prompt.ts";
 
 const PROVIDER_THROTTLE_FALLBACK_MS = 60_000;
+const TRANSIENT_RETRY_MINUTES = [1, 5, 15, 30, 60] as const;
 const FINISHED_TURN_STATES = ["completed", "failed", "cancelled"] as const;
 const ACTIVE_TURN_STATES = ["queued", "running", "parked"] as const;
 const QUESTION_WAITS: ReadonlySet<string> = new Set(["question", "approval", "question_expired"]);
@@ -102,6 +108,50 @@ export function taskRunTurnFailure(
         ? new Date(stated)
         : new Date(now.getTime() + PROVIDER_THROTTLE_FALLBACK_MS),
   };
+}
+
+export async function transientTurnRetryAt(
+  db: Executor,
+  p: { tenant_id: string; conversation_id: string; turn_id: string },
+  failure: TurnFailure,
+  now: Date,
+): Promise<Date | null> {
+  const calls = await db
+    .select({
+      tool: conversationToolCalls.tool,
+      input: conversationToolCalls.input,
+      outcome: conversationToolCalls.outcome,
+      driver: sql<string | null>`${conversationToolCalls.output}->'metadata'->>'driver'`,
+    })
+    .from(conversationToolCalls)
+    .where(
+      and(
+        eq(conversationToolCalls.tenant_id, p.tenant_id),
+        eq(conversationToolCalls.conversation_id, p.conversation_id),
+        sql`${conversationToolCalls.created_at} >= (
+          SELECT own.created_at FROM conversation_turns own
+           WHERE own.tenant_id = ${p.tenant_id} AND own.id = ${p.turn_id})`,
+      ),
+    );
+  if (!calls.every(toolCallOnlyReads)) return null;
+  const earlier = await db
+    .select({ state: conversationTurns.state })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.tenant_id, p.tenant_id),
+        eq(conversationTurns.conversation_id, p.conversation_id),
+        ne(conversationTurns.id, p.turn_id),
+      ),
+    )
+    .orderBy(desc(conversationTurns.created_at), desc(conversationTurns.id))
+    .limit(TRANSIENT_RETRY_MINUTES.length);
+  const answered = earlier.findIndex((turn) => turn.state !== "failed");
+  const minutes = TRANSIENT_RETRY_MINUTES[answered < 0 ? earlier.length : answered];
+  if (minutes === undefined) return null;
+  const planned = now.getTime() + minutes * 60_000;
+  const stated = failure.retry_at ? Date.parse(failure.retry_at) : Number.NaN;
+  return new Date(Number.isFinite(stated) ? Math.max(stated, planned) : planned);
 }
 
 export function refusedTurnTokens(error: unknown): number | null {
@@ -283,6 +333,16 @@ async function taskRunToolCalls(
       id: conversationToolCalls.id,
       tool: conversationToolCalls.tool,
       outcome: conversationToolCalls.outcome,
+      status: sql<number | null>`CASE
+        WHEN ${conversationToolCalls.tool} = 'call_connector'
+         AND jsonb_typeof(${conversationToolCalls.output}->'status') = 'number'
+        THEN (${conversationToolCalls.output}->>'status')::float8
+        WHEN ${conversationToolCalls.tool} = 'probe_connector'
+         AND jsonb_typeof(${conversationToolCalls.output}->'status_code') = 'number'
+        THEN (${conversationToolCalls.output}->>'status_code')::float8 END`,
+      connector: sql<string | null>`CASE
+        WHEN ${conversationToolCalls.tool} IN ('call_connector', 'probe_connector')
+        THEN ${conversationToolCalls.output}->'metadata'->>'connector_slug' END`,
     })
     .from(conversationToolCalls)
     .where(
@@ -361,16 +421,14 @@ export async function buildTaskRunObservation(
     },
     db,
   );
+  const calls = await taskRunToolCalls(db, run.tenant_id, conversation_id);
   return {
     ...base,
     conversation_status: conversation.status,
     pending_elicitation: await openQuestion(db, run.tenant_id, conversation_id),
     next_start_at: nextStartAt(task),
     playbook,
-    progress_marks: [
-      ...(playbook?.progress_marks ?? []),
-      ...taskRunCallMarks(await taskRunToolCalls(db, run.tenant_id, conversation_id)),
-    ],
+    progress_marks: [...(playbook?.progress_marks ?? []), ...taskRunCallMarks(calls)],
     requested_check_at: requestedCheck(conversation.draft),
     turn_seq: turn.id
       ? await conversationTurnSeq(db, run.tenant_id, conversation_id, turn.id)
@@ -378,6 +436,7 @@ export async function buildTaskRunObservation(
     result_confirmed_by: decision.confirmed_by,
     result_rejected: decision.rejected,
     result_basis_run_id: decision.rejected ? null : await confirmedSetupRun(db, run),
+    connector_access_failed: taskRunConnectorAccessFailed(calls),
   };
 }
 
@@ -553,7 +612,7 @@ export async function advanceTaskRun(
   }
   if (run.state === "result_ready") {
     if (!(await resultCoveredBySetup(db, run))) return "idle";
-    await observeTaskRun(
+    const result = await observeTaskRun(
       db,
       {
         ...p,
@@ -562,7 +621,7 @@ export async function advanceTaskRun(
       },
       overrides,
     );
-    return "observed";
+    return result?.changed ? "observed" : "idle";
   }
   if (run.state === "running") {
     if (p.dead_letter) {

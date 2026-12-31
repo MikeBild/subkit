@@ -35,6 +35,9 @@ const KINDS: LocalErrorKind[] = [
   "disk",
   "permission",
   "folder",
+  "keychain",
+  "secrets",
+  "unreadable",
   "keyRejected",
   "providerUnavailable",
   "modelUnavailable",
@@ -189,6 +192,30 @@ describe("copy and remedies", () => {
       [
         "folder",
         { title: "workspace.err.folder.title", body: "workspace.folderError", remedy: "folder" },
+      ],
+      [
+        "keychain",
+        {
+          title: "workspace.err.keychain.title",
+          body: "workspace.err.keychain.body",
+          remedy: "retry",
+        },
+      ],
+      [
+        "secrets",
+        {
+          title: "workspace.err.secrets.title",
+          body: "workspace.err.secrets.body",
+          remedy: "retry",
+        },
+      ],
+      [
+        "unreadable",
+        {
+          title: "workspace.err.unreadable.title",
+          body: "workspace.err.unreadable.body",
+          remedy: "retry",
+        },
       ],
       [
         "keyRejected",

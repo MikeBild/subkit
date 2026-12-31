@@ -74,10 +74,10 @@ import {
 import {
   type CallContext,
   call,
-  data,
   fail,
   inventory,
   type KnownSnapshot,
+  readData,
   SnapshotMemory,
   type Step,
   snapshot,
@@ -335,7 +335,7 @@ async function screenshot(context: Context): Promise<DeviceResult> {
     return failed("window_too_large", "The window has more controls than SubKit can check.");
   }
   if (secureFocus(toAxNode(before.value.tree))) return refused("secure_focus");
-  const shot = await data(context, screenshotArgs(window.id));
+  const shot = await readData(context, screenshotArgs(window.id));
   if (!shot.ok) return shot.result;
   const image = screenshotData(shot.value);
   const decoded = image ? decodePng(Buffer.from(image.data, "base64")) : null;

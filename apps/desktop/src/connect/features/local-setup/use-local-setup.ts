@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LAST_SETUP_STEP } from "../../../shared/local/local-workspace-model.ts";
 import { useSignIn } from "../../adapter/index.ts";
 import type { LocalSetupModel } from "../../domain/index.ts";
 import {
@@ -34,7 +35,10 @@ export function useLocalSetup(): { s: LocalSetupModel; form: SetupForm; a: Local
       edit,
       pickFolder: () => dispatch({ type: "LocalPickDataFolder" }),
       back: () => dispatch({ type: "LocalBack" }),
-      retry: () => dispatch({ type: "LocalRetry" }),
+      retry: () => {
+        const input = s.step === LAST_SETUP_STEP && !s.starting ? skipInput(form) : null;
+        dispatch(input ? { type: "LocalFinish", input } : { type: "LocalRetry" });
+      },
       open: () => dispatch({ type: "LocalOpen" }),
       copyDiagnostics: () => dispatch({ type: "CopyDiagnostics" }),
       openLogs: () => dispatch({ type: "OpenLogs" }),

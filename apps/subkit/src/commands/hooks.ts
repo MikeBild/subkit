@@ -15,7 +15,11 @@ const listCommand = defineCommand({
     return withCommandErrors(
       async () => {
         const { items } = await client.listHooksInbound();
-        emitList(!!args.json, ["id", "slug", "workflow_id", "verifier", "active"], items);
+        emitList(
+          !!args.json,
+          ["id", "slug", "workflow_id", "verifier", "active", "secret_missing"],
+          items,
+        );
       },
       { json: Boolean(args.json) },
     );
@@ -50,6 +54,12 @@ function readSource(path: string): string {
   return path === "-" ? readFileSync(0, "utf8") : readFileSync(path, "utf8");
 }
 
+function readSecretFile(path: string): string {
+  const secret = readSource(path).trim();
+  if (!secret) throw new Error("--secret-file is empty");
+  return secret;
+}
+
 const createCommand = defineCommand({
   meta: {
     name: "create",
@@ -82,8 +92,7 @@ const createCommand = defineCommand({
       if (!isVerifier(verifier)) {
         throw new Error(`--verifier must be one of ${VERIFIERS.join(", ")}`);
       }
-      const secret = readSource(String(args["secret-file"])).trim();
-      if (!secret) throw new Error("--secret-file is empty");
+      const secret = readSecretFile(String(args["secret-file"]));
       const body: CreateWebhookInboundBody = {
         slug: args.slug,
         workflow_id: args["workflow-id"],
@@ -96,6 +105,29 @@ const createCommand = defineCommand({
       const created = await client.createHookInbound(body);
       printJson(created);
       process.stderr.write(await hookApprovalNoticeFor(client, created.workflow_id, created.id));
+    });
+  },
+});
+
+const setSecretCommand = defineCommand({
+  meta: {
+    name: "set-secret",
+    description:
+      "Set the signing secret of an inbound webhook binding, for example one that a workflow trigger created. The secret is read from a file (or - for stdin), never from an argument.",
+  },
+  args: {
+    id: { type: "positional", required: true, description: "Hook id" },
+    "secret-file": {
+      type: "string",
+      required: true,
+      description: "File holding the sender's signing secret (- reads stdin)",
+    },
+  },
+  async run({ args }) {
+    const client = makeClient();
+    return withCommandErrors(async () => {
+      const secret = readSecretFile(String(args["secret-file"]));
+      printJson(await client.setHookInboundSecret(args.id, secret));
     });
   },
 });
@@ -120,6 +152,7 @@ export const hooksCommand = defineCommand({
     list: listCommand,
     get: getCommand,
     create: createCommand,
+    "set-secret": setSecretCommand,
     delete: deleteCommand,
   },
 });

@@ -11,6 +11,7 @@ import { getContext } from "../logging/context.ts";
 import { logger } from "../logging/index.ts";
 import { recordExecutionTerminal } from "../observability/instrumentation.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
+import { storableJson } from "../utils/index.ts";
 import type { ExecutionAuthorizationContext } from "./authorization-context.ts";
 import {
   markBillableStep,
@@ -568,7 +569,7 @@ async function applyFinalization(
   const result_storage_uri = details.result_storage_uri ?? null;
   const output_contract = details.output_contract ?? "none";
   const sensitive_result = details.sensitive_result;
-  let failure = details.failure ?? null;
+  let failure = storableJson(details.failure ?? null);
   let result_sha256 = details.result_sha256 ?? null;
   let workflow_id: string | null = null;
   let request_source: string = "api";
@@ -819,12 +820,12 @@ export async function finalizeStepRow(
         finished_at: new Date(),
         duration_ms: result.duration_ms,
         retry_count: result.retry_count,
-        output_preview: options.output_preview ?? null,
+        output_preview: storableJson(options.output_preview ?? null),
         result_preview: options.result_preview,
         result_storage_uri: options.result_storage_uri,
         result_sha256: options.result_sha256 ?? null,
-        request_meta: result.request_meta ?? null,
-        error: result.error ?? null,
+        request_meta: storableJson(result.request_meta ?? null),
+        error: storableJson(result.error ?? null),
         held: hasHeldOutput(result),
       })
       .where(
@@ -939,7 +940,7 @@ export async function persistCompletedContainerOutput(
               persisted.execution,
               `step:${step_row_id}`,
             )
-          : (options.output_preview ?? null),
+          : storableJson(options.output_preview ?? null),
       result_preview: sensitive ? null : options.result_preview,
       result_storage_uri: options.result_storage_uri,
       result_sha256: sensitive ? null : (options.result_sha256 ?? null),

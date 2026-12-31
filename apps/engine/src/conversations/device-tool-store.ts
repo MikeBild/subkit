@@ -11,6 +11,7 @@ import type { ElementFacts } from "./core/device-tools/snapshot.ts";
 
 export type { DeviceStepRecord };
 
+import { storableJson } from "../utils/index.ts";
 import type { FilledValue } from "./core/device-tools/step.ts";
 import type { PendingVaultUse } from "./core/device-tools/vault.ts";
 
@@ -167,7 +168,7 @@ export async function recordDeviceStep(
   tool_call_id: string,
   step: DeviceStepRecord,
 ): Promise<void> {
-  await mergeData(db, tenant_id, tool_call_id, { device_step: step });
+  await mergeData(db, tenant_id, tool_call_id, { device_step: storableJson(step) });
 }
 
 export async function recordPendingCommand(

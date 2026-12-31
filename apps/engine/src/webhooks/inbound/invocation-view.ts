@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Executor } from "../../db/client.ts";
 import { withTenantScope } from "../../db/index.ts";
 import { webhooksInbound } from "../../db/schema/index.ts";
+import { signingSecretMissing } from "./core/signing-secret.ts";
 import { HmacVerifierConfig } from "./verifiers/hmac.ts";
 
 const SIGNING_HEADERS: Record<string, readonly string[]> = {
@@ -52,6 +53,8 @@ export function describeInboundSigning(
 }
 
 interface WorkflowInboundHookView extends InboundHookSigning {
+  id: string;
+  secret_missing: boolean;
   slug: string;
   verifier: string;
   state: "active" | "inactive" | "held";
@@ -65,6 +68,8 @@ export async function listWorkflowInboundHooks(
   const rows = await withTenantScope(db, tenant_id, (tx) =>
     tx
       .select({
+        id: webhooksInbound.id,
+        secret_placeholder: webhooksInbound.secret_placeholder,
         slug: webhooksInbound.slug,
         verifier: webhooksInbound.verifier,
         native_verifier_config: webhooksInbound.native_verifier_config,
@@ -78,6 +83,8 @@ export async function listWorkflowInboundHooks(
       .orderBy(webhooksInbound.slug),
   );
   return rows.map((row) => ({
+    id: row.id,
+    secret_missing: signingSecretMissing(row),
     slug: row.slug,
     verifier: row.verifier,
     state: !row.active ? "inactive" : row.admission_hold ? "held" : "active",

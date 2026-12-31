@@ -9,7 +9,7 @@ import {
   bindFromWorkflow,
   handleInbound,
   inboundSlugCandidate,
-  rotateInboundSecret,
+  setInboundSecret,
   unbindFromWorkflow,
 } from "../service.ts";
 import { seedTenantWorkflow } from "./setup.ts";
@@ -72,7 +72,10 @@ beforeAll(async () => {
     testDb.db,
   );
   inboundA = boundA.row.id;
-  await rotateInboundSecret(tenantA, inboundA, SECRET_A, testDb.db);
+  await setInboundSecret(
+    { tenant_id: tenantA, inbound_id: inboundA, secret: SECRET_A, actor: null },
+    testDb.db,
+  );
 
   const boundB = await bindFromWorkflow(
     {
@@ -85,7 +88,10 @@ beforeAll(async () => {
     testDb.db,
   );
   inboundB = boundB.row.id;
-  await rotateInboundSecret(tenantB, inboundB, SECRET_B, testDb.db);
+  await setInboundSecret(
+    { tenant_id: tenantB, inbound_id: inboundB, secret: SECRET_B, actor: null },
+    testDb.db,
+  );
 });
 
 afterAll(async () => {
@@ -214,8 +220,14 @@ describe("two tenants binding a workflow with the same slug", () => {
     expect(boundD.row.slug).toBe(inboundSlugCandidate(`wf-${SHARED_WORKFLOW_SLUG}`, tenantD, 1));
     expect(boundD.row.slug).not.toBe(boundC.row.slug);
     expect(boundD.row.slug.length).toBeLessThanOrEqual(64);
-    await rotateInboundSecret(tenantC, boundC.row.id, SECRET_C, testDb.db);
-    await rotateInboundSecret(tenantD, boundD.row.id, SECRET_D, testDb.db);
+    await setInboundSecret(
+      { tenant_id: tenantC, inbound_id: boundC.row.id, secret: SECRET_C, actor: null },
+      testDb.db,
+    );
+    await setInboundSecret(
+      { tenant_id: tenantD, inbound_id: boundD.row.id, secret: SECRET_D, actor: null },
+      testDb.db,
+    );
 
     const toC = await deliver(boundC.row.slug, SECRET_C, "evt_shared_slug_c");
     if (toC.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(toC)}`);

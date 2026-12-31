@@ -3,7 +3,7 @@ import { cn } from "@ui/lib/utils";
 import { ReportProblemButton } from "@ui/molecules/report-problem-button";
 import { DetailsPanel } from "@ui/organisms/details-panel";
 import { ChatLayout } from "@ui/templates/chat-layout";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { type ConversationDetail, setConversationHidden } from "@/api/client";
 import { connectivity } from "@/app/connectivity";
@@ -39,6 +39,7 @@ import {
   conversationChrome,
   conversationFailureKind,
   conversationVisibility,
+  createDraftStore,
   type DecisionFailure,
   decisionFailure,
   draftFor,
@@ -50,13 +51,11 @@ import {
   openSupportForm,
   optimisticVisible,
   originLine,
-  type PendingAttachment,
   type PlaybookAction,
   playbookActionTarget,
   playbookAnchorIndex,
   QuestionDock,
   ReadingColumn,
-  type RestoreComposer,
   resumeNextAction,
   resumeSummaryLine,
   runMarker,
@@ -186,16 +185,21 @@ export function ChatPage() {
   const [selection, setSelection] = useState<ConversationSelection>(() =>
     selectionFromPath(initialPrompt),
   );
-  const [draftSeed] = useState(() => draftSeedFor(selection, seed.draft));
   const [showHidden, setShowHidden] = useState(false);
-  const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [drafts] = useState(() =>
+    createDraftStore(
+      selection,
+      selection.kind === "new"
+        ? initialPrompt
+        : draftFor(selection, draftSeedFor(selection, seed.draft)),
+    ),
+  );
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
   const [dragging, setDragging] = useState(false);
   const [search, setSearch] = useState("");
   const panels = useChatPanels();
   const pins = usePinnedConversations();
   const queryClient = useQueryClient();
-  const restoreComposer = useRef<RestoreComposer | null>(null);
   const { list: conversationList, hidden: hiddenConversations } = useConversationList(
     showHidden,
     search,
@@ -203,8 +207,11 @@ export function ChatPage() {
   const conversations = conversationList.query;
   const activeId = activeConversationId(selection, conversationList.items[0]?.id);
   useEffect(() => {
-    if (selection.kind === "automatic" && activeId) setChatPath(activeId, true);
-  }, [activeId, selection.kind]);
+    if (selection.kind !== "automatic" || !activeId) return;
+    setChatPath(activeId, true);
+    drafts.bind(activeId, drafts.state().view);
+    setSelection({ kind: "existing", id: activeId });
+  }, [activeId, drafts, selection.kind]);
   useEffect(() => {
     dropDraftSeed();
   }, []);
@@ -216,14 +223,12 @@ export function ChatPage() {
     activeId,
     detail,
     messages,
-    attachments,
-    setAttachments,
-    restoreComposer,
+    drafts,
     cards,
   });
   const { sessionKey, sendPending, decidePending, decide, submitTurn } = turn;
   const fillComposer = (prompt: string) => {
-    restoreComposer.current?.(prompt, []);
+    drafts.edit(drafts.state().view, () => ({ text: prompt, references: [] }));
     requestAnimationFrame(() => {
       const input = document.querySelector<HTMLTextAreaElement>(
         '[data-testid="chat-composer-input"]',
@@ -233,7 +238,12 @@ export function ChatPage() {
       input.setSelectionRange(input.value.length, input.value.length);
     });
   };
-  const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
+  const dialogs = useConversationDialogs({
+    onDeleted: (id) => {
+      drafts.discard(id);
+      if (activeId === id) startNew();
+    },
+  });
   const current = detail.data?.conversation;
   const run = detail.data ? runMarker(detail.data.draft) : null;
   const questions = useChatQuestions(detail.data);
@@ -386,8 +396,7 @@ export function ChatPage() {
     [ordered, t],
   );
   const startNew = () => {
-    setSelection({ kind: "new" });
-    turn.navigate("startNew", true);
+    turn.navigate("startNew", { kind: "new" });
     setChatPath(null);
     panels.afterSelect();
   };
@@ -532,7 +541,10 @@ export function ChatPage() {
       event.preventDefault();
       setDragging(false);
       const taken = takeAttachmentFiles([...event.dataTransfer.files], t);
-      if (taken.length > 0) setAttachments((current) => addAttachments(current, taken));
+      if (taken.length > 0)
+        drafts.edit(drafts.state().view, (draft) => ({
+          attachments: addAttachments(draft.attachments, taken),
+        }));
     },
   };
 
@@ -574,8 +586,7 @@ export function ChatPage() {
                   : null
               }
               onSelect={(id) => {
-                setSelection({ kind: "existing", id });
-                turn.navigate("select", false);
+                turn.navigate("select", { kind: "existing", id });
                 setChatPath(id);
                 panels.afterSelect();
               }}
@@ -733,17 +744,14 @@ export function ChatPage() {
             status={status}
             runScope={run ? t("chat.taskRun.scope") : null}
             composerHint={composerHint}
-            initialInput={selection.kind === "new" ? initialPrompt : draftFor(selection, draftSeed)}
+            drafts={drafts}
             autoSend={
               selection.kind === "new" &&
               seed.send &&
               session.permissions.includes("conversation:write")
             }
             pendingText={pendingText}
-            attachments={attachments}
-            setAttachments={setAttachments}
             setPreview={setPreview}
-            restoreComposer={restoreComposer}
             budget={budget}
             models={conversationModel.selection}
             onModelChange={conversationModel.onChange}

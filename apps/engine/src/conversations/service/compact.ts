@@ -43,6 +43,8 @@ export interface CompactConversationResult {
 
 export const COMPACTION_INPUT_MAX_CHARS = 48_000;
 export const COMPACTION_MESSAGE_MAX_CHARS = 2_000;
+const COMPACTION_TOOL_INPUT_MAX_CHARS = 600;
+const TOOL_LABELS_CHARS = " output= input=".length;
 const COMPACTION_SCRUB_WINDOW_CHARS = COMPACTION_MESSAGE_MAX_CHARS * 8;
 export const COMPACTION_SUMMARY_MAX_CHARS = 8_000;
 export const COMPACTION_USER_RESERVE_CHARS = 12_000;
@@ -97,7 +99,10 @@ function renderToolEntry(m: ConversationMessageRecord): string | null {
         : typeof rec.outcome === "string"
           ? rec.outcome
           : "pending";
-    return `tool_call ${m.id} ${String(rec.tool)} [${state}] input=${jsonExcerpt(rec.input)} output=${jsonExcerpt(rec.output)}`;
+    const head = `tool_call ${m.id} ${String(rec.tool)} [${state}]`;
+    const input = clampEntry(jsonExcerpt(rec.input), COMPACTION_TOOL_INPUT_MAX_CHARS);
+    const room = COMPACTION_MESSAGE_MAX_CHARS - head.length - input.length - TOOL_LABELS_CHARS;
+    return `${head} output=${clampEntry(jsonExcerpt(rec.output), room)} input=${input}`;
   }
   if (typeof rec.decision === "string") {
     const tool = typeof rec.tool === "string" ? rec.tool : "tool";

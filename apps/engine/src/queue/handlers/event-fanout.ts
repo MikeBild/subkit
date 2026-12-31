@@ -3,13 +3,21 @@ import type { ChatAdapterRegistry } from "../../chat/registry.ts";
 import type { Db } from "../../db/client.ts";
 import { errorFields, log, logger } from "../../logging/index.ts";
 import type { AdapterResolver } from "../../notifications/service.ts";
-import { fanoutEventRow, makeRegistryAdapterResolver } from "../../webhooks/outbound/fanout.ts";
+import {
+  EVENT_FANOUT_QUEUE,
+  fanoutEventRow,
+  makeRegistryAdapterResolver,
+  type NotificationRedeliveryJob,
+  redeliverNotification,
+} from "../../webhooks/outbound/fanout.ts";
 import { withJobContext } from "../job-context.ts";
 
-export const EVENT_FANOUT_QUEUE = "event.fanout" as const;
+export { EVENT_FANOUT_QUEUE };
 
-interface EventFanoutJob {
-  event_row_id: number;
+type EventFanoutJob = { event_row_id: number } | NotificationRedeliveryJob;
+
+function eventIdOf(job: EventFanoutJob): number {
+  return "event_row_id" in job ? job.event_row_id : job.notification_event_id;
 }
 
 interface RegisterEventFanoutOptions {
@@ -33,17 +41,14 @@ export async function registerEventFanoutHandler(
         await withJobContext(j.data, async () => {
           const started = Date.now();
           try {
-            await fanoutEventRow(
-              db,
-              boss,
-              j.data.event_row_id,
-              resolver ? { notificationAdapterResolver: resolver } : {},
-            );
+            const opts = resolver ? { notificationAdapterResolver: resolver } : {};
+            if ("event_row_id" in j.data) await fanoutEventRow(db, boss, j.data.event_row_id, opts);
+            else await redeliverNotification(db, boss, j.data, opts);
             log.queue.job.completed({
               msg: "event.fanout job completed",
               queue: EVENT_FANOUT_QUEUE,
               job_id: j.id,
-              event_row_id: j.data.event_row_id,
+              event_row_id: eventIdOf(j.data),
               duration_ms: Date.now() - started,
             });
           } catch (err) {
@@ -51,7 +56,7 @@ export async function registerEventFanoutHandler(
               msg: "event.fanout job failed",
               queue: EVENT_FANOUT_QUEUE,
               job_id: j.id,
-              event_row_id: j.data.event_row_id,
+              event_row_id: eventIdOf(j.data),
               ...errorFields(err),
               duration_ms: Date.now() - started,
             });

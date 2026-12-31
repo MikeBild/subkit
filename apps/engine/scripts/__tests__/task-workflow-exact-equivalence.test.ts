@@ -129,7 +129,7 @@ for (const [original, control, changes] of [
           enqueue: !sleeping,
           failure_code: null,
           turns_used: 5,
-          no_progress_count: kind === "check" && offset > 0 ? 0 : 1,
+          no_progress_count: sleeping ? 0 : 1,
           last_playbook_revision: 3,
           progress_marks: ["ready:1"],
           last_seen_turn_seq: 4,

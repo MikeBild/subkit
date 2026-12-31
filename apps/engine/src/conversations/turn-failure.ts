@@ -6,7 +6,12 @@ import {
   hostedQuotaError,
 } from "../db/hosted-quota-errors.ts";
 import { LlmError, LlmProviderError } from "../llm/errors.ts";
-import { isToolSchemaError, toLlmProviderError } from "../llm/provider-errors.ts";
+import {
+  isRefusedProviderRequest,
+  isToolSchemaError,
+  isTransientProviderError,
+  toLlmProviderError,
+} from "../llm/provider-errors.ts";
 import { isProviderCallError } from "../llm/runtime/sdk-errors.ts";
 import { isDatabaseQueryError } from "../logging/index.ts";
 import { now } from "../utils/clock.ts";
@@ -35,7 +40,7 @@ export interface TurnFailure {
   code: TurnFailureCode;
   message: string;
   at: string;
-  kind?: LlmProviderError["kind"];
+  kind?: LlmProviderError["kind"] | "request_refused";
   retry_at?: string;
   timeout?: { phase: TimeoutPhase; timeout_ms: number | null };
 }
@@ -100,7 +105,8 @@ function providerFailure(error: LlmProviderError, at: string): TurnFailure {
     code,
     message: error.message,
     at,
-    kind: error.kind,
+    kind:
+      error.kind === "other" && isRefusedProviderRequest(error) ? "request_refused" : error.kind,
     ...(typeof retryAt === "string" ? { retry_at: retryAt } : {}),
   };
 }
@@ -169,6 +175,12 @@ export function describeTurnFailure(error: unknown, now: Date = new Date()): Tur
   return { code: "internal", message: message || "internal_error", at };
 }
 
+export function isTransientTurnFailure(error: unknown): boolean {
+  const failure = describeTurnFailure(error);
+  if (failure.code === "llm_timeout") return failure.timeout?.phase !== "total";
+  return failure.code === "llm_provider_unavailable" && isTransientProviderError(error);
+}
+
 const MODEL_UNAVAILABLE_RE =
   /model_not_found|no such (?:language)?model|unknown model|invalid model|model\b[^\n]{0,160}?\b(?:does not exist|not found|is not supported|do(?:es)? not have access)/i;
 
@@ -191,7 +203,9 @@ function providerFailureText(error: unknown, locale: "de" | "en"): string | null
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
   const modelUnavailable = MODEL_UNAVAILABLE_RE.test(message) || status === 404;
   if (failure.code === "llm_provider_unavailable")
-    return PROVIDER_FAILURE_NOTICES[modelUnavailable ? "model" : "provider"][locale];
+    return PROVIDER_FAILURE_NOTICES[
+      modelUnavailable ? "model" : failure.kind === "request_refused" ? "refused" : "provider"
+    ][locale];
   if (failure.code === "internal" && modelUnavailable)
     return PROVIDER_FAILURE_NOTICES.model[locale];
   return null;

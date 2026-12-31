@@ -12,19 +12,19 @@ import {
   parseCrashes,
 } from "../shared/crashes.ts";
 import { type AppLog, appLog } from "./app-log.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { JsonFile } from "./store.ts";
 
 export class CrashCapture {
   private crashes: CrashEntry[] = [];
   private dumps: string | null = null;
-  private file: string | null = null;
+  private file: JsonFile | null = null;
 
   constructor(private readonly log: AppLog) {}
 
   start(folder: string): void {
     this.dumps = join(folder, "crashes");
-    this.file = join(folder, CRASH_FILE);
-    this.crashes = parseCrashes(readJson(this.file));
+    this.file = new JsonFile(join(folder, CRASH_FILE), Array.isArray);
+    this.crashes = parseCrashes(this.file.read());
     try {
       app.setPath("crashDumps", this.dumps);
       crashReporter.start({ uploadToServer: false, compress: true });
@@ -66,7 +66,7 @@ export class CrashCapture {
     this.crashes = appendCrash(this.crashes, entry);
     if (!this.file) return;
     try {
-      writeJsonAtomic(this.file, this.crashes);
+      this.file.write(this.crashes);
     } catch {}
   }
 }

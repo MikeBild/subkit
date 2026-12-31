@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 246 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 250 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -278,9 +278,9 @@
 | [files-stats-reconcile-status-and-size-counts](files-stats-reconcile-status-and-size-counts.md) | Reconcile the file inventory total against the status and size counts after two distinct uploads. | automated |
 | [files-undo-restore-preserves-history](files-undo-restore-preserves-history.md) | Undo a restore using the version it displaced and verify the current bytes and history. | automated |
 | [finance-operator-reopen-exact-stripe-charge-reconciliation](finance-operator-reopen-exact-stripe-charge-reconciliation.md) | Reopen a single selected Stripe charge with amount, refund and the correct booking instant for reconciliation. | automated |
-| [finance-retains-decimal-cent-above-javascript-integer-range](finance-retains-decimal-cent-above-javascript-integer-range.md) | Add a one-cent bookkeeping adjustment to a decimal-string balance beyond the safe integer range and reopen the exact amount. | spec only |
-| [half-even-reconcile-mixed-statement](half-even-reconcile-mixed-statement.md) | Abrechnung mit Half-even für Beträge und Gutschriften entscheiden | spec only |
-| [http-async-reconnect-retrieve-two-terminal-dispatch-results](http-async-reconnect-retrieve-two-terminal-dispatch-results.md) | Nach Prozesswechsel zwei asynchrone Dispatch-Ergebnisse getrennt abrufen | spec only |
+| [finance-retains-decimal-cent-above-javascript-integer-range](finance-retains-decimal-cent-above-javascript-integer-range.md) | Add a one-cent bookkeeping adjustment to a decimal-string balance beyond the safe integer range and reopen the exact amount. | automated |
+| [half-even-reconcile-mixed-statement](half-even-reconcile-mixed-statement.md) | Decide a statement with half-even rounding for amounts and credits | automated |
+| [http-async-reconnect-retrieve-two-terminal-dispatch-results](http-async-reconnect-retrieve-two-terminal-dispatch-results.md) | Retrieve two asynchronous dispatch results separately after a process change | automated |
 | [http-execution-detail-correlates-original-trace-not-readback-request](http-execution-detail-correlates-original-trace-not-readback-request.md) | Retrieving a run under a fresh trace ID reports the original execution-start trace rather than the readback trace. | spec only |
 | [http-execution-outcome-conserves-fixed-step-counts](http-execution-outcome-conserves-fixed-step-counts.md) | The completed outcome accounts for every planned step of a fixed three-step execution. | spec only |
 | [http-execution-reopened-input-retains-nested-unicode-values](http-execution-reopened-input-retains-nested-unicode-values.md) | Reopening a saved execution retains the exact nested Unicode request input, including empty and false values. | spec only |
@@ -290,7 +290,7 @@
 | [http-execution-stats-refuse-unrecognized-timezone](http-execution-stats-refuse-unrecognized-timezone.md) | Execution statistics refuse an unrecognized time zone and accept a corrected IANA identifier. | automated |
 | [http-execution-step-previews-retain-independent-results](http-execution-step-previews-retain-independent-results.md) | Each saved step preview reflects its own synthetic output rather than the final step output for both. | spec only |
 | [http-execution-transform-only-has-zero-model-and-external-cost](http-execution-transform-only-has-zero-model-and-external-cost.md) | A pure local transform execution has no model calls, tokens, external calls or charges. | spec only |
-| [http-file-batch-mixed-slot-map](http-file-batch-mixed-slot-map.md) | A mixed batch maps each input position to its existing file or a separate upload grant for new bytes. | spec only |
+| [http-file-batch-mixed-slot-map](http-file-batch-mixed-slot-map.md) | A mixed batch maps each input position to its existing file or a separate upload grant for new bytes. | automated |
 | [http-file-bounded-range-returns-exact-inclusive-slice](http-file-bounded-range-returns-exact-inclusive-slice.md) | A closed byte range returns precisely its inclusive endpoints and range headers, leaving the full download unchanged. | spec only |
 | [http-file-finalize-before-upload-recovers](http-file-finalize-before-upload-recovers.md) | Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it. | automated |
 | [http-file-finalize-repeat-preserves-content](http-file-finalize-repeat-preserves-content.md) | A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable. | spec only |

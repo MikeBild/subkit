@@ -122,7 +122,8 @@ describe("inbound: skip path + unknown verifier", () => {
     expect(outcome.reason).toBe("secret_undecryptable");
     expect(outcome.inbound_id).toBe(id);
     expect(outcome.hint).toBeString();
-    expect(outcome.hint).toContain("rotate");
+    expect(outcome.hint).toContain(`subkit hooks set-secret ${id}`);
+    expect(outcome.hint).not.toContain("rotateInboundSecret");
   });
 
   test("unknown stored verifier denies with an actionable hint", async () => {

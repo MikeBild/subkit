@@ -20,12 +20,13 @@ import {
   RunnerToMainSchema,
   STOP_GRACE_MS,
   type StopState,
+  StopStateSchema,
   unreportedStop,
 } from "../shared/local/runner-port.ts";
 import type { RunnerProblem } from "../shared/local/runner-problems.ts";
 import { appLog } from "./app-log.ts";
 import { signAssertion } from "./runner-key.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { JsonFile } from "./store.ts";
 
 export interface RunnerHostOptions {
   script: string;
@@ -76,10 +77,18 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
   let wanted = false;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
   let stopTimer: ReturnType<typeof setTimeout> | null = null;
-  let stopState: StopState = parseStopState(readJson(options.stopStatePath));
+  const stopFile = new JsonFile(
+    options.stopStatePath,
+    (value) => StopStateSchema.safeParse(value).success,
+  );
+  let stopState: StopState = parseStopState(stopFile.read());
   const saveStopState = (next: StopState) => {
     stopState = next;
-    writeJsonAtomic(options.stopStatePath, next);
+    try {
+      stopFile.write(next);
+    } catch (error) {
+      appLog.error("runner.stop_state", error);
+    }
   };
 
   const send = (message: MainToRunner) => child?.postMessage(message);
@@ -133,9 +142,9 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
       }
       options.onState(message.state);
     } else if (message.type === "sign_assertion") {
-      const key = options.privateKey();
       let signature: string | null = null;
       try {
+        const key = options.privateKey();
         signature = key ? signAssertion(key, message.assertion) : null;
       } catch {
         signature = null;

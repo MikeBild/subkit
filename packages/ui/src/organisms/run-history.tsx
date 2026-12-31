@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 export interface RunHistoryRun {
   id: string;
   when: string;
-  outcome: Exclude<RunOutcome, "none">;
+  outcome: Exclude<RunOutcome, "none"> | "open";
   duration?: string | undefined;
   note?: string | undefined;
   action?: ReactNode;
@@ -22,6 +22,7 @@ const DOT_TONE = {
   success: "success",
   fail: "danger",
   held: "warning",
+  open: "neutral",
 } as const satisfies Record<RunHistoryRun["outcome"], Tone>;
 
 const FRAME = "flex min-w-0 flex-col gap-4 rounded-panel border bg-card p-4";
@@ -89,7 +90,7 @@ export function RunHistory({
   const summary = summarizeRuns(history);
   const rate = runHistoryRate(
     history,
-    runs.map((run) => run.outcome),
+    runs.flatMap((run) => (run.outcome === "open" ? [] : [run.outcome])),
   );
   const count = total ?? (runs.length > 0 ? runs.length : summary.success + summary.fail);
   return (
@@ -129,7 +130,9 @@ export function RunHistory({
           {runs.map((run) => (
             <li key={run.id} className={RUN_ROW}>
               <StatusDot tone={DOT_TONE[run.outcome]} />
-              <span className="sr-only">{t.runs.outcome[run.outcome]}</span>
+              {run.outcome === "open" ? null : (
+                <span className="sr-only">{t.runs.outcome[run.outcome]}</span>
+              )}
               {run.onOpen ? (
                 <button
                   type="button"

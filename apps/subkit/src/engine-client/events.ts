@@ -37,6 +37,17 @@ export const eventsMethods = {
     const { data } = await this.api.POST("/v1/webhooks/inbound", { body });
     return data as WebhookInbound;
   },
+  async setHookInboundSecret(
+    this: EngineClient,
+    id: string,
+    secret: string,
+  ): Promise<WebhookInbound> {
+    const { data } = await this.api.PUT("/v1/webhooks/inbound/{id}/secret", {
+      params: { path: { id } },
+      body: { secret },
+    });
+    return data as WebhookInbound;
+  },
   async deleteHookInbound(this: EngineClient, id: string): Promise<void> {
     await this.api.DELETE("/v1/webhooks/inbound/{id}", { params: { path: { id } } });
   },

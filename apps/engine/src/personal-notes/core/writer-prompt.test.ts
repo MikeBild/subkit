@@ -49,6 +49,17 @@ describe("buildWriterPrompt", () => {
     expect(data.known_notes).toHaveLength(WRITER_MAX_KNOWN_NOTES);
   });
 
+  test("a long message keeps its beginning and its end", () => {
+    const text = `I work Mondays. ${"😀".repeat(WRITER_MAX_MESSAGE_CHARS)} Remember: call me Sam.`;
+    const [message] = payload(
+      buildWriterPrompt({ today: "2026-12-03", messages: [{ id: "m1", text }], known: [] }),
+    ).messages;
+    expect(message?.text).toStartWith("I work Mondays.");
+    expect(message?.text).toEndWith("Remember: call me Sam.");
+    expect(message?.text.length).toBeLessThanOrEqual(WRITER_MAX_MESSAGE_CHARS);
+    expect(message?.text.isWellFormed()).toBe(true);
+  });
+
   test("an explicit request adds the pointer as a quoted, single-line hint", () => {
     const prompt = buildWriterPrompt({
       today: "2026-12-03",
