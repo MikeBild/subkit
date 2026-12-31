@@ -7014,6 +7014,30 @@
         "chat-mcp-declines-task-save-and-retries-with-new-approval"
       ]
     },
+    "launcher-qa14516-web-watcher": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14516-web-watcher/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-web-watcher-tesla-financing-scheduled-in-three-turns",
+        "chat-web-watcher-hymer-listings-scheduled-in-three-turns"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -12360,16 +12384,21 @@
       "given": "Fresh SubKit signed in to the Cockpit, an OpenAI AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
       "action": "Ask the chat: \"Daily at 09:00: Does Tesla Germany offer 0% financing on a new Model Y? If so, email me at watcher@example.com.\" Answer at most two follow-up turns and confirm the final-run card.",
       "expected": "Within at most 3 user turns the workflow is saved and scheduled at 09:00. It uses web_search, a filter transform, notify_once with commit_after on the Gmail send and empty_result_ok, and the chat never asks for an API contract.",
-      "readback": "Saved definition, trigger and conversation turns over an independent API key.",
+      "readback": "Saved workflow, lifecycle, trigger, definition and executions over a second API key of the member; the conversation and its cards over HTTP.",
       "channel": "Cockpit chat and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14516-web-watcher/journey.mjs",
+        "line": null
+      },
+      "status": "known-failing",
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
         "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
         "The chat asks for no endpoint or response contract of the AI or Gmail connector"
       ],
-      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
+      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "suite": "launcher-qa14516-web-watcher"
     },
     {
       "id": "chat-web-watcher-hymer-listings-scheduled-in-three-turns",
@@ -12379,16 +12408,21 @@
       "given": "Fresh SubKit signed in to the Cockpit, an Anthropic AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
       "action": "Ask the chat: \"Daily at 08:00: Find newly listed used Hymer ML-T 570/580 vehicles at dealers within 150 km of Berlin, with a score of at least 90, and email me the links.\" Answer at most two follow-up turns and confirm the final-run card.",
       "expected": "Within at most 3 user turns the workflow is saved and scheduled at 08:00. It filters on a score of at least 90, keys notify_once on the normalized listing URL and sends the links with Gmail; a second run with the same listings sends nothing.",
-      "readback": "Saved definition, trigger, conversation turns and the synthetic mailbox over an independent API key.",
+      "readback": "Saved workflow, lifecycle, trigger, definition and executions over a second API key of the member; the conversation and its cards over HTTP; the mail of both runs from the synthetic Gmail mailbox.",
       "channel": "Cockpit chat and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14516-web-watcher/journey.mjs",
+        "line": null
+      },
+      "status": "known-failing",
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
         "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
         "A second run with the same listings sends no mail"
       ],
-      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
+      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "suite": "launcher-qa14516-web-watcher"
     },
     {
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
