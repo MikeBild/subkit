@@ -40,14 +40,12 @@ async function dropExpired(tx: Executor, owner: TrayOwner, now: Date): Promise<v
     .where(and(ownedBy(owner), lte(chatComposerAttachments.expires_at, now)));
 }
 
-/** Row locks cannot hold back a new entry, so everyone adding to one tray queues here. */
 async function lockTray(tx: Executor, owner: TrayOwner): Promise<void> {
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`composer-tray:${owner.tenant_id}:${owner.user_id}`}, 0))`,
   );
 }
 
-/** Early answer before anything is stored; `stageComposerFile` decides under the lock. */
 export async function composerTrayHasRoomFor(
   db: Executor,
   owner: TrayOwner,

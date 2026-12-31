@@ -155,7 +155,6 @@ async function findActiveTwin(db: Executor, row: typeof files.$inferSelect) {
 
 export interface RevivedFile {
   row: typeof files.$inferSelect;
-  /** The deleted row this call restored; absent when the file was already live. */
   revived_from?: typeof files.$inferSelect;
 }
 

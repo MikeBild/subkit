@@ -355,7 +355,6 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     expect(((await res.json()) as { code: string }).code).toBe("composer_full");
   }
 
-  /** Runs `rival` once, at the moment the next upload touches the object store. */
   async function duringNext<T>(
     operation: "put" | "head",
     rival: () => Promise<void>,

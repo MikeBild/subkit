@@ -16,7 +16,7 @@ import {
   type TrayOwner,
 } from "../../files/composer-tray.ts";
 import { claimSelection } from "../../files/composer-tray-model.ts";
-import { undoRefusedUpload } from "../../files/refused-upload.ts";
+import { undoRefusedUpload } from "../../files/public/stored-files.ts";
 import { conversationExists } from "../../files/service/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
 import { now } from "../../utils/clock.ts";
