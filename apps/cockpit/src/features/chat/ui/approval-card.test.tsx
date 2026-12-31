@@ -221,7 +221,7 @@ test("a drafted text is shown in full, scrollable, with the reason and what was 
   expect(de).toContain(
     "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
   );
-  expect(de).toContain("Details: adds the link https://example.com/q3");
+  expect(de).toContain(">https://example.com/q3</code>");
   const en = render(drafted, "en");
   expect(en).toContain("Full text");
   expect(en).not.toContain("Scroll inside the box");
@@ -290,6 +290,10 @@ test("a device step says why it asks, without internal codes", () => {
   expect(sending).toContain("SubKit cannot tell who will receive this");
   expect(sending).not.toContain("approval-ask-detail");
   expect(render(onDevice, "en")).not.toContain("approval-ask-reason");
+  const added = { reason: "value_not_given", detail: "adds the address ben@example.com" };
+  const stranger = render({ ...onDevice, deviceAsk: added }, "de");
+  expect(stranger).toContain(translate("de", "chat.policy.ask.recipient"));
+  expect(stranger).toContain(">ben@example.com</code>");
 });
 
 test("a card payment step asks to approve the payment instead of a plain confirm", () => {

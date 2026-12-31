@@ -79,7 +79,7 @@ async function enroll(state: { unreadable?: boolean; unknown?: boolean; opens: (
     onError: (scope: string) => errors.push(scope),
   } as never);
   wiring.refresh();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
   await wiring.shutdown();
   return { stored, errors, enrollments };
 }

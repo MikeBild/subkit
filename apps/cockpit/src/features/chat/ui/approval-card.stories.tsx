@@ -110,3 +110,44 @@ export const HeldWrites: Story = {
     await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", true);
   },
 };
+
+const onDevice = {
+  ...meta.args.approval,
+  oauth: undefined,
+  authorizationUrl: undefined,
+  kind: "generic" as const,
+  question: "Click “Send” in the browser?",
+  device: {
+    device_id: "11111111-1111-4111-8111-111111111111",
+    capability: "browser" as const,
+    target: "“Send” on mail.example.com",
+    deadline_at: "2099-01-01T00:00:00Z",
+  },
+};
+
+export const DeviceSending: Story = {
+  args: {
+    approval: { ...onDevice, deviceAsk: { reason: "always_ask", detail: "sending" } },
+  },
+  play: async ({ canvas, globals, userEvent, args }) => {
+    await expect(canvas.getByText(storyText(globals, "chat.policy.ask.sending"))).toBeVisible();
+    const approve = canvas.getByRole("button", {
+      name: storyText(globals, "chat.approval.approve"),
+    });
+    approve.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", true);
+  },
+};
+
+export const DeviceUnnamedRecipient: Story = {
+  args: {
+    approval: {
+      ...onDevice,
+      deviceAsk: { reason: "value_not_given", detail: "adds the address ben@example.com" },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("ben@example.com")).toBeVisible();
+  },
+};

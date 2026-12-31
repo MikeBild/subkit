@@ -25,6 +25,7 @@ import { useI18n } from "@/lib/i18n-context";
 import {
   type ApprovalBinding as ApprovalBindingModel,
   actionLine,
+  addedValue,
   askReasonKey,
   fullContent,
   LIVE_POLICY_KEY,
@@ -105,14 +106,18 @@ export function AskReason({
   const { t } = useI18n();
   const key = askReasonKey(reason, detail);
   if (!key) return null;
+  const added = addedValue(detail);
   return (
     <p className="flex items-start gap-2 text-sm">
       <MessageCircleQuestion
         aria-hidden="true"
         className="mt-0.5 size-4 shrink-0 text-muted-foreground"
       />
-      <span data-testid={`${testId}-ask-reason`}>{t(key)}</span>
-      {detail && reason !== "always_ask" ? (
+      <span className="min-w-0" data-testid={`${testId}-ask-reason`}>
+        {t(key)}
+        {added ? <code className="ml-1 font-mono break-all">{added}</code> : null}
+      </span>
+      {detail && !added && reason !== "always_ask" ? (
         <ContextHelp label={t("chat.decision.details")} testId={`${testId}-ask-detail`}>
           {t("common.engineWording", { text: detail })}
         </ContextHelp>

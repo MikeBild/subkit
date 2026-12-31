@@ -28,6 +28,7 @@ describe("storableJson", () => {
         expect(stored).not.toContain("\u0000");
         expect(storableText(stored)).toBe(stored);
       }),
+      { seed: 20261231, numRuns: 200 },
     );
   });
 });

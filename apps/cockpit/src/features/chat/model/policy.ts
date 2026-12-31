@@ -276,7 +276,13 @@ export function askReasonKey(
 ): TranslationKey | null {
   if (!reason) return null;
   if (reason === "always_ask" && detail === "sending") return "chat.policy.ask.sending";
+  if (reason === "value_not_given" && detail?.startsWith("adds the address "))
+    return "chat.policy.ask.recipient";
   return ASK_REASON_KEYS[reason] ?? "chat.policy.ask.unclear";
+}
+
+export function addedValue(detail: string | null): string | null {
+  return detail?.match(/^adds the (?:address|link|number) (\S+)$/)?.[1] ?? null;
 }
 
 export interface RanWithoutAsking {
