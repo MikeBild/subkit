@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 329 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 331 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -41,10 +41,10 @@
 | [chat-composer-rejects-oversized-attachment-without-creating-file](chat-composer-rejects-oversized-attachment-without-creating-file.md) | Refuse an oversized chat attachment without a partial effect | automated |
 | [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Remove only the selected staged file | automated |
 | [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Renew a restaged file without a duplicate | automated |
-| [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | spec only |
+| [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | automated |
 | [chat-web-watcher-tesla-financing-scheduled-in-three-turns](chat-web-watcher-tesla-financing-scheduled-in-three-turns.md) | Turn a daily Tesla 0% financing question into a saved, scheduled watcher without supplying contracts | spec only |
 | [chat-web-watcher-hymer-listings-scheduled-in-three-turns](chat-web-watcher-hymer-listings-scheduled-in-three-turns.md) | Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once | spec only |
-| [chat-mcp-declines-task-save-and-retries-with-new-approval](chat-mcp-declines-task-save-and-retries-with-new-approval.md) | Speichern einer Assistenten-Aufgabe ablehnen und nur nach neuer Freigabe zulassen | spec only |
+| [chat-mcp-declines-task-save-and-retries-with-new-approval](chat-mcp-declines-task-save-and-retries-with-new-approval.md) | Decline an assistant's request to save a task and allow the save only after a new approval | automated |
 | [chat-member-decline-or-allow-one-held-note](chat-member-decline-or-allow-one-held-note.md) | Einmalig über einen Schreibvorgang im Chat entscheiden | automated |
 | [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten | spec only |
 | [chat-member-find-own-thread-among-identical-peer-titles](chat-member-find-own-thread-among-identical-peer-titles.md) | Eigenen Chat unter gleichnamigen Gesprächen wiederfinden | spec only |

@@ -6990,6 +6990,30 @@
         "chat-composer-restage-renews-without-duplicate"
       ]
     },
+    "launcher-qa14516-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14516/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-first-draft-saved-automatically-before-final-run",
+        "chat-mcp-declines-task-save-and-retries-with-new-approval"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -12316,17 +12340,17 @@
       "readback": "Workflow list and executions over an independent API key; the cards of the conversation over GET /v1/conversations/{id}/cards.",
       "channel": "Cockpit and independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "path": "qa/cockpit/qa14516/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "tier": "regression",
       "criteria": [
         "The draft appears in Workflows as an inactive version before any click",
         "No execution exists and the workflow is not turned on before the final-run card is confirmed",
         "No separate draft-save card appears; the final-run card is the only open card"
       ],
-      "reason": "Draft auto-save is on main (owner decision 2026-12-07, A); the final-run card needs #1170"
+      "suite": "launcher-qa14516-cockpit"
     },
     {
       "id": "chat-web-watcher-tesla-financing-scheduled-in-three-turns",
@@ -12370,20 +12394,21 @@
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Speichern einer Assistenten-Aufgabe ablehnen und nur nach neuer Freigabe zulassen",
+      "goal": "Decline an assistant's request to save a task and allow the save only after a new approval",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Speichern einer Assistenten-Aufgabe ablehnen und nur nach neuer Freigabe zulassen",
+      "action": "Decline an assistant's request to save a task, and allow the save only after a new approval.",
       "expected": "Decline prevents an assistant's pending save_task request from storing any task. A fresh request and browser Allow once permit one task to be stored, with no run started.",
-      "readback": "{\"before_decline\":0,\"declined\":{\"protocol_error\":true,\"code\":\"approval_declined\"},\"after_decline\":0,\"admin_after_decline\":0,\"before_allow\":0,\"allowed\":{\"ok\":true,\"task_id\":\"fbc829ae-3a71-4ec3-b277-5a64491ec749\"},\"after_allow\":[\"fbc829ae-3a71-4ec3-b277-5a64491ec749\"],\"admin_after_allow\":[\"fbc829ae-3a71-4ec3-b277-5a64491ec749\"],\"runs\":0}",
+      "readback": "The member's tasks over an independent API key and the owner's task API after Decline and after Allow once; the runs of the stored task.",
       "channel": "HTTP MCP authoring, Cockpit approval page and independent task API",
       "source": {
-        "path": "qa/chat-package23/r5.mjs",
-        "line": 77
+        "path": "qa/cockpit/qa14516/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Decline prevents an assistant's pending save_task request from storing any task. A fresh request and browser Allow once permit one task to be stored, with no run started."
-      ]
+      ],
+      "suite": "launcher-qa14516-cockpit"
     },
     {
       "id": "chat-member-decline-or-allow-one-held-note",
