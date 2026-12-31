@@ -27,6 +27,7 @@ import { NotFoundError } from "../errors.ts";
 import { requireAuth } from "../middleware/auth.ts";
 import { requirePermission } from "../middleware/require-permission.ts";
 import type { AppEnv } from "../openapi.ts";
+import { SecretMissing } from "./hooks-inbound.ts";
 
 const HOOK_PATH_PREFIX = "/v1/hooks/";
 
@@ -69,12 +70,14 @@ const WorkflowInvocationSchema = z
     hooks: z
       .array(
         z.object({
+          id: z.string().uuid(),
           slug: z.string(),
           path: z.string(),
           url: z.string().nullable(),
           verifier: z.string(),
           signed: z.boolean(),
           signing_headers: z.array(z.string()),
+          secret_missing: SecretMissing,
           hmac: z
             .object({
               algorithm: z.literal("sha256"),
@@ -267,12 +270,14 @@ export function registerWorkflowInvocationRoutes(app: OpenAPIHono<AppEnv>): void
               hooks: hooks.map((hook) => {
                 const path = `${HOOK_PATH_PREFIX}${encodeURIComponent(hook.slug)}`;
                 return {
+                  id: hook.id,
                   slug: hook.slug,
                   path,
                   url: baseUrl ? `${baseUrl}${path}` : null,
                   verifier: hook.verifier,
                   signed: hook.signed,
                   signing_headers: hook.headers,
+                  secret_missing: hook.secret_missing,
                   hmac: hook.hmac,
                   state: hook.state,
                   environment: "prod" as const,

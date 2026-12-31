@@ -30,6 +30,7 @@ export const webhooksInbound = pgTable(
     secret_ciphertext: bytea("secret_ciphertext").notNull(),
     secret_iv: bytea("secret_iv").notNull(),
     secret_auth_tag: bytea("secret_auth_tag").notNull(),
+    secret_placeholder: boolean("secret_placeholder").default(false).notNull(),
     active: boolean("active").default(true).notNull(),
     origin: text("origin").notNull().default("crud"),
     admission_hold: jsonb("admission_hold").$type<{

@@ -4,7 +4,7 @@ name: subkit Platform Reference — Webhooks & Triggers
 description: How subkit receives inbound webhooks (public signed ingress, replay dedup, CRUD bindings) and how workflow triggers (request | webhook | schedule) start executions.
 tags: [sk-platform-reference, webhooks, triggers, schedule, cron, inbound, signature-verification]
 scope: global
-version: 4
+version: 5
 ---
 
 # Webhooks & Triggers — overview
@@ -17,7 +17,7 @@ subkit starts a workflow execution in three ways, selected by the workflow's opt
 
 Two surfaces exist for inbound webhooks:
 - Public, unauthenticated ingestion: `POST /v1/hooks/:slug` — the signature IS the gate, no bearer token.
-- Authenticated CRUD over slug→workflow bindings: `POST | GET | DELETE /v1/webhooks/inbound` — RBAC-gated.
+- Authenticated CRUD over slug→workflow bindings: `POST | GET | DELETE /v1/webhooks/inbound` and `PUT /v1/webhooks/inbound/{id}/secret` — RBAC-gated.
 
 A workflow with a `webhook` or `schedule` trigger is "reverse-bound": activating
 the definition reconciles its matching trigger binding. An inactive save does not
@@ -47,7 +47,7 @@ Processing pipeline (in order):
 1. Slug lookup → `not_found` (HTTP 404) if no binding.
 2. Active check → `denied` reason `inactive` (HTTP 401) if the binding is inactive.
 3. Resolve the binding's verifier. An unrecognised stored `verifier` (anything outside `standard` | `github` | `stripe`) → `denied` reason `unknown_verifier` (HTTP 401) with an actionable `hint` (accepted values + the note that `verify: "none"` is not a stored verifier — it maps to `standard` + skip).
-4. Verify the signature with the binding's verifier, or skip if `native_verifier_config.skip === true` (the `verify: "none"` path). Failure → `denied` (HTTP 401) with the verifier's reason. The stored signing secret is decrypted **lazily** — only when a real signature check runs (AES-GCM, row-scoped AAD). On the skip path the secret is never touched, so a placeholder/garbage ciphertext (e.g. an un-rotated trigger placeholder) can never turn a skip delivery into an HTTP 500.
+4. Verify the signature with the binding's verifier, or skip if `native_verifier_config.skip === true` (the `verify: "none"` path). Failure → `denied` (HTTP 401) with the verifier's reason. The stored signing secret is decrypted **lazily** — only when a real signature check runs (AES-GCM, row-scoped AAD). On the skip path the secret is never touched, so a placeholder/garbage ciphertext (e.g. the placeholder of a trigger whose secret was never set) can never turn a skip delivery into an HTTP 500.
 5. Event filter: if the binding declares `events: [...]` (non-empty), the normalized event `type` must be in the list, else `denied` reason `event_not_subscribed`. This filter applies on the skip path too — a trusted (skip) ingress with a non-empty allow-list still requires the delivery to carry a matching `webhook-type` header (a delivery without one normalizes to type `unknown` and is filtered out). Use `events: []` on a skip binding to accept any event.
 6. Replay dedup on `(tenant_id, webhook_id, standard_webhook_id)` → `deduped` (HTTP 200, `{ deduped: true, inbound_id }`) on replay.
 7. Resolve the workflow's current version → `denied` reason `workflow_unresolved` if the workflow has no current version.
@@ -74,7 +74,7 @@ The binding's `verifier` picks the signature scheme. The verifier reads the exac
 - `standard` (Standard Webhooks): reads headers `webhook-id`, `webhook-timestamp`, `webhook-signature`; event `type` from `webhook-type` (default `unknown`). HMAC over `id.timestamp.body`.
 - `github` (GitHub HMAC): reads `x-hub-signature-256` (HMAC-SHA256 of the raw body), `x-github-delivery` (event id), `x-github-event` (event type).
 - `stripe`: reads `stripe-signature` (the `t=`/`v1=` scheme); timestamp-bound to defeat replay.
-- `none` (trigger `verify: "none"`): maps to the `standard` verifier with `native_verifier_config = { skip: true }`, which bypasses the signature check entirely. Use only for trusted ingress (intra-VPC, mTLS-fronted). A stable normalized id is still synthesized — from `webhook-id` if present, else a SHA-256 hash of the body — so replay dedup still works. `webhook-timestamp` and `webhook-type` headers are honored if present. Because the signature is skipped, the stored secret is never decrypted on this path — a skip binding whose secret is still the reverse-bind placeholder (never rotated) accepts traffic normally.
+- `none` (trigger `verify: "none"`): maps to the `standard` verifier with `native_verifier_config = { skip: true }`, which bypasses the signature check entirely. Use only for trusted ingress (intra-VPC, mTLS-fronted). A stable normalized id is still synthesized — from `webhook-id` if present, else a SHA-256 hash of the body — so replay dedup still works. `webhook-timestamp` and `webhook-type` headers are honored if present. Because the signature is skipped, the stored secret is never decrypted on this path — a skip binding whose secret is still the reverse-bind placeholder accepts traffic normally.
 
 `none`/`skip`/`insecure` are NOT valid values for the stored `verifier` column — the column only stores `standard` | `github` | `stripe`. The trigger-level `verify: "none"` is expressed as `verifier = "standard"` + `native_verifier_config.skip = true`, written by the reverse-bind path. A row that stored the literal `none` (e.g. a hand-written/legacy row) is denied `unknown_verifier`; re-save the workflow trigger (or recreate the binding) to fix it.
 
@@ -97,8 +97,9 @@ Endpoints and required permissions:
 - `GET /v1/webhooks/inbound` — list bindings for the tenant. Permission `inbound_hook:read`.
 - `GET /v1/webhooks/inbound/{id}` — fetch one binding. Permission `inbound_hook:read` (resource-scoped to the id).
 - `DELETE /v1/webhooks/inbound/{id}` — remove one binding. Permission `inbound_hook:delete` (resource-scoped). Returns `{ deleted: true }`.
+- `PUT /v1/webhooks/inbound/{id}/secret` — set the signing secret, body `{ secret }`. Permission `inbound_hook:write` (resource-scoped). Returns the binding without the secret; an empty secret is refused with HTTP 400. It replaces the stored secret at once, so a delivery signed with the previous one is refused with 401. Audited as `webhook.inbound.secret_set`.
 
-All four require a bearer token. The public `POST /v1/hooks/:slug` ingress is deliberately left ungated — signature auth is the gate there.
+All of them require a bearer token. The public `POST /v1/hooks/:slug` ingress is deliberately left ungated — signature auth is the gate there.
 
 Create body:
 ```
@@ -115,6 +116,7 @@ Create body:
 Binding row fields (returned by list/get; the secret is never returned):
 - `id`, `tenant_id`, `slug`, `workflow_id`, `verifier`, `active`, `created_at`, `updated_at`.
 - `origin`: `"crud"` for bindings created via this API, `"trigger"` for rows reverse-bound from a workflow `webhook` trigger.
+- `secret_missing`: `true` while a binding that checks signatures still has the random placeholder of its creation. Always `false` with `verify: "none"`, and `false` when the engine cannot tell (some bindings from before this field existed).
 
 The signing secret is stored AES-GCM encrypted with a row-scoped AAD; it is write-only over the API.
 
@@ -125,8 +127,8 @@ Saving a workflow with `trigger: { kind: "webhook" }` upserts a single `webhooks
 - Public slug is derived from the workflow slug: `wf-<workflow_slug>` (truncated to 64 chars). Slugs are unique across the whole engine, so when that slug is already taken a short suffix is appended. The binding keeps its slug across workflow edits/renames; read the actual slug from the binding (`GET /v1/webhooks/inbound`) instead of assuming it.
 - Verifier maps from the trigger's `verify`: `stripe-signature → stripe`, `github-hmac → github`, `none → standard` with `{ skip: true }`.
 - `native_verifier_config` is written as `{ source, events }` (plus `skip: true` when `verify: "none"`).
-- The signing secret is NOT carried on the trigger. On first bind a random placeholder ciphertext is written; the operator provisions the real secret out-of-band (via the CRUD create flow or secret rotation). With a placeholder secret a `standard`/`github`/`stripe` verifier will reject real traffic until the secret is rotated in.
-- Deleting or version-rotating the workflow deletes the row(s).
+- The signing secret is NOT carried on the trigger. On first bind a random placeholder ciphertext is written; the binding then reports `secret_missing: true` and refuses every signed delivery with 401. A person sets the real secret in the Cockpit on the workflow's webhook card (“Set signing secret”), with `subkit hooks set-secret <id> --secret-file <path|->`, or with `PUT /v1/webhooks/inbound/{id}/secret`. Later changes to the workflow or to `events` keep the address and the secret. Never ask for the secret in a conversation; no MCP or chat tool accepts it.
+- Archiving or deleting the workflow, or switching it to another trigger kind, deletes the row.
 
 Audit actions differ by `origin`:
 - `trigger` rows emit `webhook.trigger.bound` / `webhook.trigger.unbound` (lifecycle) and `webhook.trigger.fired` / `webhook.trigger.failed_verification` (fire time).
@@ -171,7 +173,7 @@ On-demand only. No reverse binding. Every legacy workflow behaves as this.
 Read-only inbound-hook tools exposed over MCP (category `tenant_read`):
 
 - `list_inbound_hooks` — list inbound webhook bindings configured for the tenant. No input.
-- `get_inbound_hook` — fetch one inbound binding by id. Input `{ id }` (uuid). Returns `{ ok: false, data: { error: "inbound_hook_not_found" } }` when absent.
+- `get_inbound_hook` — fetch one inbound binding by id. Input `{ id }` (uuid). Both tools add `secret_setup`, the ways to set the secret, while `secret_missing` is true. Returns `{ ok: false, data: { error: "inbound_hook_not_found" } }` when absent.
 
 To run a workflow on demand over MCP use `run_workflow` (or the per-workflow `wf_<slug>` tool). MCP tool names use underscores, never dots.
 
@@ -182,7 +184,7 @@ To run a workflow on demand over MCP use `run_workflow` (or the per-workflow `wf
 - "Why am I getting 401?" → `inactive` binding, bad/missing signature, unknown verifier, `event_not_subscribed`, or `workflow_unresolved`. Check the binding's `active`, `verifier`, secret, and the workflow's current version.
 - "Why did a repeated event not run twice?" → replay dedup on the provider event id; the duplicate returns `{ deduped: true }`.
 - "Set up a daily run at 07:00 Berlin, weekdays only, skip holidays?" → `trigger: { kind: "schedule", cron: "0 7 * * *", tz: "Europe/Berlin", execution_mode: "prod", business_days_only: true, skip_dates: ["<YYYY-MM-DD>"] }` (skip_dates takes ISO-8601 calendar dates, e.g. public holidays).
-- "Trigger-bound webhook rejects real events?" → the bind wrote a placeholder secret; rotate the real signing secret onto the binding.
+- "Trigger-bound webhook rejects real events?" → check `secret_missing` with `get_inbound_hook`. While it is `true`, a person must set the sender's signing secret: Cockpit (“Set signing secret” on the webhook card), `subkit hooks set-secret <id> --secret-file <path|->`, or `PUT /v1/webhooks/inbound/{id}/secret`.
 
 
 # Transactional email from a signed input
