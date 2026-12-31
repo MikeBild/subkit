@@ -153,10 +153,20 @@ async function findActiveTwin(db: Executor, row: typeof files.$inferSelect) {
   return twin;
 }
 
+export interface RevivedFile {
+  row: typeof files.$inferSelect;
+  /** The deleted row this call restored; absent when the file was already live. */
+  revived_from?: typeof files.$inferSelect;
+}
+
 export async function reviveFileRow(
   db: Db,
   row: typeof files.$inferSelect,
 ): Promise<typeof files.$inferSelect> {
+  return (await reviveFile(db, row)).row;
+}
+
+export async function reviveFile(db: Db, row: typeof files.$inferSelect): Promise<RevivedFile> {
   return retryTransient(() =>
     db.transaction(async (tx) => {
       await lockFileContent(tx as unknown as Db, row.tenant_id, row.sha256);
@@ -167,13 +177,16 @@ export async function reviveFileRow(
         .for("update")
         .limit(1);
       if (!current) throw new Error("File was removed before it could be restored");
-      if (!current.deleted_at) return current;
+      if (!current.deleted_at) return { row: current };
       const twin = await findActiveTwin(tx, current);
-      if (twin) return twin;
+      if (twin) return { row: twin };
       if (!(await getObjectStore().head(storageKey(current.storage_uri)))) {
         throw new Error("File object is missing; retained file cannot be restored");
       }
-      return restoreDeletedFileRow(tx as unknown as Db, current);
+      return {
+        row: await restoreDeletedFileRow(tx as unknown as Db, current),
+        revived_from: current,
+      };
     }),
   );
 }

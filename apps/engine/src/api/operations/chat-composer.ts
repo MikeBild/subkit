@@ -7,6 +7,7 @@ import { assertConversationWriter } from "../../conversations/public/lifecycle.t
 import type { ChatComposerAttachmentRow } from "../../db/schema/index.ts";
 import {
   ComposerTrayFullError,
+  composerTrayHasRoomFor,
   listComposerTray,
   removeComposerFile,
   removeComposerFiles,
@@ -15,16 +16,20 @@ import {
   type TrayOwner,
 } from "../../files/composer-tray.ts";
 import { claimSelection } from "../../files/composer-tray-model.ts";
+import { undoRefusedUpload } from "../../files/refused-upload.ts";
 import { conversationExists } from "../../files/service/index.ts";
-import { logger } from "../../logging/index.ts";
+import { errorFields, logger } from "../../logging/index.ts";
 import { now } from "../../utils/clock.ts";
 import { MAX_INLINE_BYTES } from "../files-schemas.ts";
 import {
   AttachmentSchema,
   type AttachmentWire,
+  decodeUpload,
+  type InlineUpload,
   type LinkScope,
   linkToConversation,
   resolveStoredFile,
+  type StoredInlineUpload,
   type StoredUpload,
   storeUpload,
   toAttachmentWire,
@@ -163,10 +168,45 @@ async function storedComposerFile(who: Person, fileRef: string): Promise<StoredU
   return plainRejection(413, "too_large", `attachment exceeds ${MAX_INLINE_BYTES} bytes cap`);
 }
 
-async function stagedFile(who: Person, body: Upload): Promise<StoredUpload | Rejection> {
-  return "$file" in body
-    ? storedComposerFile(who, body.$file)
-    : storeUpload(who.link, body, "chat_composer");
+const composerFull = (): Rejection =>
+  reject.conflict(
+    "The composer already holds the most files it can; send or remove one first.",
+    undefined,
+    "composer_full",
+  );
+
+async function storedInlineFile(
+  who: Person,
+  body: InlineUpload,
+): Promise<StoredInlineUpload | Rejection> {
+  const bytes = decodeUpload(body.content_base64);
+  if (!(bytes instanceof Uint8Array)) return bytes;
+  if (!(await composerTrayHasRoomFor(who.link.db, who.owner, bytes, new Date(now()))))
+    return composerFull();
+  return storeUpload(who.link, body, "chat_composer", bytes);
+}
+
+async function stagedFile(
+  who: Person,
+  body: Upload,
+): Promise<StoredUpload | StoredInlineUpload | Rejection> {
+  return "$file" in body ? storedComposerFile(who, body.$file) : storedInlineFile(who, body);
+}
+
+async function undoStore(who: Person, stored: StoredUpload | StoredInlineUpload): Promise<void> {
+  if (!("persisted" in stored)) return;
+  try {
+    await undoRefusedUpload(who.link.db, stored.persisted);
+  } catch (error) {
+    logger.error({
+      module: "chat_composer",
+      action: "stage.undo_failed",
+      msg: "refused upload could not be taken back; its file stays until the unlinked cleanup",
+      tenant_id: who.owner.tenant_id,
+      file_id: stored.row.id,
+      ...errorFields(error),
+    });
+  }
 }
 
 const stage = defineOperation<Upload, ComposerWire>({
@@ -189,13 +229,9 @@ const stage = defineOperation<Upload, ComposerWire>({
         new Date(now()),
       );
     } catch (error) {
-      if (error instanceof ComposerTrayFullError)
-        return reject.conflict(
-          "The composer already holds the most files it can; send or remove one first.",
-          undefined,
-          "composer_full",
-        );
-      throw error;
+      if (!(error instanceof ComposerTrayFullError)) throw error;
+      await undoStore(who, stored);
+      return composerFull();
     }
     await auditComposer(
       who,

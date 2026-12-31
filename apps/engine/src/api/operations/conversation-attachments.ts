@@ -9,7 +9,10 @@ import {
 import type { Db, Executor } from "../../db/client.ts";
 import { recordFilesDedupSeen } from "../../files/dedup-counter.ts";
 import { FileLinkError, linkStoredFile } from "../../files/links.ts";
-import { persistInlineUpload } from "../../files/persist-inline-upload.ts";
+import {
+  type PersistInlineUploadResult,
+  persistInlineUpload,
+} from "../../files/persist-inline-upload.ts";
 import { type FileRow, requireLiveFileForTenant } from "../../files/resolver.ts";
 import {
   auditConversationAttachmentStored,
@@ -153,6 +156,10 @@ export interface StoredUpload {
   readonly slug: string;
 }
 
+export interface StoredInlineUpload extends StoredUpload {
+  readonly persisted: PersistInlineUploadResult;
+}
+
 export function decodeUpload(content_base64: string): Uint8Array | Rejection {
   let bytes: Uint8Array;
   try {
@@ -172,7 +179,7 @@ export async function storeUpload(
   body: InlineUpload,
   source: string,
   decoded?: Uint8Array,
-): Promise<StoredUpload | Rejection> {
+): Promise<StoredInlineUpload | Rejection> {
   const filename = body.filename;
   const content_type = body.content_type ?? null;
   const bytes = decoded ?? decodeUpload(body.content_base64);
@@ -197,7 +204,7 @@ export async function storeUpload(
     { row, filename, size_bytes: bytes.byteLength, dedup, scan },
     source,
   );
-  return { row, slug: linkSlug(row) };
+  return { row, slug: linkSlug(row), persisted: stored };
 }
 
 export async function resolveStoredFile(

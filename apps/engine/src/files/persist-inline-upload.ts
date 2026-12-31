@@ -8,7 +8,7 @@ import { getObjectStore } from "../storage/object-store.ts";
 import { buildObjectKey, composeStorageUri, streamFromBytes } from "./object-key.ts";
 import { removeStoredFile } from "./remove-stored-file.ts";
 import { getScanner, SCANNER_TIMEOUT_SECONDS, type ScanResult } from "./scanner.ts";
-import { findFileByContent, insertFileRow, reviveFileRow } from "./slug.ts";
+import { findFileByContent, insertFileRow, type RevivedFile, reviveFile } from "./slug.ts";
 
 export interface PersistedScan {
   verdict: string;
@@ -16,8 +16,7 @@ export interface PersistedScan {
   signature: string | null;
 }
 
-export interface PersistInlineUploadResult {
-  row: typeof files.$inferSelect;
+export interface PersistInlineUploadResult extends RevivedFile {
   dedup: boolean;
   scan: PersistedScan | null;
   scan_timed_out: boolean;
@@ -59,7 +58,7 @@ export async function persistInlineUpload(
   const existing = await findFileByContent(db, params.tenant_id, sha256);
   if (existing) {
     return {
-      row: existing.deleted_at ? await reviveFileRow(db as Db, existing) : existing,
+      ...(existing.deleted_at ? await reviveFile(db as Db, existing) : { row: existing }),
       dedup: true,
       scan: null,
       scan_timed_out: false,
@@ -87,7 +86,7 @@ export async function persistInlineUpload(
     const canonical = await findFileByContent(db, params.tenant_id, sha256);
     if (!canonical) throw err;
     return {
-      row: canonical.deleted_at ? await reviveFileRow(db as Db, canonical) : canonical,
+      ...(canonical.deleted_at ? await reviveFile(db as Db, canonical) : { row: canonical }),
       dedup: true,
       scan: null,
       scan_timed_out: false,

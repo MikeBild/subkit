@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { Db, Executor } from "../db/client.ts";
 import {
   type ChatComposerAttachmentRow,
@@ -7,6 +8,7 @@ import {
 } from "../db/schema/index.ts";
 import { composerExpiry, liveEntries, trayAdmission } from "./composer-tray-model.ts";
 import type { FileRow } from "./resolver.ts";
+import { findFileByContent } from "./slug.ts";
 
 export interface TrayOwner {
   tenant_id: string;
@@ -38,6 +40,28 @@ async function dropExpired(tx: Executor, owner: TrayOwner, now: Date): Promise<v
     .where(and(ownedBy(owner), lte(chatComposerAttachments.expires_at, now)));
 }
 
+/** Row locks cannot hold back a new entry, so everyone adding to one tray queues here. */
+async function lockTray(tx: Executor, owner: TrayOwner): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`composer-tray:${owner.tenant_id}:${owner.user_id}`}, 0))`,
+  );
+}
+
+/** Early answer before anything is stored; `stageComposerFile` decides under the lock. */
+export async function composerTrayHasRoomFor(
+  db: Executor,
+  owner: TrayOwner,
+  bytes: Uint8Array,
+  now: Date,
+): Promise<boolean> {
+  const current = await db.select().from(chatComposerAttachments).where(ownedBy(owner));
+  const live = liveEntries(current, now);
+  if (trayAdmission(live) !== "full") return true;
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const known = await findFileByContent(db, owner.tenant_id, sha256);
+  return trayAdmission(live, known?.id) !== "full";
+}
+
 export async function stageComposerFile(
   db: Db,
   owner: TrayOwner,
@@ -45,6 +69,7 @@ export async function stageComposerFile(
   now: Date,
 ): Promise<ChatComposerAttachmentRow> {
   return db.transaction(async (tx) => {
+    await lockTray(tx, owner);
     await dropExpired(tx, owner, now);
     const current = await tx
       .select()

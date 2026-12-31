@@ -7,6 +7,7 @@ export {
 export type { TrayItem, TrayOwner } from "./composer-tray.ts";
 export {
   ComposerTrayFullError,
+  composerTrayHasRoomFor,
   listComposerTray,
   removeComposerFile,
   removeComposerFiles,
@@ -22,6 +23,7 @@ export { buildObjectKey } from "./object-key.ts";
 export type { PersistInlineUploadResult } from "./persist-inline-upload.ts";
 export { persistInlineUpload } from "./persist-inline-upload.ts";
 export { findRetainedFileReferences } from "./reference-protection.ts";
+export { undoRefusedUpload } from "./refused-upload.ts";
 export { removeStoredFile } from "./remove-stored-file.ts";
 export type { FileRow, ResolvedFile, ResolverContext } from "./resolver.ts";
 export {
