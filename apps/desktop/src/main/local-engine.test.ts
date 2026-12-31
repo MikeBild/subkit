@@ -1,12 +1,13 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SQL } from "bun";
 import { targetFor } from "../shared/local/postgres-bundle.ts";
 import { localLayout } from "../shared/local/supervisor-model.ts";
 import { LocalEngine } from "./local-engine.ts";
+import { fakeLocalRuntime, until } from "./local-runtime.fixture.ts";
 
 const target = targetFor(process.platform, process.arch);
 const postgresDir = resolve(import.meta.dir, `../../resources/postgres/${target}`);
@@ -233,4 +234,85 @@ describe("memory profile wiring", () => {
     expect(postgresArgs).toContain("shared_buffers=64MB");
     expect(engineEnv.SUBKIT_DEVICE_PROFILE).toBe("standard");
   });
+});
+
+describe.skipIf(process.platform === "win32")("start with existing data", () => {
+  const roots: string[] = [];
+  const engines: LocalEngine[] = [];
+  afterEach(async () => {
+    for (const engine of engines.splice(0)) await engine.stop();
+    for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  });
+
+  async function setup(state: string | null) {
+    const root = await mkdtemp(join(tmpdir(), "subkit-existing-"));
+    roots.push(root);
+    const runtime = fakeLocalRuntime(join(root, "resources"));
+    const layout = localLayout(root, "default");
+    await mkdir(layout.pgdata, { recursive: true });
+    await writeFile(join(layout.pgdata, "PG_VERSION"), "18");
+    if (state !== null) await writeFile(layout.state, state);
+    const statuses: string[] = [];
+    const engine = new LocalEngine({
+      postgresDir: runtime.postgresDir,
+      target: "darwin-arm64",
+      engineCommand: [runtime.engine],
+      appVersion: "14.21.0",
+      layout,
+      databasePassword: PASSWORD,
+      masterKey: "a".repeat(64),
+      preferredPort: null,
+      resolvePath: async () => process.env.PATH ?? "",
+      onStatus: (status) => statuses.push(status.phase),
+    });
+    engines.push(engine);
+    return { runtime, layout, engine, statuses };
+  }
+
+  test.each([
+    ["missing", null],
+    ["corrupt", '{"engine_version":"14.2'],
+    ["not a version", '{"engine_version":"unknown","port":null}'],
+  ])(
+    "a %s engine version is backed up before the engine migrates",
+    async (_name, state) => {
+      const { runtime, layout, engine } = await setup(state);
+      await engine.start();
+      expect(runtime.calls()).toEqual(["postgres", "pg_dump", "engine"]);
+      expect(await engine.listBackups()).toHaveLength(1);
+      expect(JSON.parse(await readFile(layout.state, "utf8")).engine_version).toBe("14.21.0");
+      await engine.stop();
+      await engine.start();
+      expect(await engine.listBackups()).toHaveLength(1);
+    },
+    30_000,
+  );
+
+  test("an unreadable engine state is backed up, stays untouched and does not stop the start", async () => {
+    const { runtime, layout, engine } = await setup(null);
+    await mkdir(layout.state);
+    await engine.start();
+    expect(runtime.calls()).toEqual(["postgres", "pg_dump", "engine"]);
+    expect((await stat(layout.state)).isDirectory()).toBe(true);
+  }, 30_000);
+
+  test("a failed backup never reaches the engine", async () => {
+    const { runtime, engine } = await setup(null);
+    runtime.fail("pg_dump");
+    await expect(engine.start()).rejects.toThrow("pg_dump failed");
+    expect(runtime.calls()).toEqual(["postgres", "pg_dump"]);
+    expect(engine.status.phase).toBe("failed");
+  }, 30_000);
+
+  test("failed is reported only once both processes are gone, and a new start works", async () => {
+    const { runtime, engine, statuses } = await setup('{"engine_version":"14.21.0","port":null}');
+    await engine.start();
+    Object.assign(engine, { crashes: Array(5).fill(Date.now()) });
+    process.kill(runtime.pid("engine"), "SIGKILL");
+    await until(() => statuses.at(-1) === "failed");
+    expect(() => process.kill(runtime.pid("postgres"), 0)).toThrow();
+    expect(engine.currentSession()).toBeNull();
+    await engine.start();
+    expect(engine.status.phase).toBe("running");
+  }, 30_000);
 });

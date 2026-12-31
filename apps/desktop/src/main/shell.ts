@@ -178,7 +178,6 @@ export class Shell implements ShellCore {
   start(initialLink: string | null, hidden: boolean): void {
     this.store.load();
     this.outbox.load();
-    this.shellUi.keepNotesOf(signedInOwners(this.store.data));
     this.device.load();
     this.store.update(dropPendingProfiles);
     const roots = [

@@ -160,6 +160,24 @@ export function errorCopy(kind: LocalErrorKind, phase?: SetupPhase): ErrorCopy {
         body: "workspace.folderError",
         remedy: "folder",
       };
+    case "keychain":
+      return {
+        title: "workspace.err.keychain.title",
+        body: "workspace.err.keychain.body",
+        remedy: "retry",
+      };
+    case "secrets":
+      return {
+        title: "workspace.err.secrets.title",
+        body: "workspace.err.secrets.body",
+        remedy: "retry",
+      };
+    case "unreadable":
+      return {
+        title: "workspace.err.unreadable.title",
+        body: "workspace.err.unreadable.body",
+        remedy: "retry",
+      };
     case "modelUnavailable":
       return { title: "workspace.model", body: "workspace.modelError", remedy: "retry" };
     case "providerUnavailable":
@@ -212,6 +230,9 @@ export const ERROR_CODES: Record<LocalErrorKind, string> = {
   disk: "local_disk_full",
   permission: "local_permission_denied",
   folder: "local_folder_refused",
+  keychain: "local_keychain_locked",
+  secrets: "local_secrets_missing",
+  unreadable: "local_file_unreadable",
   keyRejected: "llm_key_rejected",
   modelUnavailable: "llm_model_unavailable",
   providerUnavailable: "llm_provider_unavailable",
