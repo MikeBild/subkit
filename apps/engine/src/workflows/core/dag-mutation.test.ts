@@ -7,7 +7,7 @@ function workflow(steps: WorkflowDef["steps"]): WorkflowDef {
 }
 
 describe("DAG reference grammars", () => {
-  test("retains each supported reference grammar through nested request data", () => {
+  test("retains each supported reference grammar in expression fields and nested request data", () => {
     const dag = buildStepDag(
       workflow([
         { id: "scope_id", kind: "transform", language: "javascript", expression: "return 1;" },
@@ -18,9 +18,10 @@ describe("DAG reference grammars", () => {
           id: "consumer",
           kind: "request",
           method: "POST",
+          for_each: "bare_id.value",
           body: {
             placeholder: "${ scope.scope_id.data.value }",
-            nested: ["$scope.jsonata_id.data", "bare_id.value", "input.sourceData.js_id.data"],
+            nested: ["$scope.jsonata_id.data", "input.sourceData.js_id.data"],
           },
         },
       ]),

@@ -38,6 +38,15 @@ const JSONATA_SCOPE_RE = /\$scope\.([a-zA-Z_][\w-]*)/g;
 const BARE_PATH_RE = /(?:^|[^\w$.])([a-zA-Z_][\w]*)\./g;
 const JS_SCOPE_RE = /(?:^|[^\w$.])(?:input\.)?(?:scope|sourceData)\.([a-zA-Z_][\w]*)/g;
 
+const EXPRESSION_FIELDS: ReadonlySet<string> = new Set([
+  "when",
+  "expression",
+  "for_each",
+  "data_selector",
+  "input_from",
+  "items_from",
+]);
+
 function collectStepReferences(
   step: DomainStepDef,
   knownIds: ReadonlySet<string>,
@@ -53,7 +62,7 @@ function collectStepReferences(
     refs.push({ ref, reason });
   }
 
-  function scanString(s: string, bare = true): void {
+  function scanString(s: string, bare: boolean): void {
     SCOPE_PLACEHOLDER_RE.lastIndex = 0;
     JSONATA_SCOPE_RE.lastIndex = 0;
     JS_SCOPE_RE.lastIndex = 0;
@@ -75,7 +84,7 @@ function collectStepReferences(
 
   function walk(value: unknown): void {
     if (typeof value === "string") {
-      scanString(value);
+      scanString(value, false);
       return;
     }
     if (Array.isArray(value)) {
@@ -87,12 +96,13 @@ function collectStepReferences(
     }
   }
 
-  if (step.kind === "transform" && (step.language ?? "javascript") === "javascript") {
-    const { expression, ...rest } = step;
-    if (typeof expression === "string") scanString(expression, false);
-    walk(rest);
-  } else {
-    walk(step);
+  const javascript = step.kind === "transform" && (step.language ?? "javascript") === "javascript";
+  for (const [field, value] of Object.entries(step)) {
+    if (typeof value === "string" && EXPRESSION_FIELDS.has(field)) {
+      scanString(value, !(javascript && field === "expression"));
+    } else {
+      walk(value);
+    }
   }
 
   if (step.kind === "transform" && typeof step.input_from === "string") {

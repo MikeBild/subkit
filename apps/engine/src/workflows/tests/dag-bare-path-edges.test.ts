@@ -16,7 +16,7 @@ describe("dag · bare-path edges", () => {
           kind: "request",
           method: "POST",
           url: "https://x/z",
-          body: "fetch.data.id",
+          for_each: "fetch.data.id",
         },
       ]),
     );
@@ -147,7 +147,7 @@ describe("bug #1771: plain instruction text is not a step reference", () => {
           kind: "request",
           method: "POST",
           url: "https://send.example.test/x",
-          body: { text: "We send. The digest. follows." },
+          body: { text: "We send. The digest. follows.", literal: "digest.data.id" },
         },
       ]),
     );
