@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { MAX_INLINE_BYTES, parseFileIdOrThrow } from "../../api/files-schemas.ts";
 import {
   apiKeys,
   auditLog,
+  chatComposerAttachments,
   conversations,
   fileLinks,
   files,
@@ -454,6 +455,36 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
       ]);
       expect(after.objects).toHaveLength(before.objects.length + 1);
     }
+  });
+
+  test("two stored files that wait for the same last place are not both admitted", async () => {
+    const key = await personWithTray("queue", 9);
+    const stored: string[] = [];
+    for (const name of ["queue-a", "queue-b"]) {
+      const res = await api("POST", "/v1/files/inline", upload(`${name}.txt`, name), key);
+      stored.push(((await res.json()) as { id: string }).id);
+    }
+    const waiting = async () => {
+      const result = await srv.db.execute<{ n: number }>(
+        sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      return result.rows[0]?.n ?? 0;
+    };
+    const staging = await srv.db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(chatComposerAttachments)
+        .where(eq(chatComposerAttachments.tenant_id, srv.tenantId))
+        .for("update");
+      const requests = Promise.all(stored.map(($file) => api("POST", COMPOSER, { $file }, key)));
+      const deadline = Date.now() + 5_000;
+      while ((await waiting()) < 2 && Date.now() < deadline) await Bun.sleep(10);
+      expect(await waiting()).toBe(2);
+      return { requests };
+    });
+    const responses = await staging.requests;
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
+    expect(await trayFileIds(key)).toHaveLength(10);
   });
 
   test("losing the last place keeps a file another person took up meanwhile", async () => {
