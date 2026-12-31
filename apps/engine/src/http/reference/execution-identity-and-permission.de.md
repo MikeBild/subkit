@@ -24,6 +24,18 @@ HTTP- und MCP-Runs übernehmen den Aufrufer aus ihrem angemeldeten Principal. Ve
 
 Soll ein Workflow nur für eine bestimmte angemeldete Identität laufen, setze `required_caller_kind` und `product_id`. Leite diese Identität nie aus Eingabefeldern oder `request_source` ab.
 
+### Der Signaturschlüssel eines Workflow-Webhooks
+
+Ein Workflow mit einem Webhook-Trigger, der Signaturen prüft, bekommt seine Adresse, sobald er aktiv ist. SubKit kennt den Schlüssel deines Absenders dann noch nicht und lehnt jeden signierten Aufruf mit `401` ab. Die Webhook-Karte des Workflows zeigt in diesem Fall **Signaturschlüssel fehlt**, und `secret_missing` ist in `subkit hooks get`, über HTTP und in MCP `true`.
+
+Kopiere den Signaturschlüssel aus dem anderen System, zum Beispiel aus den Webhook-Einstellungen von Stripe oder GitHub, und setze ihn auf einem von drei Wegen. Du brauchst dafür die Berechtigung `inbound_hook:write`.
+
+- **Cockpit:** Öffne den Workflow, wähle unter **Verwendung** den **Webhook** und fülle **Signaturschlüssel setzen** aus.
+- **Kommandozeile:** `subkit hooks set-secret <id> --secret-file <pfad>`. Mit `-` statt des Pfads liest der Befehl die Standardeingabe. `subkit hooks list` zeigt die ID.
+- **HTTP:** `PUT /v1/webhooks/inbound/{id}/secret` mit `{"secret":"…"}`.
+
+Der neue Schlüssel gilt sofort; Aufrufe mit dem bisherigen lehnt SubKit mit `401` ab. SubKit speichert ihn verschlüsselt und zeigt ihn nie wieder an. Spätere Änderungen am Workflow behalten Adresse und Schlüssel. Füge den Schlüssel nie in einen Chat ein. Das Audit hält fest, wer ihn gesetzt hat, nicht den Wert.
+
 ### Webhooks vor der ersten Freigabe
 
 Eine Signatur belegt, wer einen Webhook sendet, nicht dass der Workflow laufen darf. Bis eine Person den Workflow freigibt, bewahrt SubKit jede signierte Zustellung auf und antwortet mit `202` und `{"status":"held","reason":"execution_authority_required"}`. Nach der Freigabe läuft jede aufbewahrte Zustellung genau einmal; eine Zustellung, die der Absender mit derselben ID wiederholt, wird nur einmal aufbewahrt und ausgeführt. Aufbewahrte Zustellungen verfallen nach 7 Tagen. Ein Hook bewahrt höchstens 100 Zustellungen und 1 MiB pro Zustellung auf; darüber antwortet SubKit mit `429` oder `413` und bewahrt nichts auf. Unsignierte oder falsch signierte Zustellungen werden wie bisher abgelehnt. `subkit hooks create` und `subkit workflows create` nennen die nötige Freigabe mit ihrem Cockpit-Link.
