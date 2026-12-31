@@ -101,14 +101,14 @@ function describe(
 }
 
 export function subjectPath(event: NotificationEvent): string | null {
-  for (const [key, page] of [
-    ["task_id", "tasks"],
-    ["execution_id", "runs"],
-    ["connector_id", "connectors"],
-    ["workflow_id", "workflows"],
+  for (const [key, path] of [
+    ["task_id", (id: string) => `/cockpit/tasks/${id}`],
+    ["execution_id", (id: string) => `/cockpit/runs/${id}`],
+    ["connector_id", (id: string) => `/cockpit/connectors/${id}`],
+    ["workflow_id", (id: string) => `/cockpit/workflows/${id}`],
   ] as const) {
     const id = field(event.payload, key);
-    if (id && UUID.test(id)) return `/cockpit/${page}/${id}`;
+    if (id && UUID.test(id)) return path(id);
   }
   return null;
 }
