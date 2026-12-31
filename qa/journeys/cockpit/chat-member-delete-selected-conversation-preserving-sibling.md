@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten  
-**Who:** Workspace-Mitglied  
-**Given:** Signierter Linux-Engine v12.1.6, Chromium, synthetisches Mitglied und gebündelter Mock für Modellantworten. Isolierte Testdaten, kein Slack.  
-**When:** Zwei ähnlich benannte Chats anlegen. Den Entwurf öffnen, im Menü Löschen wählen und den Dialog für genau diesen Chat bestätigen.  
-**Read back through:** Cockpit Chat und unabhängige HTTP-Abfragen  
-**Status:** spec only, waiting for a harness
+**Goal:** Permanently delete the selected chat and keep the similarly named chat  
+**Who:** Workspace member  
+**Given:** Signed Linux Engine v12.1.6, Chromium, a synthetic member and the bundled mock for model responses. Isolated test data, no Slack.  
+**When:** Create two similarly named chats. Open the draft chat, choose Delete in its menu and confirm the dialog for exactly this chat.  
+**Read back through:** Cockpit chat and independent HTTP queries  
+**Status:** automated · suite `launcher-qa14517-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Nach Bestätigung ist genau der ausgewählte Chat aus der Liste entfernt und nicht erneut abrufbar. Der andere Chat bleibt mit unverändertem Verlauf verfügbar.
+1. After confirmation exactly the selected chat is removed from the list and can no longer be retrieved. The other chat stays available with its history unchanged.
 
-Harness: [`qa/exploratory/chat-delete/journey.mjs`](../../../qa/exploratory/chat-delete/journey.mjs)
+Harness: [`qa/cockpit/qa14517/journey.mjs`](../../../qa/cockpit/qa14517/journey.mjs)

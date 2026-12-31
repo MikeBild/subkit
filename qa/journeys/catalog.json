@@ -7038,6 +7038,30 @@
         "chat-web-watcher-hymer-listings-scheduled-in-three-turns"
       ]
     },
+    "launcher-qa14517-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14517/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-member-delete-selected-conversation-preserving-sibling",
+        "chat-member-find-own-thread-among-identical-peer-titles"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -12467,36 +12491,42 @@
     {
       "id": "chat-member-delete-selected-conversation-preserving-sibling",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied",
-      "goal": "Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten",
-      "given": "Signierter Linux-Engine v12.1.6, Chromium, synthetisches Mitglied und gebündelter Mock für Modellantworten. Isolierte Testdaten, kein Slack.",
-      "action": "Zwei ähnlich benannte Chats anlegen. Den Entwurf öffnen, im Menü Löschen wählen und den Dialog für genau diesen Chat bestätigen.",
-      "expected": "Nach Bestätigung ist genau der ausgewählte Chat aus der Liste entfernt und nicht erneut abrufbar. Der andere Chat bleibt mit unverändertem Verlauf verfügbar.",
-      "readback": "Cockpit zeigte den gewählten Entwurf im Bestätigungsdialog. DELETE lieferte HTTP 200. Der Entwurf fehlte in der Liste und war direkt nicht mehr abrufbar (HTTP 404). Der ähnlich benannte Chat enthielt dieselben Nachrichten und ließ sich in einer frischen Sitzung öffnen.",
-      "channel": "Cockpit Chat und unabhängige HTTP-Abfragen",
+      "persona": "Workspace member",
+      "goal": "Permanently delete the selected chat and keep the similarly named chat",
+      "given": "Signed Linux Engine v12.1.6, Chromium, a synthetic member and the bundled mock for model responses. Isolated test data, no Slack.",
+      "action": "Create two similarly named chats. Open the draft chat, choose Delete in its menu and confirm the dialog for exactly this chat.",
+      "expected": "After confirmation exactly the selected chat is removed from the list and can no longer be retrieved. The other chat stays available with its history unchanged.",
+      "readback": "Launcher run on main@dc5a263f4f57 (launcher-qa14517-cockpit): the member started \"Dispatch handoff <run> draft\" and \"Dispatch handoff <run> final\" in the Cockpit and got the bundled mock's answers. The delete dialog of the open draft named exactly the draft; the Cockpit's DELETE of it answered 200 and the list kept only the final chat. The member's second key got 404 for the draft, listed only the final chat, and read its two messages with unchanged ids, text and title; a fresh Cockpit session listed and showed the final chat, and its own read of the draft answered 404.",
+      "channel": "Cockpit chat and independent HTTP queries",
       "source": {
-        "path": "qa/exploratory/chat-delete/journey.mjs",
+        "path": "qa/cockpit/qa14517/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach Bestätigung ist genau der ausgewählte Chat aus der Liste entfernt und nicht erneut abrufbar. Der andere Chat bleibt mit unverändertem Verlauf verfügbar."
-      ]
+        "After confirmation exactly the selected chat is removed from the list and can no longer be retrieved. The other chat stays available with its history unchanged."
+      ],
+      "suite": "launcher-qa14517-cockpit"
     },
     {
       "id": "chat-member-find-own-thread-among-identical-peer-titles",
       "surface": "cockpit",
       "persona": "Two workspace members",
-      "goal": "Eigenen Chat unter gleichnamigen Gesprächen wiederfinden",
+      "goal": "Find your own chat among conversations with the identical title",
       "given": "Managed Cloud, signed Engine and fresh Cockpit sessions, bundled model mock, independent personal HTTP queries.",
       "action": "Search the exact shared title from both member principals and reopen each result independently.",
       "expected": "Each member’s fresh personal search returns exactly their own matching thread when a peer has the identical title.",
-      "readback": "Each member received only their own matching ID, with the original transcript and message IDs intact after reopening.",
+      "readback": "Launcher run on main@dc5a263f4f57 (launcher-qa14517-cockpit): two members each started a Cockpit chat and renamed it to the same \"Shared dispatch label <run>\". In a fresh Cockpit session each member's search for the exact title answered only their own thread id and listed one result, which reopened their own messages without the peer's. Each member's second key found exactly that id with and without owner=me, read the original message ids and text, and got 404 for the peer's thread.",
       "channel": "Signed Cockpit Chromium and HTTP",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Each member’s fresh personal search returns exactly their own matching thread when a peer has the identical title."
-      ]
+      ],
+      "source": {
+        "path": "qa/cockpit/qa14517/journey.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14517-cockpit"
     },
     {
       "id": "chat-member-finds-task-run-only-via-task",

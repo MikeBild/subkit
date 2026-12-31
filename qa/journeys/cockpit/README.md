@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 333 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 335 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -46,8 +46,8 @@
 | [chat-web-watcher-hymer-listings-scheduled-in-three-turns](chat-web-watcher-hymer-listings-scheduled-in-three-turns.md) | Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once | known failing |
 | [chat-mcp-declines-task-save-and-retries-with-new-approval](chat-mcp-declines-task-save-and-retries-with-new-approval.md) | Decline an assistant's request to save a task and allow the save only after a new approval | automated |
 | [chat-member-decline-or-allow-one-held-note](chat-member-decline-or-allow-one-held-note.md) | Einmalig über einen Schreibvorgang im Chat entscheiden | automated |
-| [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten | spec only |
-| [chat-member-find-own-thread-among-identical-peer-titles](chat-member-find-own-thread-among-identical-peer-titles.md) | Eigenen Chat unter gleichnamigen Gesprächen wiederfinden | spec only |
+| [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Permanently delete the selected chat and keep the similarly named chat | automated |
+| [chat-member-find-own-thread-among-identical-peer-titles](chat-member-find-own-thread-among-identical-peer-titles.md) | Find your own chat among conversations with the identical title | automated |
 | [chat-member-finds-task-run-only-via-task](chat-member-finds-task-run-only-via-task.md) | Die Laufunterhaltung zur Aufgabe öffnen und aus dem normalen Chatverlauf heraushalten | spec only |
 | [chat-member-keeps-oversized-existing-file-out-of-conversation](chat-member-keeps-oversized-existing-file-out-of-conversation.md) | Eine bereits gespeicherte Datei über dem Chatlimit vom Gespräch fernhalten | spec only |
 | [chat-member-recurring-shift-update-uses-saved-rule](chat-member-recurring-shift-update-uses-saved-rule.md) | Freigegebenes Schichtupdate regelmäßig ohne erneute Frage schreiben | spec only |
