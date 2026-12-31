@@ -15,6 +15,7 @@ const MOCK_BOOTSTRAP =
   /llm_provider["']?\s*[:=][^,;\n]*["']mock["']|--llm-provider["']?[\s,=]+["']?mock\b/;
 const DRIVER = /\.(?:mjs|js|ts|py)$/;
 const SHELL = /\.sh$/;
+const PLAYWRIGHT_CONFIG = /\.config\.(?:mjs|js|ts)$/;
 const COMPOSE_FILE = /\.ya?ml$/;
 const TEST_FILE = /\.test\.\w+$|(?:^|\/)test_[^/]*$|_test\.py$/;
 const OPTIONS_WITH_VALUE = new Set(["--wait-timeout", "--timeout", "--pull", "--scale"]);
@@ -63,13 +64,58 @@ function referencedFiles(shell: string, directory: string, tree: Tree, kind: Reg
   return [...found];
 }
 
-/** A journey and the local modules it imports. */
+const inside = (directory: string, path: string) =>
+  directory === "." || path.startsWith(`${directory}/`);
+
+/** The files a Playwright config runs: Playwright finds them itself, so no other file names them. */
+function playwrightTests(config: string, source: string, tree: Tree): string[] {
+  const testDir = source.match(/\btestDir\s*:\s*["'`]([^"'`]+)["'`]/)?.[1] ?? ".";
+  const directory = posix.join(posix.dirname(config), testDir).replace(/\/$/, "");
+  return tree.files.filter((file) => DRIVER.test(file) && inside(directory, file));
+}
+
+/**
+ * The local files a module imports, spawns or hands over by name, for example
+ * `globalSetup: "./setup.ts"`. The extension is optional, as it is for the tools that load them.
+ */
+function namedModules(path: string, tree: Tree): string[] {
+  const source = tree.read(path);
+  const directory = posix.dirname(path);
+  const relative = [...source.matchAll(/["'`]((?:\.{1,2}\/)?[\w./-]+)["'`]/g)]
+    .map(([, name = ""]) => name)
+    .filter((name) => name.startsWith(".") || DRIVER.test(name))
+    .map((name) => (name.startsWith("qa/") ? name : posix.join(directory, name)));
+  const imported = path.endsWith(".py")
+    ? [...source.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., \t]+))/gm)]
+        .flatMap(([, from, list = ""]) => from ?? list.split(",").map((name) => name.trim()))
+        .map((name) => `${posix.join(directory, name.replace(/\s.*$/, "").replace(/\./g, "/"))}.py`)
+    : [];
+  return [...relative, ...imported].flatMap((name) =>
+    ["", ".ts", ".mjs", ".js"]
+      .map((extension) => name + extension)
+      .filter((file) => tree.files.includes(file)),
+  );
+}
+
+const modulesByTree = new WeakMap<Tree, Map<string, string[]>>();
+
+/** The files that run directly with a module. Many launchers share modules, so each is read once. */
+function directModules(path: string, tree: Tree): string[] {
+  const known = modulesByTree.get(tree) ?? new Map<string, string[]>();
+  modulesByTree.set(tree, known);
+  const found = known.get(path) ?? [
+    ...namedModules(path, tree),
+    ...(PLAYWRIGHT_CONFIG.test(path) ? playwrightTests(path, tree.read(path), tree) : []),
+  ];
+  known.set(path, found);
+  return found;
+}
+
+/** A journey and the local modules that run with it. */
 function modulesOf(path: string, tree: Tree, seen = new Set<string>()): Set<string> {
-  if (seen.has(path) || !tree.files.includes(path)) return seen;
+  if (seen.has(path) || !DRIVER.test(path) || !tree.files.includes(path)) return seen;
   seen.add(path);
-  const imports = tree.read(path).matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g);
-  for (const [, target = ""] of imports)
-    modulesOf(posix.normalize(posix.join(posix.dirname(path), target)), tree, seen);
+  for (const module of directModules(path, tree)) modulesOf(module, tree, seen);
   return seen;
 }
 
@@ -110,7 +156,15 @@ export function mockBootstraps(
       : line.replace(/\S*\bsmoke\.mjs/g, ""),
   );
   const text = lines.join("\n");
-  const journeys = referencedFiles(text, directory, tree, DRIVER);
+  const named = referencedFiles(text, directory, tree, DRIVER);
+  // Without a config on the command line Playwright takes the one of the directory.
+  const implicit =
+    /\bplaywright["']?\s+test\b/.test(text) && !named.some((file) => PLAYWRIGHT_CONFIG.test(file))
+      ? tree.files.filter(
+          (file) => PLAYWRIGHT_CONFIG.test(file) && posix.dirname(file) === directory,
+        )
+      : [];
+  const journeys = [...named, ...implicit];
   const helpers = referencedFiles(text, directory, tree, SHELL).filter((file) => !seen.has(file));
   for (const helper of helpers) seen.add(helper);
   return [
@@ -227,22 +281,37 @@ function shellStarts(path: string, tree: Tree): MockStart[] {
   });
 }
 
-/** Journeys that spawn their own engine from JavaScript, TypeScript or Python. */
+/** Calls that run `docker compose up` from a script, with their argument list as a command line. */
+function scriptComposeStarts(source: string): { call: string; command: string }[] {
+  // The call reaches to its closing parenthesis, one nested level included.
+  const calls = source.match(/\w+\((?:[^()]|\([^()]*\))*["']up["'](?:[^()]|\([^()]*\))*\)/g) ?? [];
+  return calls
+    .map((call) => {
+      const list = call.slice(call.search(/["']up["']/)).split(/\]|\{/)[0] ?? "";
+      const words = [...list.matchAll(/["']([^"']*)["']/g)].map(([, word = ""]) => word);
+      return { call, command: `compose ${words.join(" ")}` };
+    })
+    .filter(({ command }) => startsComposeEngine(command));
+}
+
+/** Journeys that start their own engine from JavaScript, TypeScript or Python. */
 function scriptStarts(path: string, tree: Tree): MockStart[] {
-  const environments = tree
-    .read(path)
-    .match(/\{[^{}]*\bNODE_ENV["']?\s*:\s*["']production[^{}]*\}/g);
-  return (environments ?? [])
-    .filter((environment) => !environment.includes("local_workspace"))
-    .filter(
-      (environment) =>
-        /LLM_PROVIDER["']?\s*:\s*["']mock/.test(environment) || mockModules(path, tree).length > 0,
-    )
-    .map((environment) => ({
-      launcher: path,
-      command: environment,
-      optsIn: /SUBKIT_ALLOW_MOCK["']?\s*:\s*["']1["']/.test(environment),
-    }));
+  const source = tree.read(path);
+  const optsIn = (text: string) => /SUBKIT_ALLOW_MOCK["']?\s*:\s*["']1["']/.test(text);
+  const environments = (
+    source.match(/\{[^{}]*\bNODE_ENV["']?\s*:\s*["']production[^{}]*\}/g) ?? []
+  ).filter((environment) => !environment.includes("local_workspace"));
+  const composeStarts = scriptComposeStarts(source);
+  if (environments.length + composeStarts.length === 0) return [];
+  const bootstraps = mockModules(path, tree).length > 0;
+  return [
+    ...environments
+      .filter((environment) => bootstraps || /LLM_PROVIDER["']?\s*:\s*["']mock/.test(environment))
+      .map((command) => ({ launcher: path, command, optsIn: optsIn(command) })),
+    ...composeStarts
+      .filter(() => bootstraps)
+      .map(({ call }) => ({ launcher: path, command: call, optsIn: optsIn(call) })),
+  ];
 }
 
 /** Every production engine start below `qa/` that has to serve a mock bootstrap. */
@@ -255,7 +324,27 @@ export function mockStarts(tree: Tree): MockStart[] {
     });
 }
 
-/** Mock bootstraps next to a launcher that the discovery cannot tie to any engine start. */
-export function unfollowedBootstraps(_tree: Tree): string[] {
-  return [];
+/**
+ * Mock bootstraps in the directory of a launcher that the discovery ties to no launcher at all. Such
+ * a suite runs its bootstrap in a way this module does not know yet, so its opt-in is unchecked.
+ */
+export function unfollowedBootstraps(tree: Tree): string[] {
+  const scripts = tree.files.filter(
+    (path) => !TEST_FILE.test(path) && !path.startsWith("qa/runner/"),
+  );
+  const shells = scripts.filter((path) => SHELL.test(path));
+  const launchers = shells.filter((path) => startsEngine(launcherLines(path, tree)));
+  const followed = new Set(shells.flatMap((path) => mockBootstraps(tree.read(path), path, tree)));
+  // A start with LLM_PROVIDER=mock in its own command is judged whatever its journey does.
+  const judged = new Set(mockStarts(tree).map((start) => start.launcher));
+  const unjudged = new Set(
+    launchers.filter((path) => !judged.has(path)).map((path) => posix.dirname(path)),
+  );
+  return scripts.filter(
+    (path) =>
+      DRIVER.test(path) &&
+      unjudged.has(posix.dirname(path)) &&
+      !followed.has(path) &&
+      MOCK_BOOTSTRAP.test(tree.read(path)),
+  );
 }
