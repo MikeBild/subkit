@@ -356,21 +356,17 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     expect(((await res.json()) as { code: string }).code).toBe("composer_full");
   }
 
-  async function duringNext<T>(
-    operation: "put" | "head",
-    rival: () => Promise<void>,
-    run: () => Promise<T>,
-  ): Promise<T> {
+  async function duringNextPut<T>(rival: () => Promise<void>, run: () => Promise<T>): Promise<T> {
     const store = getObjectStore();
-    const original = store[operation].bind(store) as (...args: unknown[]) => Promise<unknown>;
+    const put = store.put.bind(store);
     let started = false;
-    const spy = spyOn(store, operation).mockImplementation((async (...args: unknown[]) => {
+    const spy = spyOn(store, "put").mockImplementation(async (objectKey, bytes) => {
       if (!started) {
         started = true;
         await rival();
       }
-      return original(...args);
-    }) as never);
+      return put(objectKey, bytes);
+    });
     try {
       const result = await run();
       expect(started).toBe(true);
@@ -431,16 +427,18 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
       const before = await inventory();
       const store = getObjectStore();
       const put = store.put.bind(store);
-      const bothStoring = Promise.withResolvers<void>();
+      const decided = Promise.withResolvers<void>();
       let storing = 0;
       const spy = spyOn(store, "put").mockImplementation(async (objectKey, bytes) => {
-        if (++storing === 2) bothStoring.resolve();
-        await bothStoring.promise;
+        if (++storing === 2) decided.resolve();
+        await decided.promise;
         return put(objectKey, bytes);
       });
       const responses = await Promise.all(
         ["a", "b"].map((rival) =>
-          api("POST", COMPOSER, upload(`${rival}-${round}.txt`, `${rival} ${round}`), key),
+          api("POST", COMPOSER, upload(`${rival}-${round}.txt`, `${rival} ${round}`), key).finally(
+            decided.resolve,
+          ),
         ),
       ).finally(() => spy.mockRestore());
       expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
@@ -464,24 +462,13 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
       const res = await api("POST", "/v1/files/inline", upload(`${name}.txt`, name), key);
       stored.push(((await res.json()) as { id: string }).id);
     }
-    const waiting = async () => {
-      const result = await srv.db.execute<{ n: number }>(
-        sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-      );
-      return result.rows[0]?.n ?? 0;
-    };
-    const staging = await srv.db.transaction(async (tx) => {
-      await tx
-        .select()
-        .from(chatComposerAttachments)
-        .where(eq(chatComposerAttachments.tenant_id, srv.tenantId))
-        .for("update");
-      const requests = Promise.all(stored.map(($file) => api("POST", COMPOSER, { $file }, key)));
-      for (let attempt = 0; attempt < 500 && (await waiting()) < 2; attempt++) await Bun.sleep(10);
-      expect(await waiting()).toBe(2);
-      return { requests };
+    const [held] = await trayFileIds(key);
+    let requests: Promise<Response[]> | undefined;
+    await whileEntryIsHeld(held!, async () => {
+      requests = Promise.all(stored.map(($file) => api("POST", COMPOSER, { $file }, key)));
+      await untilWaiting(2);
     });
-    const responses = await staging.requests;
+    const responses = await requests!;
     expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
     expect(await trayFileIds(key)).toHaveLength(10);
   });
@@ -507,8 +494,7 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     const colleague = await newPerson();
     let rival: Response | undefined;
     let confirmed = "";
-    const res = await duringNext(
-      "put",
+    const res = await duringNextPut(
       async () => {
         rival = await api("POST", COMPOSER, upload("p.txt", "confirmed p"), key);
         const own = await api(
@@ -534,8 +520,7 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     let rival: Response | undefined;
     let served: Promise<Response> | undefined;
     let blocker: Promise<void> | undefined;
-    const res = await duringNext(
-      "put",
+    const res = await duringNextPut(
       async () => {
         rival = await api("POST", COMPOSER, upload("p.txt", "served p"), key);
         const blocking = Promise.withResolvers<void>();
@@ -550,8 +535,7 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
         });
         await blocking.promise;
         served = api("POST", COMPOSER, upload("q.txt", "served q"), colleague);
-        for (let attempt = 0; attempt < 500 && (await waitingForLock()) < 1; attempt++)
-          await Bun.sleep(10);
+        await untilWaiting(1);
       },
       () => api("POST", COMPOSER, upload("q.txt", "served q"), key),
     ).finally(() => release.resolve());
@@ -582,34 +566,26 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     }
   });
 
-  test("losing the last place keeps a file another person took up meanwhile", async () => {
-    const key = await personWithTray("shared", 9);
-    const colleague = await newPerson();
-    const res = await duringNext(
-      "put",
-      async () => {
-        expect((await api("POST", COMPOSER, upload("s.txt", "shared"), colleague)).status).toBe(
-          201,
-        );
-        expect((await api("POST", COMPOSER, upload("w.txt", "shared winner"), key)).status).toBe(
-          201,
-        );
-      },
-      () => api("POST", COMPOSER, upload("s.txt", "shared"), key),
-    );
-    await expectFull(res);
-    const [kept] = await trayFileIds(colleague);
-    expect(kept).toBeDefined();
-    expect((await api("GET", `/v1/files/${kept}`, undefined, colleague)).status).toBe(200);
-    const [row] = await srv.db
-      .select({ storage_uri: files.storage_uri })
-      .from(files)
-      .where(and(eq(files.tenant_id, srv.tenantId), eq(files.id, parseFileIdOrThrow(kept!))));
-    expect(await getObjectStore().head(storageKey(row!.storage_uri))).not.toBeNull();
-  });
+  async function whileEntryIsHeld(fileId: string, run: () => Promise<void>) {
+    await srv.db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(chatComposerAttachments)
+        .where(eq(chatComposerAttachments.file_id, parseFileIdOrThrow(fileId)))
+        .for("update");
+      await run();
+    });
+  }
+
+  async function untilWaiting(count: number) {
+    for (let attempt = 0; attempt < 500 && (await waitingForLock()) < count; attempt++)
+      await Bun.sleep(10);
+    expect(await waitingForLock()).toBe(count);
+  }
 
   test("losing the last place leaves a deleted file with the same content deleted", async () => {
     const key = await personWithTray("revived", 9);
+    const [held] = await trayFileIds(key);
     const stored = await api("POST", "/v1/files/inline", upload("old.txt", "old"), key);
     const { id } = (await stored.json()) as { id: string };
     expect((await api("DELETE", `/v1/files/${id}`, undefined, key)).ok).toBe(true);
@@ -617,16 +593,48 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
       (await inventory()).rows.find((row) => row.id === parseFileIdOrThrow(id));
     const before = await deletedRow();
     expect(before?.deleted_at).not.toBeNull();
-    const res = await duringNext(
-      "head",
-      async () => {
-        expect((await api("POST", COMPOSER, upload("new.txt", "revived winner"), key)).status).toBe(
-          201,
-        );
-      },
-      () => api("POST", COMPOSER, upload("old.txt", "old"), key),
-    );
-    await expectFull(res);
+    const answers: Promise<Response>[] = [];
+    await whileEntryIsHeld(held!, async () => {
+      answers.push(api("POST", COMPOSER, upload("new.txt", "revived winner"), key));
+      await untilWaiting(1);
+      answers.push(api("POST", COMPOSER, upload("old.txt", "old"), key));
+      await untilWaiting(2);
+    });
+    const [winner, loser] = await Promise.all(answers);
+    expect(winner!.status).toBe(201);
+    await expectFull(loser!);
     expect(await deletedRow()).toEqual(before!);
+  });
+
+  test("an upload whose bytes cannot be stored leaves no entry behind", async () => {
+    const key = await personWithTray("unstored", 1);
+    const tray = await trayFileIds(key);
+    const store = getObjectStore();
+    const put = spyOn(store, "put").mockRejectedValue(new Error("store unavailable"));
+    const remove = spyOn(store, "delete").mockRejectedValue(new Error("store unavailable"));
+    const res = await api("POST", COMPOSER, upload("lost.txt", "unstored"), key).finally(() => {
+      put.mockRestore();
+      remove.mockRestore();
+    });
+    expect(res.status).toBe(500);
+    expect(await trayFileIds(key)).toEqual(tray);
+  });
+
+  test("sending the waiting files and adding another one at once both succeed", async () => {
+    const key = await personWithTray("sending", 2);
+    const [held] = await trayFileIds(key);
+    const [conversation] = await srv.db
+      .insert(conversations)
+      .values({ tenant_id: srv.tenantId, status: "active" })
+      .returning();
+    const answers: Promise<Response>[] = [];
+    await whileEntryIsHeld(held!, async () => {
+      answers.push(api("POST", `${COMPOSER}/claim`, { conversation_id: conversation!.id }, key));
+      await untilWaiting(1);
+      answers.push(api("POST", COMPOSER, upload("next.txt", "sending next"), key));
+      await untilWaiting(2);
+    });
+    expect((await Promise.all(answers)).map((res) => res.status)).toEqual([200, 201]);
+    expect(await trayFileIds(key)).toHaveLength(1);
   });
 });

@@ -19,10 +19,10 @@ export type TrayAdmission = "add" | "refresh" | "full";
 
 export function trayAdmission(
   live: readonly TrayEntry[],
-  file_id?: string,
+  file_id: string,
   limit = COMPOSER_TRAY_LIMIT,
 ): TrayAdmission {
-  if (file_id !== undefined && live.some((entry) => entry.file_id === file_id)) return "refresh";
+  if (live.some((entry) => entry.file_id === file_id)) return "refresh";
   return live.length >= limit ? "full" : "add";
 }
 

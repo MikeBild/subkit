@@ -7,8 +7,9 @@ import { retryTransient } from "../db/transient.ts";
 import { getObjectStore } from "../storage/object-store.ts";
 import { buildObjectKey, composeStorageUri, streamFromBytes } from "./object-key.ts";
 import { removeStoredFile } from "./remove-stored-file.ts";
+import type { FileRow } from "./resolver.ts";
 import { getScanner, SCANNER_TIMEOUT_SECONDS, type ScanResult } from "./scanner.ts";
-import { findFileByContent, insertFileRow, type RevivedFile, reviveFile } from "./slug.ts";
+import { findFileByContent, insertFileRow, reviveFileRow } from "./slug.ts";
 
 export interface PersistedScan {
   verdict: string;
@@ -16,11 +17,14 @@ export interface PersistedScan {
   signature: string | null;
 }
 
-export interface PersistInlineUploadResult extends RevivedFile {
+export interface PersistInlineUploadResult {
+  row: typeof files.$inferSelect;
   dedup: boolean;
   scan: PersistedScan | null;
   scan_timed_out: boolean;
 }
+
+export type UploadCommit = (write: (tx: Db) => Promise<FileRow>) => Promise<FileRow>;
 
 const SCAN_TIMEOUT_RESULT: ScanResult = {
   verdict: "timeout",
@@ -52,45 +56,42 @@ export async function persistInlineUpload(
     content_type: string | null;
     bytes: Uint8Array;
   },
+  commit: UploadCommit = (write) => write(db as Db),
 ): Promise<PersistInlineUploadResult> {
+  const adopt = async (known: FileRow): Promise<PersistInlineUploadResult> => ({
+    row: await commit(async (tx) => (known.deleted_at ? reviveFileRow(tx, known) : known)),
+    dedup: true,
+    scan: null,
+    scan_timed_out: false,
+  });
   const sha256 = createHash("sha256").update(params.bytes).digest("hex");
 
   const existing = await findFileByContent(db, params.tenant_id, sha256);
-  if (existing) {
-    return {
-      ...(existing.deleted_at ? await reviveFile(db as Db, existing) : { row: existing }),
-      dedup: true,
-      scan: null,
-      scan_timed_out: false,
-    };
-  }
+  if (existing) return adopt(existing);
 
   const file_uuid = randomUUID();
   const key = buildObjectKey(params.tenant_id, file_uuid);
   const storage_uri = composeStorageUri(key);
   let row: typeof files.$inferSelect;
   try {
-    row = await insertFileRow(db as Db, {
-      id: file_uuid,
-      tenant_id: params.tenant_id,
-      status: "pending",
-      filename: params.filename,
-      content_type: params.content_type,
-      size_bytes: params.bytes.byteLength,
-      storage_uri,
-      sha256,
-      upload_url_expires_at: new Date(Date.now() + 3600_000),
-      created_by: params.actor_id,
-    });
+    row = await commit((tx) =>
+      insertFileRow(tx, {
+        id: file_uuid,
+        tenant_id: params.tenant_id,
+        status: "pending",
+        filename: params.filename,
+        content_type: params.content_type,
+        size_bytes: params.bytes.byteLength,
+        storage_uri,
+        sha256,
+        upload_url_expires_at: new Date(Date.now() + 3600_000),
+        created_by: params.actor_id,
+      }),
+    );
   } catch (err) {
     const canonical = await findFileByContent(db, params.tenant_id, sha256);
     if (!canonical) throw err;
-    return {
-      ...(canonical.deleted_at ? await reviveFile(db as Db, canonical) : { row: canonical }),
-      dedup: true,
-      scan: null,
-      scan_timed_out: false,
-    };
+    return adopt(canonical);
   }
   try {
     await getObjectStore().put(key, params.bytes);

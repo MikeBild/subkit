@@ -7,16 +7,15 @@ import { assertConversationWriter } from "../../conversations/public/lifecycle.t
 import type { ChatComposerAttachmentRow } from "../../db/schema/index.ts";
 import {
   ComposerTrayFullError,
-  composerTrayHasRoomFor,
   listComposerTray,
   removeComposerFile,
   removeComposerFiles,
+  type StagedFile,
   stageComposerFile,
   type TrayItem,
   type TrayOwner,
 } from "../../files/composer-tray.ts";
 import { claimSelection } from "../../files/composer-tray-model.ts";
-import { undoRefusedUpload } from "../../files/public/stored-files.ts";
 import { conversationExists } from "../../files/service/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
 import { now } from "../../utils/clock.ts";
@@ -24,12 +23,10 @@ import { MAX_INLINE_BYTES } from "../files-schemas.ts";
 import {
   AttachmentSchema,
   type AttachmentWire,
-  decodeUpload,
   type InlineUpload,
   type LinkScope,
   linkToConversation,
   resolveStoredFile,
-  type StoredInlineUpload,
   type StoredUpload,
   storeUpload,
   toAttachmentWire,
@@ -175,37 +172,50 @@ const composerFull = (): Rejection =>
     "composer_full",
   );
 
-async function storedInlineFile(
-  who: Person,
-  body: InlineUpload,
-): Promise<StoredInlineUpload | Rejection> {
-  const bytes = decodeUpload(body.content_base64);
-  if (!(bytes instanceof Uint8Array)) return bytes;
-  if (!(await composerTrayHasRoomFor(who.link.db, who.owner, bytes, new Date(now()))))
-    return composerFull();
-  return storeUpload(who.link, body, "chat_composer", bytes);
+interface Staged extends StoredUpload {
+  readonly entry: ChatComposerAttachmentRow;
 }
 
-async function stagedFile(
-  who: Person,
-  body: Upload,
-): Promise<StoredUpload | StoredInlineUpload | Rejection> {
-  return "$file" in body ? storedComposerFile(who, body.$file) : storedInlineFile(who, body);
+async function stageStoredFile(who: Person, fileRef: string): Promise<Staged | Rejection> {
+  const stored = await storedComposerFile(who, fileRef);
+  if (isRejection(stored)) return stored;
+  const { entry } = await stageComposerFile(
+    who.link.db,
+    who.owner,
+    async () => stored.row,
+    new Date(now()),
+  );
+  return { ...stored, entry };
 }
 
-async function undoStore(who: Person, stored: StoredUpload | StoredInlineUpload): Promise<void> {
-  if (!("persisted" in stored)) return;
+async function withdrawEntry(who: Person, entry: ChatComposerAttachmentRow): Promise<void> {
   try {
-    await undoRefusedUpload(who.link.db, stored.persisted);
+    await removeComposerFile(who.link.db, who.owner, entry.id);
   } catch (error) {
     logger.error({
       module: "chat_composer",
-      action: "stage.undo_failed",
-      msg: "refused upload could not be taken back; its file stays until the unlinked cleanup",
+      action: "stage.withdraw_failed",
+      msg: "the entry of a failed upload could not be removed; it stays until it expires",
       tenant_id: who.owner.tenant_id,
-      file_id: stored.row.id,
+      file_id: entry.file_id,
       ...errorFields(error),
     });
+  }
+}
+
+async function stageUpload(who: Person, body: InlineUpload): Promise<Staged | Rejection> {
+  const tray: { staged?: StagedFile } = {};
+  try {
+    const stored = await storeUpload(who.link, body, "chat_composer", undefined, async (write) => {
+      tray.staged = await stageComposerFile(who.link.db, who.owner, write, new Date(now()));
+      return tray.staged.file;
+    });
+    if (isRejection(stored)) return stored;
+    if (!tray.staged) throw new Error("composer upload was stored without its entry");
+    return { ...stored, entry: tray.staged.entry };
+  } catch (error) {
+    if (tray.staged?.added) await withdrawEntry(who, tray.staged.entry);
+    throw error;
   }
 }
 
@@ -218,28 +228,23 @@ const stage = defineOperation<Upload, ComposerWire>({
   async handler(scope, body) {
     const who = person(scope);
     if (isRejection(who)) return who;
-    const stored = await stagedFile(who, body);
-    if (isRejection(stored)) return stored;
-    let entry: ChatComposerAttachmentRow;
+    let staged: Staged | Rejection;
     try {
-      entry = await stageComposerFile(
-        scope.db,
-        who.owner,
-        { file_id: stored.row.id, slug: stored.slug },
-        new Date(now()),
-      );
+      staged =
+        "$file" in body ? await stageStoredFile(who, body.$file) : await stageUpload(who, body);
     } catch (error) {
-      if (!(error instanceof ComposerTrayFullError)) throw error;
-      await undoStore(who, stored);
-      return composerFull();
+      if (error instanceof ComposerTrayFullError) return composerFull();
+      throw error;
     }
+    if (isRejection(staged)) return staged;
+    const { row, slug, entry } = staged;
     await auditComposer(
       who,
       AuditAction.CHAT_COMPOSER_ATTACHMENT_STAGED,
-      { type: "file", id: stored.row.id },
-      { composer_attachment_id: entry.id, file_id: stored.row.id },
+      { type: "file", id: row.id },
+      { composer_attachment_id: entry.id, file_id: row.id },
     );
-    return composerWire(entry, toAttachmentWire(stored.row, stored.slug));
+    return composerWire(entry, toAttachmentWire(row, slug));
   },
   http: {
     method: "post",
