@@ -1076,6 +1076,30 @@ const MESSAGES = {
     de: "Datenordner nicht geeignet",
     en: "Data folder not suitable",
   },
+  "workspace.err.keychain.title": {
+    de: "Kein Zugriff auf den Schlüsselbund",
+    en: "No access to the keychain",
+  },
+  "workspace.err.keychain.body": {
+    de: "Entsperre den macOS-Schlüsselbund und versuch es noch einmal. Hilft das nicht, schick die Diagnose an den SubKit-Support. Deine Daten sind unverändert.",
+    en: "Unlock the macOS keychain, then try again. If that doesn’t help, send the diagnostics to SubKit support. Your data is unchanged.",
+  },
+  "workspace.err.secrets.title": {
+    de: "Die Schlüssel zu deinen Daten fehlen",
+    en: "The keys to your data are missing",
+  },
+  "workspace.err.secrets.body": {
+    de: "Deine Daten sind unverändert. Stell „device-vault“ aus einer Mac-Sicherung wieder her und versuch es noch einmal oder schick die Diagnose an den Support.",
+    en: "Your data is unchanged. Restore “device-vault” from a Mac backup and try again, or send the diagnostics to support.",
+  },
+  "workspace.err.unreadable.title": {
+    de: "SubKit kann eine eigene Datei nicht lesen",
+    en: "SubKit can’t read one of its files",
+  },
+  "workspace.err.unreadable.body": {
+    de: "Prüfe die Zugriffsrechte des Ordners mit den App-Daten und versuch es noch einmal. Hilft das nicht, starte den Mac neu. Nichts wurde überschrieben.",
+    en: "Check the access rights of the app data folder, then try again. If that doesn’t help, restart your Mac. Nothing was overwritten.",
+  },
   "workspace.err.setup.title": {
     de: "Der Arbeitsbereich konnte nicht eingerichtet werden",
     en: "The workspace could not be set up",

@@ -7341,6 +7341,40 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14520-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14520/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "maintainer-route-future-events-after-active-subscription-retarget",
+        "member-manage-notification-inbox",
+        "on-call-replay-selected-failed-outbound-delivery"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14520-doctor-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14520-doctor/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-doctor-identifies-database-behind-live-engine-as-not-ready"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14507-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -7495,6 +7529,25 @@
       ],
       "cases": [
         "http-file-finalize-before-upload-recovers"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14518-http": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-journeys/qa14518/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "finance-retains-decimal-cent-above-javascript-integer-range",
+        "half-even-reconcile-mixed-statement",
+        "http-async-reconnect-retrieve-two-terminal-dispatch-results",
+        "http-file-batch-mixed-slot-map"
       ],
       "cleanupReceipt": true
     }
@@ -10225,39 +10278,41 @@
       "id": "maintainer-route-future-events-after-active-subscription-retarget",
       "surface": "cli",
       "persona": "Integration maintainer",
-      "goal": "Künftige Ereignisse einer aktiven Subscription an ein neues Ziel leiten",
-      "given": "Signierte v12.1.6 auf Managed Linux mit kontrollierten HTTP-Loopback-Empfängern und dokumentierter permissiver Einstellung der Wegwerf-Engine. Echte Workflow-Ereignisse und keine externen Dienste.",
-      "action": "Aktives Ziel im CLI wechseln und je ein Workflow-Ereignis vor und nach dem Wechsel unabhängig beobachten.",
-      "expected": "Die aktive Subscription sendet neue passende Ereignisse nur an ihr neues Ziel. Das unabhängige Abonnement und die gespeicherten Ziele früherer Zustellungen bleiben erhalten.",
-      "readback": "Das alte Ziel erhielt nur die erste Ausführung, das neue nur die zweite. Das unabhängige Ziel erhielt beide. HTTP zeigte dieselbe aktive Subscription mit unverändertem Filter und historischen Zielwerten.",
-      "channel": "CLI, HTTP und Empfängerjournal",
+      "goal": "Route future events of an active subscription to a new target",
+      "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
+      "action": "Change the active target in the CLI and independently observe one workflow event before and one after the change.",
+      "expected": "The active subscription sends new matching events only to its new target. The independent subscription and the stored targets of earlier deliveries remain unchanged.",
+      "readback": "Live run on main (launcher-qa14520-cli): the previous target got only the event before the change, the new target only the one after it, and the independent target both. After subscriptions patch --target-url the reader's HTTP GET showed the same active subscription with its filter and the new target. The HTTP delivery history kept the earlier rows of both subscriptions unchanged, the selected one with its previous target, and the CLI history matched it.",
+      "channel": "CLI, HTTP and receiver journal",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die aktive Subscription sendet neue passende Ereignisse nur an ihr neues Ziel. Das unabhängige Abonnement und die gespeicherten Ziele früherer Zustellungen bleiben erhalten."
-      ]
+        "The active subscription sends new matching events only to its new target. The independent subscription and the stored targets of earlier deliveries remain unchanged."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "member-manage-notification-inbox",
       "surface": "cli",
-      "persona": "Workspace-Mitglied",
-      "goal": "Benachrichtigungen pausieren und den Posteingang bearbeiten",
-      "given": "Isolierter Workspace. Inbox und Pausenzustand geprüft; Push und Desktop-Banner außerhalb des Tests.",
-      "action": "Pause und Fortsetzung bedienen, neue und vorhandene Einträge lesen und Lesestatus prüfen.",
-      "expected": "Einträge bleiben sichtbar, der Pausenstatus und die Lesemarkierungen sind unabhängig abrufbar.",
-      "readback": "GET bestätigte 600 Sekunden Pause und spätere Fortsetzung. Drei Einträge blieben sichtbar. Nach Bestätigung war die Anzahl ungelesener Einträge null. Ein separat als ungelesen markierter Eintrag erschien allein im CLI-Filter.",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace member",
+      "goal": "Pause notifications and manage the inbox",
+      "given": "Isolated workspace. Inbox and pause state are checked; push notifications and desktop banners are outside the test.",
+      "action": "Pause and resume notifications, read new and existing entries and check the read status.",
+      "expected": "Entries stay visible; the pause state and the read markers can be retrieved independently.",
+      "readback": "Live run on main (launcher-qa14520-cli): GET with a second key of the member confirmed a pause of 600 seconds and later its end. notifications inbox list showed the existing entry and the new one during the pause, and all three entries stayed visible. notifications inbox ack acknowledged 3 entries; HTTP then showed every entry read and an unread count of 0. An entry marked unread again appeared alone in the unread filter of a fresh CLI home and of HTTP.",
+      "channel": "CLI and HTTP",
       "source": {
-        "path": "qa/exploratory/notifications/journey.py",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Einträge bleiben sichtbar, der Pausenstatus und die Lesemarkierungen sind unabhängig abrufbar."
-      ]
+        "Entries stay visible; the pause state and the read markers can be retrieved independently."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "member-notification-cli-machine-readable",
@@ -10276,20 +10331,21 @@
       "id": "on-call-replay-selected-failed-outbound-delivery",
       "surface": "cli",
       "persona": "On-call operator",
-      "goal": "Eine fehlgeschlagene ausgehende Zustellung gezielt wiederholen",
-      "given": "Signierte v12.1.6 auf Managed Linux mit kontrollierten HTTP-Loopback-Empfängern und dokumentierter permissiver Einstellung der Wegwerf-Engine. Echte Workflow-Ereignisse und keine externen Dienste.",
-      "action": "Einen echten HTTP-503-Zustellversuch im CLI-Verlauf auswählen, Empfänger wiederherstellen und den Versuch einmal wiederholen.",
-      "expected": "Nach Wiederherstellung des Empfängers wiederholt der CLI-Befehl den gewählten Zustellversuch mit dem Originalereignis. Ein bereits erfolgreicher Versuch bleibt unverändert.",
-      "readback": "Der Empfänger protokollierte HTTP 503, 204 für ein anderes Ereignis und 204 für die explizite Wiederholung. Workflow-ID, Ausführungs-ID und Nutzdaten stimmten überein. Beide ursprünglichen History-Einträge blieben erhalten.",
-      "channel": "CLI, HTTP und Empfängerjournal",
+      "goal": "Replay a selected failed outbound delivery",
+      "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
+      "action": "Select a real HTTP 503 delivery attempt in the CLI history, restore the receiver and replay the attempt once.",
+      "expected": "After the receiver is restored, the CLI command replays the selected delivery attempt with the original event. An attempt that already succeeded remains unchanged.",
+      "readback": "Live run on main (launcher-qa14520-cli): the receiver journal held 204 for the first event, 503 for the second, and 204 for one replay. The replay named the attempt selected in the CLI history and carried the same event type, workflow ID and execution ID. The reader's HTTP history gained one success for the selected event and kept both original attempts unchanged; the successful event was not sent again.",
+      "channel": "CLI, HTTP and receiver journal",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach Wiederherstellung des Empfängers wiederholt der CLI-Befehl den gewählten Zustellversuch mit dem Originalereignis. Ein bereits erfolgreicher Versuch bleibt unverändert."
-      ]
+        "After the receiver is restored, the CLI command replays the selected delivery attempt with the original event. An attempt that already succeeded remains unchanged."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "operator-doctor-identifies-database-behind-live-engine-as-not-ready",
@@ -10299,16 +10355,17 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, previously working synthetic operator profile and independent public HTTP readiness.",
       "action": "Reopen doctor with a valid profile before, during and after stopping only PostgreSQL. Independently compare public health and readiness.",
       "expected": "Doctor identifies a live Engine with a failed database readiness check, advises DATABASE_URL and PostgreSQL, then reopens as reachable after recovery.",
-      "readback": "Signed retest observed {\"before\": {\"phase\": \"baseline\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 200, \"database\": \"pass\", \"failing\": []}, \"outage\": {\"phase\": \"database stopped\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 503, \"database\": \"fail\", \"failing\": [\"database\"]}, \"after\": {\"phase\": \"database restored\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 200, \"database\": \"pass\", \"failing\": []}, \"cliBefore\": {\"phase\": \"baseline\", \"exit\": 0, \"overall\": \"warn\", \"reachable\": \"ok\", \"detail\": \"engine live=ok ready=ready version=13.1.2 database=pass schema=pass failing=none\", \"hint\": \"\", \"keySet\": true}, \"cliDuring\": {\"phase\": \"database stopped\", \"exit\": 2, \"overall\": \"blocked\", \"reach",
+      "readback": "Live run on main (launcher-qa14520-doctor-cli): public health stayed at 200 and the Engine process kept running throughout. With only PostgreSQL stopped, public readiness answered 503 with database fail, and doctor exited 2 with reachability blocked, live=ok, database=fail and the hint to check DATABASE_URL and PostgreSQL. Before the stop and after the restart readiness answered 200, and doctor exited 0 with reachability ok on the same saved profile.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-doctor-readiness/journey.mjs",
-        "line": 138
+        "path": "qa/cli/qa14520-doctor/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Doctor identifies a live Engine with a failed database readiness check, advises DATABASE_URL and PostgreSQL, then reopens as reachable after recovery."
-      ]
+      ],
+      "suite": "launcher-qa14520-doctor-cli"
     },
     {
       "id": "operator-keeps-pending-settings-when-unsupervised-restart-is-refused",
@@ -30270,50 +30327,57 @@
       "given": "Managed Cloud Linux, signed v12.1.6 Engine, synthetic identities and isolated Compose resources.",
       "action": "Add a one-cent bookkeeping adjustment to a decimal-string balance beyond the safe integer range and reopen the exact amount.",
       "expected": "The adjustment adds exactly one cent to an integer-range decimal balance and keeps an ordinary cent adjustment exact.",
-      "readback": "The independent reviewer reopened a successful step with exactly 9007199254740992.01 and the 25.01 control. The start response returned the same amounts.",
+      "readback": "Live run on main (launcher-qa14518-http): the owner's draft run added 0.01 to 9007199254740992 and to 25 with sk.money.add and answered 9007199254740992.01 and 25.01. The independent reviewer reopened the succeeded run and its step with exactly the same two amounts.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/people-delivery-and-history/journey.mjs",
-        "line": 141
+        "path": "qa/http-journeys/qa14518/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The adjustment adds exactly one cent to an integer-range decimal balance and keeps an ordinary cent adjustment exact."
-      ]
+      ],
+      "suite": "launcher-qa14518-http"
     },
     {
       "id": "half-even-reconcile-mixed-statement",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Abrechnung mit Half-even für Beträge und Gutschriften entscheiden",
+      "persona": "Finance auditor and terminal operator",
+      "goal": "Decide a statement with half-even rounding for amounts and credits",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Fünf Posten getrennt runden, zwei Abrechnungen vergleichen und die gespeicherte Freigabeentscheidung lesen.",
-      "expected": "Half-even ergibt 24,44. Passender Auszug wird freigegeben; 24,43 bleibt mit einer Differenz von 0,01 zur Prüfung offen.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback, independent-consumer, second-regional-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback, independent-consumer, second-regional-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback, independent-consumer, second-regional-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback, independent-consumer, second-regional-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback, independent-consumer, second-regional-readback. Reviewed readback: Decimal bestätigte 24,50, 24,52, −12,34, −12,36 und 0,12. Gespeicherte Entscheidungen: 24,44 freigegeben, 24,43 zur Untersuchung. Die Half-up-Kontrolle ergab 24,45.",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Round five line items separately, compare two statements and read the stored approval decision.",
+      "expected": "Half-even rounding yields 24.44. The matching statement is approved; 24.43 stays open for review with a difference of 0.01.",
+      "readback": "Live run on main (launcher-qa14518-http): the owner approved the reconciliation workflow in their browser session and ran both statements against that approval. The independent reviewer read the approved version as active and reopened both stored runs: postings 24.50, 24.52, -12.34, -12.36 and 0.12, total 24.44, statement 24.44 approved with variance 0.00, statement 24.43 open for review with variance 0.01.",
+      "channel": "Approved workflow and independent result readback",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
-        "line": null
+        "path": "qa/http-journeys/qa14518/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Half-even ergibt 24,44. Passender Auszug wird freigegeben; 24,43 bleibt mit einer Differenz von 0,01 zur Prüfung offen."
-      ]
+        "Half-even rounding yields 24.44. The matching statement is approved; 24.43 stays open for review with a difference of 0.01."
+      ],
+      "suite": "launcher-qa14518-http"
     },
     {
       "id": "http-async-reconnect-retrieve-two-terminal-dispatch-results",
       "surface": "http",
-      "persona": "Asynchroner HTTP-Dispatch-Client",
-      "goal": "Nach Prozesswechsel zwei asynchrone Dispatch-Ergebnisse getrennt abrufen",
-      "given": "Signierte lokale HTTP-API mit begrenztem Client und synthetischem Transform. Kein Schreiben an externe Systeme.",
-      "action": "Zwei 202-Quittungen speichern, Prozess beenden, in neuem Prozess nach gespeicherten IDs bis zum Abschluss lesen.",
-      "expected": "HTTP 202 liefert unterschiedliche IDs. Nach Wiederverbindung sind die korrekten zwei abgeschlossenen Ergebnisse abrufbar und ein Replay legt keinen dritten Lauf an.",
-      "readback": "Zwei 202 queued mit unterschiedlichen IDs. Replay von dock-a ergab 200 mit gleicher ID und idempotent_replay. Liste enthielt exakt zwei IDs. Ein Lauf war bereits erfolgreich, der andere wurde über queued und running bis succeeded gelesen. Unabhängige Schritte lieferten 7 und 13.",
-      "channel": "Release HTTP API und getrennte Clientprozesse",
-      "status": "spec-only",
+      "persona": "Asynchronous HTTP dispatch client",
+      "goal": "Retrieve two asynchronous dispatch results separately after a process change",
+      "given": "Signed local HTTP API with a bounded client and a synthetic transform. No writes to external systems.",
+      "action": "Store two 202 receipts, end the process, and in a new process poll by the stored IDs until completion.",
+      "expected": "HTTP 202 returns distinct IDs. After reconnecting, the correct two completed results can be retrieved, and a replay does not create a third run.",
+      "readback": "Live run on main (launcher-qa14518-http): the first client process got two 202 queued receipts with different IDs, stored them in a file and ended. A second process read the file, polled both IDs until succeeded and read 7 for dock-a and 13 for dock-b. Its replay of dock-a answered 200 with the same ID and idempotent_replay true. The client and the independent reviewer each listed exactly the two IDs, and the reviewer reopened the same results.",
+      "channel": "Release HTTP API and separate client processes",
+      "source": {
+        "path": "qa/http-journeys/qa14518/cases.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "HTTP 202 liefert unterschiedliche IDs. Nach Wiederverbindung sind die korrekten zwei abgeschlossenen Ergebnisse abrufbar und ein Replay legt keinen dritten Lauf an."
-      ]
+        "HTTP 202 returns distinct IDs. After reconnecting, the correct two completed results can be retrieved, and a replay does not create a third run."
+      ],
+      "suite": "launcher-qa14518-http"
     },
     {
       "id": "http-execution-detail-correlates-original-trace-not-readback-request",
@@ -30495,18 +30559,19 @@
       "persona": "Workspace member",
       "goal": "A mixed batch maps each input position to its existing file or a separate upload grant for new bytes.",
       "given": "Synthetic local workspace with two independent member identities.",
-      "action": "Exercise a upload lifecycle operation and read it back through an independent workspace identity.",
+      "action": "Exercise an upload lifecycle operation and read it back through an independent workspace identity.",
       "expected": "apps/engine/src/api/files-schemas.ts:130-147; apps/engine/src/http/routes/files.ts:228-248. A mixed batch maps each input position to its existing file or a separate upload grant for new bytes.",
-      "readback": "{\"fresh\": {\"dedup\": false, \"id\": \"fid_14e7cbe5-6c7a-4411-8f1d-eca789f934ae\", \"length\": \"35\"}, \"new\": {\"code\": null, \"status\": 200, \"text\": \"New Z\\u00fcrich synthetic batch content\"}, \"old\": {\"code\": null, \"status\": 200, \"text\": \"Synthetic established batch content\"}, \"reused\": {\"dedup\": true, \"id\": \"fid_22918abd-e9a7-4580-aac7-30998af5470e\", \"url\": \"\"}}",
+      "readback": "Live run on main (launcher-qa14518-http): a batch of new, known and new bytes answered three entries in input order. The known position returned the existing file's ID with dedup true and an empty upload URL; each new position returned its own pending file with a separate upload URL and the content-length of its bytes. After both uploads the independent reader downloaded each position's exact bytes, and the existing file was unchanged.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-upload-lifecycle/journey.mjs",
-        "line": 87
+        "path": "qa/http-journeys/qa14518/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/api/files-schemas.ts:130-147; apps/engine/src/http/routes/files.ts:228-248. A mixed batch maps each input position to its existing file or a separate upload grant for new bytes."
-      ]
+      ],
+      "suite": "launcher-qa14518-http"
     },
     {
       "id": "http-file-bounded-range-returns-exact-inclusive-slice",

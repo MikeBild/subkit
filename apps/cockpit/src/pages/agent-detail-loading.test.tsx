@@ -5,7 +5,8 @@ import type { ReactElement } from "react";
 import type { Bootstrap } from "@/api/client";
 import { SessionContext } from "@/app/session-context";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
-import { TASK_ID, task } from "@/features/tasks/model/tasks-fixtures";
+import { taskKeys } from "@/features/tasks";
+import { run, TASK_ID, task } from "@/features/tasks/model/tasks-fixtures";
 import { translate } from "@/lib/i18n";
 import { AgentDetailPage } from "@/pages/agent-detail";
 
@@ -51,5 +52,26 @@ describe("agent detail while loading", () => {
     expect(markup).toContain('aria-busy="true"');
     expect(markup).not.toContain(uiDe.runs.empty);
     expect(markup).not.toMatch(/tabular-nums">0</);
+  });
+});
+
+describe("agent detail with runs", () => {
+  test("a run that is still open is listed with its state and is not counted as a success", async () => {
+    const client = cache();
+    const item = task({ grant_live: true });
+    client.setQueryData(["task", item.id], item);
+    client.setQueryData(taskKeys.runs(item.id), {
+      items: [
+        run({ id: "a", state: "result_ready" }),
+        run({ id: "b", state: "sleeping" }),
+        run({ id: "c", state: "completed" }),
+        run({ id: "d", state: "failed" }),
+      ],
+    });
+    const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
+    expect(markup).toContain(t("tasks.state.result_ready"));
+    expect(markup).toContain(t("tasks.state.sleeping"));
+    expect(markup).toContain(">4</span>");
+    expect(markup).toContain(">50 %</span>");
   });
 });

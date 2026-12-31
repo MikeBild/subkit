@@ -168,7 +168,7 @@ A run waits for you in these cases:
 - Its conversation was abandoned and the run tried to ask a question there. SubKit does not open the question and does not reopen the conversation. The run waits with the reason `conversation_abandoned`. As the owner, select **Continue in a new conversation**: SubKit opens a new conversation for you, carries the plan with its notes and results over, and the run goes on there and can ask its question again. Steps that needed evidence from the old conversation collect it anew. Or select **Stop run**. Only the owner of the task can continue a run this way, signed in to the Cockpit in the browser.
 - The monthly AI budget is reached, or the workspace has no AI provider at the moment. In these two cases you do not have to do anything in the run: it continues on its own as soon as the budget allows it again or a provider is set up.
 
-A run sleeps when it set itself a next check, when the AI provider asks SubKit to slow down, or while the task is paused. A next check lies at most 31 days ahead and never beyond the time limit of the run.
+A run sleeps when it set itself a next check, when the AI provider asks SubKit to slow down or is briefly unavailable, or while the task is paused. After an outage, the run tries again up to five times with growing gaps. If the interrupted round had already changed or sent something, the run ends instead, so that nothing happens twice. A next check lies at most 31 days ahead and never beyond the time limit of the run.
 
 To step in, open the run on the **Runs** tab and select **Open conversation**. The conversation has one line above it: the task, the state, **Now**, **Next check** and the action **Stop**. Write there as in any chat.
 
@@ -197,6 +197,7 @@ SubKit asks you again only when something you decided has changed:
 
 - **You change the task.** A new goal, criterion, plan, binding, environment, schedule, limit or owner is a new setup. Its first result waits for you again.
 - **You send a result back.** After **Needs more work**, the reworked result waits for you, and so does every later result until you confirm one again.
+- **A connector refused access or was down.** If the last answer of a connector was 401, 403, 429 or a server error from 500, you review the result yourself.
 - **The first run is still open.** As long as you have not confirmed any result of the setup, every run waits for you. Once you confirm one, SubKit also finishes the other open results of the same setup.
 
 A result that SubKit finished on its own never counts as a confirmation for later runs. Every chain leads back to a result a person confirmed.

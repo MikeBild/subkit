@@ -26,6 +26,7 @@ import { deviceToolSpec } from "../../core/device-tools/catalog.ts";
 import { expireDueElicitations } from "../../elicitation-expiry.ts";
 import { loadCoverEvidence } from "../../instruction-cover/evidence.ts";
 import { appendMessage, insertToolCall } from "../../persistence/index.ts";
+import { getConversation } from "../../service/index.ts";
 import type { ToolResult } from "../index.ts";
 import { visibleDeviceTools } from "./index.ts";
 import { deviceConfirmationPort } from "./port.ts";
@@ -449,6 +450,32 @@ describe("refusals and injected content", () => {
     expect(sent.result).toEqual({
       ok: true,
       data: { done: true, origin: "https://mail.example.com" },
+    });
+
+    const next = await invoke(conversation_id, "browser_snapshot", {}, page);
+    const second = await invoke(
+      conversation_id,
+      "browser_press",
+      {
+        action: "click",
+        ref: "e3",
+        snapshot_id: next.tool_call_id,
+        because: "schick die Mail an anna@example.com",
+      },
+      null,
+    );
+    expect(second.result.pause?.input).toMatchObject({
+      ask_reason: "always_ask",
+      ask_detail: "sending",
+    });
+    const detail = await getConversation(
+      harness.server.tenantId,
+      conversation_id,
+      harness.server.db,
+    );
+    expect(detail?.resume_summary?.pending_approval?.prompt).toMatchObject({
+      ask_reason: "always_ask",
+      ask_detail: "sending",
     });
   });
 });

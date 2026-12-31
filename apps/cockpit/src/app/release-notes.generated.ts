@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "fabc3c0784aec893e5756cf007f61d9c0b616ecb",
+  "source": "f73bb20cc60e737beacb3ffa30a063e565c4f9f8",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3071,23 +3071,31 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**Fewer repeat confirmations.** A new version of a confirmed workflow asks again only when its effects grow.",
         "**Steadier model steps.** When a model’s answer does not match the expected form, SubKit tries that step once more before the run fails."
       ]
+    },
+    {
+      "version": "v14.20.0",
+      "notes": [
+        "say in plain words what an approval allows (#1747)",
+        "replace retiring default models, keep rules in long chats, refuse unknown time zones (#1714)",
+        "deliver finished chat replies, protect notes on key change, ask before more risky clicks (#1715)"
+      ],
+      "highlights": [
+        "**Approvals in plain words.** The approval page, its result and the Slack card say what will happen, for example “Delete the connector ‘GitHub QA’”, instead of the internal name. Technical names moved to the details.",
+        "**Every approval rule in one table.** Administrators see on one screen what asks and what does not, and how often each rule asked or let a call through in the last 7 days.",
+        "**See who confirmed a workflow.** Each confirmed version shows who confirmed it, how long that lasts and what it covers. When a workflow asks again, you see the reason.",
+        "**Propose rule changes from anywhere.** AI clients, the command line and API keys can read the approval rules and prepare a change. It applies only after an administrator approves it in the browser.",
+        "**No lost replies in Slack, Google Chat and Telegram.** A finished answer that could not be sent is stored and delivered later.",
+        "**Late and missed runs explain themselves.** A result that arrives late says why, and your inbox lists agent tasks whose planned runs did not happen.",
+        "**Rules hold in long chats.** When SubKit shortens a long chat, your goals and standing rules stay in the summary."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.20.0",
-    "notes": [
-      "say in plain words what an approval allows (#1747)",
-      "replace retiring default models, keep rules in long chats, refuse unknown time zones (#1714)",
-      "deliver finished chat replies, protect notes on key change, ask before more risky clicks (#1715)"
-    ],
+    "version": "14.20.1",
+    "notes": [],
     "highlights": [
-      "**Approvals in plain words.** The approval page, its result and the Slack card say what will happen, for example “Delete the connector ‘GitHub QA’”, instead of the internal name. Technical names moved to the details.",
-      "**Every approval rule in one table.** Administrators see on one screen what asks and what does not, and how often each rule asked or let a call through in the last 7 days.",
-      "**See who confirmed a workflow.** Each confirmed version shows who confirmed it, how long that lasts and what it covers. When a workflow asks again, you see the reason.",
-      "**Propose rule changes from anywhere.** AI clients, the command line and API keys can read the approval rules and prepare a change. It applies only after an administrator approves it in the browser.",
-      "**No lost replies in Slack, Google Chat and Telegram.** A finished answer that could not be sent is stored and delivered later.",
-      "**Late and missed runs explain themselves.** A result that arrives late says why, and your inbox lists agent tasks whose planned runs did not happen.",
-      "**Rules hold in long chats.** When SubKit shortens a long chat, your goals and standing rules stay in the summary."
+      "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
+      "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
     ]
   },
   "highlights": {
@@ -3591,6 +3599,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "**No lost replies in Slack, Google Chat and Telegram.** A finished answer that could not be sent is stored and delivered later.",
       "**Late and missed runs explain themselves.** A result that arrives late says why, and your inbox lists agent tasks whose planned runs did not happen.",
       "**Rules hold in long chats.** When SubKit shortens a long chat, your goals and standing rules stay in the summary."
+    ],
+    "14.20.1": [
+      "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
+      "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
     ]
   }
 };

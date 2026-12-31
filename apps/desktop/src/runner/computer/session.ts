@@ -76,24 +76,36 @@ export function verdictOf(envelope: Envelope): DeviceResult {
     detail:
       verdict.code === "delivery_uncertain"
         ? "The input may have reached the app. SubKit does not repeat it."
-        : "The app refused the action. Nothing was sent.",
+        : verdict.code === "helper_timeout"
+          ? "The app did not answer in time. Nothing was sent."
+          : "The app refused the action. Nothing was sent.",
   };
 }
 
-export async function data(
+export async function readData(
   context: CallContext,
   args: readonly string[],
-  stdin?: string,
 ): Promise<Step<unknown>> {
-  const step = await call(context, args, stdin);
+  let step = await call(context, args);
+  if (step.ok && step.value.error?.code === "TIMEOUT") step = await call(context, args);
   if (!step.ok) return step;
-  return step.value.ok ? { ok: true, value: step.value.data } : fail(verdictOf(step.value));
+  const envelope = step.value;
+  if (envelope.ok) return { ok: true, value: envelope.data };
+  return fail(
+    verdictOf({
+      ...envelope,
+      error: {
+        ...(envelope.error ?? { code: "INTERNAL" }),
+        disposition: { delivery: "not_delivered" },
+      },
+    }),
+  );
 }
 
 export async function inventory(context: CallContext): Promise<Step<InventoryWindow[]>> {
-  const windows = await data(context, listWindowsArgs());
+  const windows = await readData(context, listWindowsArgs());
   if (!windows.ok) return windows;
-  const apps = await data(context, listAppsArgs());
+  const apps = await readData(context, listAppsArgs());
   if (!apps.ok) return apps;
   const joined = inventoryOf(windows.value, apps.value);
   return joined
@@ -132,7 +144,7 @@ export async function snapshot(
   windowId: string,
   bundleId: string,
 ): Promise<Step<KnownSnapshot>> {
-  const step = await data(context, snapshotArgs(windowId));
+  const step = await readData(context, snapshotArgs(windowId));
   if (!step.ok) return step;
   const parsed = snapshotData(step.value);
   const tree = parsed ? RawNodeSchema.safeParse(parsed.tree) : null;

@@ -574,6 +574,8 @@ export interface ConversationResumeSummary {
       effect?: ConnectorCallSubject;
       subjects?: string[];
       device?: LocalConfirmation;
+      ask_reason?: string;
+      ask_detail?: string;
       payment_id?: string;
     };
     summary: string;

@@ -15,6 +15,7 @@ import type { ElementFacts } from "./snapshot.ts";
 export interface FilledValue {
   readonly field: string | null;
   readonly value: string;
+  readonly settled?: boolean;
 }
 
 export interface StepFacts {
@@ -225,9 +226,8 @@ function filesClass(tool: DeviceToolSpec, input: Input): Classified {
 
 function sendingCover(found: Classified, filled: readonly FilledValue[]): Classified {
   if (found.always_ask !== "sending") return found;
-  const recipients = recipientsOf(filled);
-  if (recipients.length === 0) return found;
-  return { ...found, always_ask: null, values: [...found.values, ...recipients] };
+  if (recipientsOf(filled.filter((entry) => !entry.settled)).length === 0) return found;
+  return { ...found, always_ask: null, values: [...found.values, ...recipientsOf(filled)] };
 }
 
 export function assembleDeviceStep(facts: StepFacts): AssembledStep {

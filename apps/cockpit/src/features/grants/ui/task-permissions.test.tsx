@@ -46,7 +46,7 @@ isolated(
         previews: [
           preview({
             live_grant: liveGrant({
-              valid_until: "2026-12-31T00:00:00.000Z",
+              valid_until: "2099-12-31T00:00:00.000Z",
               max_runs: 10,
               reserved_runs: 4,
               workflow_authority_ids: [AUTHORITY_REPORT],
@@ -59,7 +59,7 @@ isolated(
       tab,
       async (stage) => {
         expect(stage.text("task-permissions-summary")).toContain(
-          "Die Dauererlaubnis gilt bis 2026-12-31T00:00:00.000Z.",
+          "Die Dauererlaubnis gilt bis 2099-12-31T00:00:00.000Z.",
         );
         expect(stage.text("task-permissions-summary")).toContain("noch 6 Runs");
         expect(buttons(stage.document, "task-permissions")).toEqual([

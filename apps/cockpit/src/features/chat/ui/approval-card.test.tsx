@@ -218,10 +218,8 @@ test("a drafted text is shown in full, scrollable, with the reason and what was 
   expect(de).toContain("overflow-auto");
   expect(de).not.toContain("1.585 Zeichen");
   expect(de).not.toContain('data-testid="approval-binding-content"');
-  expect(de).toContain(
-    "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
-  );
-  expect(de).toContain("Details: adds the link https://example.com/q3");
+  expect(de).toContain(translate("de", "chat.policy.ask.added"));
+  expect(de).toContain(">https://example.com/q3</code>");
   const en = render(drafted, "en");
   expect(en).toContain("Full text");
   expect(en).not.toContain("Scroll inside the box");
@@ -278,6 +276,22 @@ test("a device step names the device, what it uses and its single target", () =>
   const en = render(onDevice, "en");
   expect(en).toContain("Confirm a step on your device");
   expect(cell(en, "device")).toBe("Your device");
+});
+
+test("a device step says why it asks, without internal codes", () => {
+  const rule = { ...onDevice, deviceAsk: { reason: "workspace_external_rule", detail: null } };
+  expect(render(rule, "de")).toContain(translate("de", "chat.policy.ask.workspaceRule"));
+  const sending = render(
+    { ...onDevice, deviceAsk: { reason: "always_ask", detail: "sending" } },
+    "en",
+  );
+  expect(sending).toContain("SubKit cannot tell who will receive this");
+  expect(sending).not.toContain("approval-ask-detail");
+  expect(render(onDevice, "en")).not.toContain("approval-ask-reason");
+  const added = { reason: "value_not_given", detail: "adds the address ben@example.com" };
+  const stranger = render({ ...onDevice, deviceAsk: added }, "de");
+  expect(stranger).toContain(translate("de", "chat.policy.ask.added"));
+  expect(stranger).toContain(">ben@example.com</code>");
 });
 
 test("a card payment step asks to approve the payment instead of a plain confirm", () => {

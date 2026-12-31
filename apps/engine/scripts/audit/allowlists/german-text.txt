@@ -599,7 +599,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2136
+qa/journeys/catalog.json                                                                                               2104
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -616,11 +616,8 @@ qa/journeys/cli/connector-cli-maintain-saved-metadata.md                        
 qa/journeys/cli/engine-operator-complete-restart-required-setting.md                                                   4
 qa/journeys/cli/engine-operator-hot-setting-converges-and-persists.md                                                  4
 qa/journeys/cli/engine-operator-retain-isolated-workspace-overlay.md                                                   3
-qa/journeys/cli/maintainer-route-future-events-after-active-subscription-retarget.md                                   5
-qa/journeys/cli/member-manage-notification-inbox.md                                                                    5
 qa/journeys/cli/member-notification-cli-machine-readable.md                                                            2
-qa/journeys/cli/on-call-replay-selected-failed-outbound-delivery.md                                                    4
-qa/journeys/cli/README.md                                                                                              17
+qa/journeys/cli/README.md                                                                                              15
 qa/journeys/cli/recipe-sendgrid-deliver-one-transactional-email.md                                                     4
 qa/journeys/cli/recipe-slack-post-digest-to-selected-room.md                                                           4
 qa/journeys/cli/recipe-slack-react-without-altering-message.md                                                         4
@@ -966,8 +963,6 @@ qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md      
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
 qa/journeys/http/files-search-finds-unicode-filename-case-insensitively.md                                             1
-qa/journeys/http/half-even-reconcile-mixed-statement.md                                                                5
-qa/journeys/http/http-async-reconnect-retrieve-two-terminal-dispatch-results.md                                        3
 qa/journeys/http/intake-collector-recovers-from-invalid-json-attachment.md                                             1
 qa/journeys/http/intake-curator-revise-and-recover.md                                                                  5
 qa/journeys/http/inventory-sku-reconciliation.md                                                                       3
@@ -985,7 +980,7 @@ qa/journeys/http/operator-queries-schedule-history-with-iso-8601-offset.md      
 qa/journeys/http/operator-retains-valid-cadence-after-invalid-interval-edit.md                                         2
 qa/journeys/http/partner-roster-csv-roundtrip.md                                                                       3
 qa/journeys/http/product-customer-save-reopen-own-delivery-preference.md                                               5
-qa/journeys/http/README.md                                                                                             29
+qa/journeys/http/README.md                                                                                             28
 qa/journeys/http/recipe-github-install-triage-digest.md                                                                2
 qa/journeys/http/recipe-github-retrieve-open-issues.md                                                                 4
 qa/journeys/http/recipe-jira-retrieve-my-open-issues.md                                                                5

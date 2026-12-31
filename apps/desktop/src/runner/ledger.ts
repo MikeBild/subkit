@@ -1,5 +1,5 @@
 import type { DeviceCommand, DeviceResult } from "@shared/device/protocol.ts";
-import { readJson, writeJsonAtomic } from "../main/store.ts";
+import { JsonFile } from "../main/store.ts";
 import {
   type Ledger,
   type LedgerEntry,
@@ -19,18 +19,19 @@ export interface RunnerLedger {
 }
 
 export function openLedger(path: string, now: () => number): RunnerLedger {
-  let ledger: Ledger = prune(parseLedger(readJson(path)), now());
+  const file = new JsonFile(path, Array.isArray);
+  let ledger: Ledger = prune(parseLedger(file.read()), now());
   return {
     recall: (commandId) => recallEntry(ledger, commandId),
     remember(commandId, result, command) {
       ledger = remember(ledger, commandId, result, now(), command);
-      writeJsonAtomic(path, ledger);
+      file.write(ledger);
     },
     delivered(commandId) {
       const next = markDelivered(ledger, commandId);
       if (undeliveredIds(next).length === undeliveredIds(ledger).length) return;
       ledger = next;
-      writeJsonAtomic(path, ledger);
+      file.write(ledger);
     },
     undelivered: () => undeliveredIds(ledger),
   };

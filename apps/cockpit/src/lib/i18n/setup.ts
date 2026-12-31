@@ -286,12 +286,15 @@ export const setupEn = {
   "chat.policy.ask.pasted": "The request stands in pasted or quoted text, not in your own words.",
   "chat.policy.ask.content":
     "The text is not yours and you have not seen it as a draft yet. Read it before it goes out.",
+  "chat.policy.ask.added": "You did not mention this:",
   "chat.policy.ask.header": "The action sets a request header you did not ask for.",
   "chat.policy.ask.session":
     "Only you, signed in in the browser, can let an action run without this question.",
   "chat.policy.ask.ruleExpired": "Your rule for this action has expired. Renew it under Rules.",
   "chat.policy.ask.ruleLimit": "Your rule for this action has reached its limit for today.",
   "chat.policy.ask.ruleContent": "Your rule covers a different text than this one.",
+  "chat.policy.ask.workspaceRule": "A rule in your workspace requires approval for this action.",
+  "chat.policy.ask.sending": "SubKit cannot tell who will receive this, so it asks before sending.",
   "audit.action.userSetupUpdated": "Setup choices changed",
   "audit.action.approvalRuleCreated": "Approval rule saved",
   "audit.action.approvalRuleDismissed": "Approval rule declined",
@@ -601,6 +604,7 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
     "Der Auftrag steht in eingefügtem oder zitiertem Text, nicht in deinen eigenen Worten.",
   "chat.policy.ask.content":
     "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
+  "chat.policy.ask.added": "Das hast du nicht genannt:",
   "chat.policy.ask.header": "Die Aktion setzt einen Request-Header, den du nicht verlangt hast.",
   "chat.policy.ask.session":
     "Nur du selbst, im Browser angemeldet, kannst eine Aktion ohne diese Frage laufen lassen.",
@@ -608,6 +612,10 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
     "Deine Regel für diese Aktion ist abgelaufen. Verlängere sie unter Regeln.",
   "chat.policy.ask.ruleLimit": "Deine Regel für diese Aktion hat ihr Tageslimit erreicht.",
   "chat.policy.ask.ruleContent": "Deine Regel deckt einen anderen Text als diesen.",
+  "chat.policy.ask.workspaceRule":
+    "Eine Regel deines Arbeitsbereichs verlangt für diese Aktion eine Freigabe.",
+  "chat.policy.ask.sending":
+    "SubKit kann nicht erkennen, wer das empfängt, und fragt deshalb vor dem Senden.",
   "audit.action.userSetupUpdated": "Einrichtung geändert",
   "audit.action.approvalRuleCreated": "Regel gespeichert",
   "audit.action.approvalRuleDismissed": "Regel abgelehnt",

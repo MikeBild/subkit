@@ -2,23 +2,18 @@ import type { HistoryEntry } from "@ui/lib/input-history";
 import { IconButton } from "@ui/molecules/icon-button";
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useReducer, useRef } from "react";
-import { ApiError, type ConversationDetail } from "@/api/client";
+import { type ReactNode, useCallback, useEffect, useMemo } from "react";
+import { ApiError, type ConversationDetail, type ConversationReference } from "@/api/client";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
 import { ContextHelp } from "@/components/cockpit/patterns";
 import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
 import { useI18n } from "@/lib/i18n-context";
-import {
-  addAttachments,
-  attachmentName,
-  attachmentSize,
-  type PendingAttachment,
-} from "../api/attachments";
+import { addAttachments, attachmentName, attachmentSize } from "../api/attachments";
+import { type ChatDraftStore, useCurrentDraft } from "../hooks/drafts";
 import { useComposerTray } from "../hooks/tray";
 import type { ChatTurn } from "../hooks/turn";
 import type { ChatModelSelection } from "../model/chat-models";
-import type { AttachmentPreview, RestoreComposer } from "../model/labels";
-import { type QueuedTurn, queueReducer, readyToSend } from "../model/queue";
+import type { AttachmentPreview } from "../model/labels";
 import type { ChatText } from "../model/text";
 import { BudgetPill } from "./budget-pill";
 import { ChatModelPicker } from "./chat-model-picker";
@@ -35,12 +30,9 @@ export function ChatComposerArea({
   status,
   runScope,
   composerHint,
-  initialInput,
+  drafts,
   pendingText,
-  attachments,
-  setAttachments,
   setPreview,
-  restoreComposer,
   budget,
   starters,
   models,
@@ -57,12 +49,9 @@ export function ChatComposerArea({
   status: "streaming" | "ready";
   runScope: string | null;
   composerHint: { text: string; visible: boolean; question?: boolean } | null;
-  initialInput: string;
+  drafts: ChatDraftStore;
   pendingText: ChatText | null;
-  attachments: PendingAttachment[];
-  setAttachments: React.Dispatch<React.SetStateAction<PendingAttachment[]>>;
   setPreview: (preview: AttachmentPreview) => void;
-  restoreComposer: React.RefObject<RestoreComposer | null>;
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
   models: ChatModelSelection;
@@ -76,22 +65,32 @@ export function ChatComposerArea({
   const { t } = useI18n();
   const { sessionKey, stop, submitTurn } = turn;
   const tray = useComposerTray(sessionKey);
-  const [queued, dispatch] = useReducer(queueReducer, null);
-  const sending = useRef<QueuedTurn | null>(null);
-  const sessionRef = useRef(sessionKey);
+  const { edit, takeQueued } = drafts;
+  const { view, draft, trayHeldBack } = useCurrentDraft(drafts);
+  const { text, references, attachments, queued, seeded } = draft;
+  const chips = tray.chips.filter((chip) => !trayHeldBack.has(chip.id));
+  const setText = useCallback((next: string) => edit(view, () => ({ text: next })), [edit, view]);
+  const setReferences = useCallback(
+    (next: ConversationReference[]) => edit(view, () => ({ references: next })),
+    [edit, view],
+  );
+  const markSeeded = useCallback(() => edit(view, () => ({ seeded: true })), [edit, view]);
+  const input = useMemo(() => ({ value: text, onChange: setText }), [text, setText]);
+  const sendNow = async (
+    message: string,
+    picked: ConversationReference[],
+    trayIds: readonly string[],
+  ) => {
+    tray.hold(trayIds);
+    const sent = await submitTurn(message, picked, trayIds);
+    if (!sent) tray.release(trayIds);
+    return sent;
+  };
   useEffect(() => {
-    if (sessionRef.current === sessionKey) return;
-    sessionRef.current = sessionKey;
-    dispatch({ type: "remove" });
-  }, [sessionKey]);
-  useEffect(() => {
-    if (!readyToSend(queued, busy) || sending.current === queued) return;
-    sending.current = queued;
-    dispatch({ type: "take" });
-    void submitTurn(queued.message, queued.references, queued.trayIds).then((sent) => {
-      if (!sent) tray.release(queued.trayIds);
-    });
-  }, [queued, busy, submitTurn, tray]);
+    if (!queued || busy) return;
+    const next = takeQueued(view);
+    if (next) void sendNow(next.message, next.references, next.trayIds);
+  });
   return (
     <div
       className="scrollbar-thin shrink-0 overflow-y-auto px-4 sm:px-8 bg-background/95 pt-3 pb-3 supports-[backdrop-filter]:backdrop-blur [scrollbar-gutter:stable]"
@@ -150,17 +149,14 @@ export function ChatComposerArea({
             <IconButton
               label={t("chat.queue.remove")}
               size="icon-xs"
-              onClick={() => {
-                tray.release(queued.trayIds);
-                dispatch({ type: "remove" });
-              }}
+              onClick={() => takeQueued(view)}
               data-testid="chat-queued-remove"
             >
               <X />
             </IconButton>
           </div>
         ) : null}
-        <PromptInputProvider key={sessionKey} initialInput={initialInput}>
+        <PromptInputProvider key={sessionKey} input={input}>
           <ChatComposer
             disabled={false}
             queueing={busy}
@@ -173,9 +169,17 @@ export function ChatComposerArea({
             answer={pendingText}
             describedBy={composerHint ? "chat-composer-hint" : undefined}
             attachments={attachments}
-            onAttach={(next) => setAttachments((current) => addAttachments(current, next))}
+            references={references}
+            onReferences={setReferences}
+            seeded={seeded}
+            onSeeded={markSeeded}
+            onAttach={(next) =>
+              edit(view, (current) => ({ attachments: addAttachments(current.attachments, next) }))
+            }
             onRemoveAttachment={(key) =>
-              setAttachments((current) => current.filter((item) => item.key !== key))
+              edit(view, (current) => ({
+                attachments: current.attachments.filter((item) => item.key !== key),
+              }))
             }
             onOpenAttachment={(attachment) =>
               setPreview({
@@ -187,7 +191,7 @@ export function ChatComposerArea({
               })
             }
             onStop={stop}
-            tray={tray.chips}
+            tray={chips}
             onOpenTray={(chip) =>
               setPreview({
                 name: chip.name,
@@ -197,18 +201,12 @@ export function ChatComposerArea({
               })
             }
             onRemoveTray={(id) => void tray.remove([id])}
-            onSend={async (message, references) => {
-              const ids = tray.chips.map((chip) => chip.id);
-              tray.hold(ids);
-              if (busy) {
-                dispatch({ type: "queue", turn: { message, references, trayIds: ids } });
-                return true;
-              }
-              const sent = await submitTurn(message, references, ids);
-              if (!sent) tray.release(ids);
-              return sent;
+            onSend={async (message, picked) => {
+              const trayIds = chips.map((chip) => chip.id);
+              if (!busy) return sendNow(message, picked, trayIds);
+              drafts.queue(view, { message, references: picked, trayIds });
+              return true;
             }}
-            restoreRef={restoreComposer}
             autoSend={autoSend}
             sent={sent}
             keepHistory={keepHistory}

@@ -214,7 +214,14 @@ describe("the one recommended action", () => {
     expect(status({}, { state: "running" }).kind).toBe("running");
     expect(status({}, { state: "sleeping" }).kind).toBe("sleeping");
     expect(status({}, { state: "completed" })).toMatchObject({ kind: "completed", tone: "ok" });
-    expect(status({}, { state: "aborted" }).kind).toBe("aborted");
+    expect(status({}, { state: "aborted" })).toMatchObject({
+      kind: "aborted",
+      line: "tasks.strip.aborted",
+    });
+    expect(status({}, { state: "aborted", failure_code: "owner_unavailable" })).toMatchObject({
+      kind: "aborted",
+      line: "tasks.failure.owner_unavailable",
+    });
     expect(status({ schedule_cron: "0 7 * * *" }, { state: "completed" }, false).kind).toBe(
       "grant_required",
     );

@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 138 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 142 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -142,11 +142,11 @@
 | [integration-outbound-overlap-signing-key-rotation](integration-outbound-overlap-signing-key-rotation.md) | Rotate the outbound signing key without breaking receiver verification | automated |
 | [integration-outbound-page-newest-deliveries-without-gaps](integration-outbound-page-newest-deliveries-without-gaps.md) | Page subscription deliveries newest first without gaps | automated |
 | [integration-outbound-pause-and-resume-without-backfill](integration-outbound-pause-and-resume-without-backfill.md) | Pause and resume established outbound delivery without backfill | automated |
-| [maintainer-route-future-events-after-active-subscription-retarget](maintainer-route-future-events-after-active-subscription-retarget.md) | Künftige Ereignisse einer aktiven Subscription an ein neues Ziel leiten | spec only |
-| [member-manage-notification-inbox](member-manage-notification-inbox.md) | Benachrichtigungen pausieren und den Posteingang bearbeiten | spec only |
+| [maintainer-route-future-events-after-active-subscription-retarget](maintainer-route-future-events-after-active-subscription-retarget.md) | Route future events of an active subscription to a new target | automated |
+| [member-manage-notification-inbox](member-manage-notification-inbox.md) | Pause notifications and manage the inbox | automated |
 | [member-notification-cli-machine-readable](member-notification-cli-machine-readable.md) | Posteingang maschinenlesbar abrufen und quittieren | automated |
-| [on-call-replay-selected-failed-outbound-delivery](on-call-replay-selected-failed-outbound-delivery.md) | Eine fehlgeschlagene ausgehende Zustellung gezielt wiederholen | spec only |
-| [operator-doctor-identifies-database-behind-live-engine-as-not-ready](operator-doctor-identifies-database-behind-live-engine-as-not-ready.md) | Diagnose the database while the Engine remains live | spec only |
+| [on-call-replay-selected-failed-outbound-delivery](on-call-replay-selected-failed-outbound-delivery.md) | Replay a selected failed outbound delivery | automated |
+| [operator-doctor-identifies-database-behind-live-engine-as-not-ready](operator-doctor-identifies-database-behind-live-engine-as-not-ready.md) | Diagnose the database while the Engine remains live | automated |
 | [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | automated |
 | [operator-live-log-follows-explicit-start-time](operator-live-log-follows-explicit-start-time.md) | Honor the explicit start time when following diagnostics | spec only |
 | [operator-maintenance-stop-finishes-gracefully-and-reopens-result](operator-maintenance-stop-finishes-gracefully-and-reopens-result.md) | Stop the Engine gracefully and reopen the original file | spec only |

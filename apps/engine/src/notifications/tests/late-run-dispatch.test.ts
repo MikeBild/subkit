@@ -219,7 +219,7 @@ describe("AC-1: a late scheduled run says so in the chat", () => {
     await chatRule("teams");
     const late = await deliverTo(succeeded(lateExecution));
     expect(occurrencesOf(late.text, EN_SENTENCE)).toBe(1);
-    expect(late.text).toContain("execution.succeeded");
+    expect(late.text).toContain("A run of “Late report” is done");
     expect(late.notification?.event_payload).toMatchObject({ late_run: EN_SENTENCE });
 
     const onTime = await deliverTo(succeeded(onTimeExecution));

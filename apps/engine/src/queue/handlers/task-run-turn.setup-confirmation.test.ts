@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { and, asc, eq } from "drizzle-orm";
-import { auditLog, taskRuns } from "../../db/schema/index.ts";
+import { auditLog, conversationToolCalls, taskRuns } from "../../db/schema/index.ts";
 import { sweepTenantTasks } from "../../scheduler/task-sweep.ts";
 import { completeTaskRun, rejectTaskRunResult, type Task, updateTask } from "../../tasks/index.ts";
 import { advanceTaskRun } from "../../tasks/run-driver.ts";
@@ -95,6 +95,29 @@ describe("a task whose setup a person confirmed once", () => {
         metadata: { result_basis_run_id: first.id, previous_state: "running" },
       });
     }
+  }, 240_000);
+
+  test("a later run whose connector refused access goes to the person instead of completing", async () => {
+    const w = await workspace();
+    const task = await ownedTask(w);
+    const first = await queuedRun(w, task);
+    await deliver(w, first);
+    await confirm(w, first);
+
+    const refused = await queuedRun(w, task);
+    await db.insert(conversationToolCalls).values({
+      tenant_id: w.tenant_id,
+      conversation_id: refused.conversation_id,
+      tool: "call_connector",
+      input: { connector_id: "crm", method: "GET" },
+      output: { status: 401, body: {}, metadata: { connector_slug: "crm", driver: "http" } },
+      outcome: "ok",
+    });
+    await deliver(w, refused);
+    const waiting = { state: "result_ready", completed_at: null };
+    expect(await runRow(w, refused.id)).toMatchObject(waiting);
+    await sweepTenantTasks(db, w.tenant_id, new Date(clockNow()));
+    expect(await runRow(w, refused.id)).toMatchObject(waiting);
   }, 240_000);
 
   test("a change to the task asks once more, and the new confirmation carries the runs after it", async () => {

@@ -36,6 +36,15 @@ async function taskRunOf(
   return run ?? null;
 }
 
+export interface AskReasonFields {
+  readonly ask_reason: string;
+  readonly ask_detail?: string;
+}
+
+export function askReasonFields(reason: string, detail: string | null): AskReasonFields {
+  return { ask_reason: reason, ...(detail ? { ask_detail: detail } : {}) };
+}
+
 export interface LocalConfirmationRequest {
   readonly tenant_id: string;
   readonly conversation_id: string;
@@ -46,6 +55,7 @@ export interface LocalConfirmationRequest {
   readonly args: Record<string, unknown>;
   readonly question: string;
   readonly device: Omit<LocalConfirmation, "deadline_at">;
+  readonly ask?: AskReasonFields;
   readonly requested_at: Date;
   readonly limits: readonly (Date | null)[];
 }
@@ -81,6 +91,7 @@ export async function requestLocalConfirmation(
           question: request.question,
           target: { tool: request.tool, args: request.args },
           device: confirmation,
+          ...request.ask,
           expires_at: confirmation.deadline_at,
         },
         actor_id: request.actor_id,

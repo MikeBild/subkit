@@ -382,6 +382,18 @@ describe("computer adapter", () => {
     expect(h.fake.commands()).not.toContain("mouse-click");
   });
 
+  test("a read that times out is repeated once and never claims an input", async () => {
+    const slow = error("list-windows", "TIMEOUT", "delivery_uncertain");
+    const recovered = harness({ "list-windows": [slow, windows()] });
+    expect(await recovered.run(command("computer.apps", {}))).toMatchObject({ status: "done" });
+    const down = harness({ "list-windows": slow });
+    expect(await down.run(command("computer.apps", {}))).toMatchObject({
+      status: "failed",
+      code: "helper_timeout",
+    });
+    expect(down.fake.commands()).toEqual(["list-windows", "list-windows"]);
+  });
+
   test("an uncertain delivery fails and is never repeated", async () => {
     const h = harness({ click: error("click", "TIMEOUT", "delivery_uncertain") });
     await snapshotFirst(h);

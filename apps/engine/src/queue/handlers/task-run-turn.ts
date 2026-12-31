@@ -5,6 +5,7 @@ import {
   appendUserMessage,
   describeTurnFailure,
   isExpectedCancellation,
+  isTransientTurnFailure,
   MODEL_RELAYED_ANSWER,
   runConversationTurn,
   TASK_RUN_CONTINUATION_ORIGIN,
@@ -288,6 +289,7 @@ async function driveTurn(
           answer_actor: MODEL_RELAYED_ANSWER,
           locale: task.locale,
           surface: "web",
+          outage_retried: true,
           turn_abort_ctrl: ctrl,
         },
         db,
@@ -298,12 +300,31 @@ async function driveTurn(
       } else {
         const described = describeTurnFailure(error);
         failure = driver.taskRunTurnFailure(described, deps.now());
+        if (turn_id && !failure.retry_at && isTransientTurnFailure(error))
+          failure.retry_at = await driver
+            .transientTurnRetryAt(
+              db,
+              { tenant_id: data.tenant_id, conversation_id, turn_id },
+              described,
+              deps.now(),
+            )
+            .catch((retryError: unknown) => {
+              logger.warn({
+                module: "queue",
+                action: "task_run_turn.retry_not_planned",
+                msg: "the retry after a provider outage could not be planned; the run ends",
+                tenant_id: data.tenant_id,
+                task_run_id: data.task_run_id,
+                error: retryError instanceof Error ? retryError.message : String(retryError),
+              });
+              return null;
+            });
         if (described.code === "llm_spend_limit_reached")
           await driver.recordBudgetWait(db, {
             ...scope,
             projected_tokens: driver.refusedTurnTokens(error),
           });
-        if (!MAPPED_TURN_FAILURES.has(described.code))
+        if (!failure.retry_at && !MAPPED_TURN_FAILURES.has(described.code))
           await recordConversationTurnFailure(db, data.tenant_id, conversation_id, described);
         logger.warn({
           module: "queue",

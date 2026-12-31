@@ -121,6 +121,14 @@ describe("decideTaskRunState: a confirmed setup carries later runs", () => {
     ).not.toBe("completed");
   });
 
+  test("a result built on a refused connector goes to the person", () => {
+    expect(
+      outcome(
+        decide({ playbook: ready, result_basis_run_id: BASIS, connector_access_failed: true }),
+      ),
+    ).toEqual(settled("result_ready"));
+  });
+
   test("open work is not cut short: the run goes on until every step is done", () => {
     const decision = decide({ playbook: playbook(), result_basis_run_id: BASIS });
     expect(decision.state).toBe("running");

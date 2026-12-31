@@ -28,9 +28,14 @@ import {
   type LocalLayout,
   localLayout,
 } from "../shared/local/supervisor-model.ts";
-import { checkDataFolder, LocalEngine, type LocalEngineSession } from "./local-engine.ts";
+import {
+  checkDataFolder,
+  hasLocalData,
+  LocalEngine,
+  type LocalEngineSession,
+} from "./local-engine.ts";
 import { LocalLauncher } from "./local-workspace-launcher.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { isJsonObject, JsonFile } from "./store.ts";
 import type { SecretVault } from "./vault.ts";
 
 const WORKSPACE = "default";
@@ -96,7 +101,7 @@ function folderSize(path: string): Promise<number | null> {
 }
 
 export class LocalWorkspaceController {
-  private readonly configPath: string;
+  private readonly configFile: JsonFile;
   private config: LocalConfig;
   private engine: LocalEngine | null = null;
   private starting: Promise<LocalEngineSession> | null = null;
@@ -117,8 +122,8 @@ export class LocalWorkspaceController {
   private pending: LocalSignIn | null = null;
 
   constructor(private readonly host: LocalWorkspaceHost) {
-    this.configPath = join(host.userData, "local-workspace.json");
-    this.config = parseConfig(readJson(this.configPath));
+    this.configFile = new JsonFile(join(host.userData, "local-workspace.json"), isJsonObject);
+    this.config = parseConfig(this.configFile.read());
   }
 
   private runtime() {
@@ -204,7 +209,7 @@ export class LocalWorkspaceController {
   }
 
   private save(): void {
-    writeJsonAtomic(this.configPath, this.config);
+    this.configFile.write(this.config);
   }
 
   private changed(): void {
@@ -220,8 +225,12 @@ export class LocalWorkspaceController {
   }
 
   private secret(name: (typeof LOCAL_ENGINE_VAULT_KEYS)[number], create: () => string): string {
-    const value = this.host.vault.get(name) ?? create();
-    if (this.host.vault.get(name) !== value) this.host.vault.set(name, value);
+    const existing = hasLocalData(this.layout());
+    const stored = existing || this.host.vault.opens(name) ? this.host.vault.get(name) : null;
+    if (stored === null && existing)
+      throw new Error(`local_secrets_missing: the device vault has no ${name}`);
+    const value = stored ?? create();
+    if (stored === null) this.host.vault.set(name, value);
     this.host.onSecret(value);
     return value;
   }
@@ -272,35 +281,40 @@ export class LocalWorkspaceController {
 
   begin(): Promise<LocalEngineSession> | null {
     if (this.starting) return this.starting;
+    if (this.recovering) return null;
+    if (this.configFile.unreadable) this.config = parseConfig(this.configFile.read());
     const runtime = this.runtime();
     if (!runtime || this.config.moved) return null;
     this.error = null;
     this.working = true;
     this.changed();
-    this.starting = this.startEngine(runtime).catch((error) => {
-      this.starting = null;
-      this.fail("local.start", error);
-      this.host.onStartFailed();
+    const attempt = this.startEngine(runtime).catch((error) => {
+      if (this.starting === null || this.starting === attempt) {
+        this.release();
+        this.fail("local.start", error);
+        this.host.onStartFailed();
+      }
       throw error;
     });
-    this.starting.catch(() => {});
-    return this.starting;
+    this.starting = attempt;
+    attempt.catch(() => {});
+    return attempt;
   }
 
-  private async startEngine(
+  private release(): void {
+    this.starting = null;
+    this.launcher = null;
+  }
+
+  private createEngine(
     runtime: NonNullable<ReturnType<LocalWorkspaceController["runtime"]>>,
-  ): Promise<LocalEngineSession> {
-    const refusal = checkDataFolder(this.folder());
-    if (refusal) throw new Error(refusal);
-    await mkdir(this.folder(), { recursive: true });
-    await access(this.folder(), constants.W_OK);
-    const layout = this.layout();
-    this.engine ??= new LocalEngine({
+  ): LocalEngine {
+    const engine = new LocalEngine({
       postgresDir: runtime.postgresDir,
       target: "darwin-arm64",
       engineCommand: runtime.engineCommand,
       appVersion: this.host.appVersion,
-      layout,
+      layout: this.layout(),
       databasePassword: this.secret("local-engine:database-password", () =>
         randomBytes(24).toString("base64url"),
       ),
@@ -308,9 +322,13 @@ export class LocalWorkspaceController {
       preferredPort: null,
       memoryProfile: this.host.memory().profile,
       onStatus: (state) => {
+        if (this.engine !== engine) return;
         this.progress = progressAfter(this.progress, state.phase);
-        if (state.phase === "failed" && state.reason)
+        if (state.phase === "failed" && state.reason) {
+          this.recovering = false;
+          this.release();
           this.fail("local.engine", new Error(state.reason));
+        }
         if (state.phase === "restarting") {
           this.launcher = null;
           this.recovering = true;
@@ -319,7 +337,20 @@ export class LocalWorkspaceController {
         this.changed();
       },
     });
-    const session = await this.engine.start();
+    return engine;
+  }
+
+  private async startEngine(
+    runtime: NonNullable<ReturnType<LocalWorkspaceController["runtime"]>>,
+  ): Promise<LocalEngineSession> {
+    if (this.configFile.unreadable) throw this.configFile.unreadable;
+    const refusal = checkDataFolder(this.folder());
+    if (refusal) throw new Error(refusal);
+    await mkdir(this.folder(), { recursive: true });
+    await access(this.folder(), constants.W_OK);
+    const layout = this.layout();
+    this.engine ??= this.createEngine(runtime);
+    const session = this.engine.currentSession() ?? (await this.engine.start());
     this.adopt(session);
     spawn("/usr/bin/tmutil", ["addexclusion", layout.pgdata], { stdio: "ignore" }).on(
       "error",
@@ -342,6 +373,7 @@ export class LocalWorkspaceController {
       await this.reportPower(true);
       if (this.config.configured) this.handOver(await this.signIn(null), false);
     } catch (error) {
+      if (!this.recovering) this.release();
       this.fail("local.recover", error);
     }
   }
@@ -423,6 +455,7 @@ export class LocalWorkspaceController {
       this.working = false;
       this.changed();
     } catch (error) {
+      this.starting = null;
       this.fail("local.finish", error);
     }
   }
@@ -440,8 +473,8 @@ export class LocalWorkspaceController {
   async stop(): Promise<void> {
     const engine = this.engine;
     this.engine = null;
-    this.starting = null;
-    this.launcher = null;
+    this.recovering = false;
+    this.release();
     this.modelServers = null;
     if (engine) await engine.stop().catch((error) => this.host.onError("local.stop", error));
   }
@@ -520,7 +553,7 @@ export class LocalWorkspaceController {
       if (existsSync(data)) await shell.trashItem(data);
       for (const name of LOCAL_ENGINE_VAULT_KEYS) this.host.vault.set(name, null);
       const origin = this.config.origin;
-      rmSync(this.configPath, { force: true });
+      rmSync(this.configFile.path, { force: true });
       this.config = parseConfig(null);
       this.progress = NO_PROGRESS;
       this.backups = [];

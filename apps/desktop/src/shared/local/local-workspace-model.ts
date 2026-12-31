@@ -22,6 +22,9 @@ export type LocalErrorKind =
   | "disk"
   | "permission"
   | "folder"
+  | "keychain"
+  | "secrets"
+  | "unreadable"
   | AiSetupError
   | "database"
   | "version"
@@ -69,6 +72,9 @@ export function setupComplete(progress: LocalProgress): boolean {
 }
 
 const FAILURES: [RegExp, LocalErrorKind][] = [
+  [/local_keychain_(unavailable|refused)/, "keychain"],
+  [/local_secrets_missing/, "secrets"],
+  [/local_file_unreadable/, "unreadable"],
   [/downgrade_refused|newer version|version mismatch/i, "version"],
   [/network_folder|cloud_synced_folder|relative_path/, "folder"],
   [/EADDRINUSE|address already in use|port \d+ is (in use|taken)/i, "port"],
