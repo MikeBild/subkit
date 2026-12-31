@@ -29,7 +29,7 @@ export interface TaskRunToolCall {
   tool: string;
   outcome: string | null;
   status?: number | null;
-  connector_id?: string | null;
+  connector?: string | null;
 }
 
 export interface TaskRunProgressStep {
@@ -52,8 +52,7 @@ function accessRefused(status: number | null | undefined): boolean {
 export function taskRunConnectorAccessFailed(calls: readonly TaskRunToolCall[]): boolean {
   const last = new Map<string, number>();
   for (const call of calls)
-    if (call.connector_id && typeof call.status === "number")
-      last.set(call.connector_id, call.status);
+    if (call.connector && typeof call.status === "number") last.set(call.connector, call.status);
   return [...last.values()].some(accessRefused);
 }
 

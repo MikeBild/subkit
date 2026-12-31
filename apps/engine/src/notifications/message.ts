@@ -82,6 +82,12 @@ function describe(
     }
     case "connector.auth_failed":
       return { title: copy.connectorSignIn(name) };
+    case "connector.oauth.callback_failed":
+      return { title: copy.signInFailed(name) };
+    case "patch.proposed":
+      return { title: copy.fixProposed(name) };
+    case "patch.applied":
+      return { title: copy.fixApplied(name) };
     case "connector.health_changed":
       return {
         title:

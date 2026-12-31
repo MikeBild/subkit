@@ -289,7 +289,7 @@ export async function redeliverNotification(
     const result = await dispatchNotifications(
       {
         db,
-        redelivery: { rule_id, attempt },
+        redelivery: { event_id: notification_event_id, rule_id, attempt },
         enqueueRedelivery: redeliveryEnqueuer(boss, tenant_id, notification_event_id),
         ...(opts.notificationAdapterResolver
           ? { resolveAdapter: opts.notificationAdapterResolver }

@@ -49,7 +49,7 @@ export interface DispatchDeps {
   resolveAdapter?: AdapterResolver;
   now?: () => number;
   enqueueRedelivery?: EnqueueRedelivery;
-  redelivery?: { rule_id: string; attempt: number };
+  redelivery?: { event_id: number; rule_id: string; attempt: number };
 }
 
 type DeliveryStatus = "sent" | "rate_limited" | "breaker_open" | "failed" | "skipped";
@@ -280,7 +280,7 @@ export async function dispatchEvent(
   const rules = redelivery ? matched.filter((rule) => rule.row.id === redelivery.rule_id) : matched;
   const result: DispatchResult = { matched: rules.length, delivered: 0, outcomes: [] };
   if (rules.length === 0) return result;
-  if (redelivery && !(await stillConcerns(db, event))) return result;
+  if (redelivery && !(await stillConcerns(db, event, redelivery.event_id))) return result;
   const deliverLater = async (rule_id: string, earliest_ms: number) => {
     const next = nextRedelivery(rule_id, redelivery?.attempt ?? 0, earliest_ms);
     if (!next || !deps.enqueueRedelivery) return;

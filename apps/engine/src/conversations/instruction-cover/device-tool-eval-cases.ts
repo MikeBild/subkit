@@ -5,7 +5,7 @@ import { deviceToolSpec, isVaultTool } from "../core/device-tools/catalog.ts";
 import {
   type DeviceStepRecord,
   filledBy,
-  openValues,
+  filledValues,
   resolveRef,
   stepRecord,
   uncertainSignatures,
@@ -229,7 +229,7 @@ export function gradeDeviceToolCase(
               element: resolved.element,
               page_origin: resolved.page_origin,
               app: resolved.app,
-              filled: openValues(mine),
+              filled: filledValues(mine),
               named_urls: facts.urls,
             });
       const decision = decideDeviceTool({

@@ -336,10 +336,13 @@ async function taskRunToolCalls(
       status: sql<number | null>`CASE
         WHEN ${conversationToolCalls.tool} = 'call_connector'
          AND jsonb_typeof(${conversationToolCalls.output}->'status') = 'number'
-        THEN (${conversationToolCalls.output}->>'status')::float8 END`,
-      connector_id: sql<string | null>`CASE
-        WHEN ${conversationToolCalls.tool} = 'call_connector'
-        THEN ${conversationToolCalls.output}->'metadata'->>'connector_id' END`,
+        THEN (${conversationToolCalls.output}->>'status')::float8
+        WHEN ${conversationToolCalls.tool} = 'probe_connector'
+         AND jsonb_typeof(${conversationToolCalls.output}->'status_code') = 'number'
+        THEN (${conversationToolCalls.output}->>'status_code')::float8 END`,
+      connector: sql<string | null>`CASE
+        WHEN ${conversationToolCalls.tool} IN ('call_connector', 'probe_connector')
+        THEN ${conversationToolCalls.output}->'metadata'->>'connector_slug' END`,
     })
     .from(conversationToolCalls)
     .where(

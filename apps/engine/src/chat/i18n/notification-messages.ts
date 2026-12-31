@@ -20,6 +20,9 @@ export interface NotificationCopy {
   connectorSignIn: (name: Name) => string;
   connectorWorks: (name: Name) => string;
   connectorProblem: (name: Name) => string;
+  signInFailed: (name: Name) => string;
+  fixProposed: (name: Name) => string;
+  fixApplied: (name: Name) => string;
   reasonCode: (code: string) => string;
 }
 
@@ -62,6 +65,10 @@ const en: NotificationCopy = {
     name ? `The connector “${name}” works again` : "A connector works again",
   connectorProblem: (name) =>
     name ? `The connector “${name}” has a problem` : "A connector has a problem",
+  signInFailed: (name) =>
+    name ? `The sign-in for “${name}” did not work` : "A sign-in did not work",
+  fixProposed: (name) => (name ? `A fix is proposed for “${name}”` : "A fix is proposed"),
+  fixApplied: (name) => (name ? `A fix was applied to “${name}”` : "A fix was applied"),
   reasonCode: (code) => `Reason: ${code}`,
 };
 
@@ -114,6 +121,12 @@ const de: NotificationCopy = {
     name ? `Der Connector „${name}“ funktioniert wieder` : "Ein Connector funktioniert wieder",
   connectorProblem: (name) =>
     name ? `Der Connector „${name}“ hat ein Problem` : "Ein Connector hat ein Problem",
+  signInFailed: (name) =>
+    name ? `Die Anmeldung für „${name}“ hat nicht geklappt` : "Eine Anmeldung hat nicht geklappt",
+  fixProposed: (name) =>
+    name ? `Für „${name}“ ist eine Korrektur vorgeschlagen` : "Eine Korrektur ist vorgeschlagen",
+  fixApplied: (name) =>
+    name ? `Für „${name}“ wurde eine Korrektur angewandt` : "Eine Korrektur wurde angewandt",
   reasonCode: (code) => `Grund: ${code}`,
 };
 

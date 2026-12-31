@@ -54,9 +54,16 @@ describe("a run whose AI provider is down", () => {
   }, 180_000);
 
   test("an outage after a write is not continued on its own, after a read it is", async () => {
-    for (const [method, state] of [
-      ["POST", "failed"],
-      ["GET", "sleeping"],
+    const metadata = { connector_slug: "crm", driver: "http" };
+    const answered = { status: 200, metadata };
+    const dropped = { error: { code: "connector_error", message: "socket closed" } };
+    for (const [tool, input, output, state] of [
+      ["call_connector", { method: "POST" }, answered, "failed"],
+      ["call_connector", { method: "GET" }, answered, "sleeping"],
+      ["call_connector", { method: "POST" }, dropped, "failed"],
+      ["call_connector", { method: "GET" }, dropped, "sleeping"],
+      ["probe_connector", { method: "POST" }, answered, "failed"],
+      ["load_skill", { slug: "crm" }, {}, "sleeping"],
     ] as const) {
       const { w, run } = await freshRun();
       await workQueuedTurn({
@@ -64,10 +71,10 @@ describe("a run whose AI provider is down", () => {
           await db.insert(conversationToolCalls).values({
             tenant_id: w.tenant_id,
             conversation_id: run.conversation_id,
-            tool: "call_connector",
-            input: { connector_id: "crm", method },
-            output: { status: 200, metadata: { connector_id: "crm", driver: "http" } },
-            outcome: "ok",
+            tool,
+            input,
+            output,
+            outcome: "error" in output ? "error" : "ok",
           });
           throw new LlmProviderError("other", "bad gateway", { upstream_status: 502 });
         },

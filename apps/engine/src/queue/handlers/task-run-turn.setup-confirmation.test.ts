@@ -110,7 +110,7 @@ describe("a task whose setup a person confirmed once", () => {
       conversation_id: refused.conversation_id,
       tool: "call_connector",
       input: { connector_id: "crm", method: "GET" },
-      output: { status: 401, body: {}, metadata: { connector_id: "crm", driver: "http" } },
+      output: { status: 401, body: {}, metadata: { connector_slug: "crm", driver: "http" } },
       outcome: "ok",
     });
     await deliver(w, refused);

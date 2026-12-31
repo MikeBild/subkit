@@ -9,6 +9,7 @@ import {
   notificationRules,
 } from "../../db/schema/notifications.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import {
   fanoutEventRow,
   type NotificationRedeliveryJob,
@@ -19,6 +20,8 @@ import { __resetRateLimiter } from "../rate-limit.ts";
 import { nextRedelivery, refusedByRateLimit } from "../redelivery.ts";
 import type { NotificationAdapter } from "../service.ts";
 import { createNotificationCtx, FakeAdapter, type NotificationTestCtx } from "./setup.ts";
+
+const nextId = createDeterministicUuidFactory(0x7a5c21);
 
 let ctx: NotificationTestCtx;
 let workflow_id: string;
@@ -195,9 +198,29 @@ describe("a held notification", () => {
     expect(await redeliverNotification(ctx.db, boss, job, opts)).toBe(0);
     await ctx.db.update(taskRuns).set({ state: "waiting", waiting_reason: "question" });
     expect(await redeliverNotification(ctx.db, boss, job, opts)).toBe(1);
+    await emit("task_run.waiting", { task_run_id: run!.id, task_id, waiting_reason: "question" });
+    expect(adapter.sends).toHaveLength(2);
+    expect(await redeliverNotification(ctx.db, boss, job, opts)).toBe(0);
     await ctx.db.delete(notificationRules);
     expect(await redeliverNotification(ctx.db, boss, job, opts)).toBe(0);
-    expect(adapter.sends).toHaveLength(1);
+    expect(adapter.sends).toHaveLength(2);
+  });
+
+  test("is dropped when the connector works again or the permission was renewed", async () => {
+    await channelRule("C_LATE", { rate_limit_per_minute: 0 });
+    const connector = { connector_id: nextId(), connector_slug: "mail" };
+    await emit("connector.auth_failed", { ...connector, reason: "credential_rejected" });
+    await emit("task.grant_expiring", { grant_id: nextId(), task_id });
+    await ctx.db.update(notificationChannels).set({ rate_limit_per_minute: 60 });
+    await ctx.db.insert(events).values({
+      tenant_id: ctx.tenant_id,
+      channel: "execution.status",
+      type: "connector.oauth.callback_succeeded",
+      payload: connector,
+    });
+    expect(queued).toHaveLength(2);
+    for (const { job } of queued)
+      expect(await redeliverNotification(ctx.db, boss, job, opts)).toBe(0);
   });
 
   test("is given up after five later tries", () => {

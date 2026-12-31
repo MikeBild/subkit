@@ -29,10 +29,10 @@ import {
 import {
   attemptKey,
   filledBy,
+  filledValues,
   handoverDeclined,
   isStuck,
   latestPageStep,
-  openValues,
   pageWasOpened,
   resolveRef,
   sameElement,
@@ -420,7 +420,7 @@ export async function executeDeviceTool(
     element: resolved.element,
     page_origin: resolved.page_origin,
     app: resolved.app,
-    filled: openValues(steps),
+    filled: filledValues(steps),
     named_urls: covering.facts.urls,
   });
   const args = parseCommandArgs(

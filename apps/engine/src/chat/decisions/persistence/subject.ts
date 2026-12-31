@@ -1,13 +1,16 @@
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   conversationElicitations,
   type Executor,
+  events,
+  taskGrants,
   taskRuns,
   tasks,
   tenants,
   toolApprovals,
   users,
   withTenantScope,
+  workflowExecutionAuthorities,
   workflows,
 } from "../../../db/index.ts";
 import { isUuid } from "../../../utils/index.ts";
@@ -122,6 +125,12 @@ interface SubjectEvent {
   readonly payload?: Record<string, unknown> | null;
 }
 
+const CONNECTOR_STATES: readonly string[] = [
+  "connector.auth_failed",
+  "connector.health_changed",
+  "connector.oauth.callback_succeeded",
+];
+
 const TASK_RUN_STATES: Readonly<Record<string, string>> = {
   "task_run.waiting": "waiting",
   "task_run.result_ready": "result_ready",
@@ -156,7 +165,61 @@ export async function subjectName(db: Executor, event: SubjectEvent): Promise<st
   return workflow?.name ?? null;
 }
 
-export async function stillConcerns(db: Executor, event: SubjectEvent): Promise<boolean> {
+async function happenedAgain(
+  db: Executor,
+  event: SubjectEvent,
+  event_id: number,
+  key: string,
+  types: readonly string[],
+): Promise<boolean> {
+  const subject = stated(event, key);
+  if (!subject) return false;
+  const [newer] = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(
+      and(
+        eq(events.tenant_id, event.tenant_id),
+        gt(events.id, event_id),
+        inArray(events.type, [...types]),
+        sql`${events.payload}->>${key} = ${subject}`,
+      ),
+    )
+    .limit(1);
+  return newer !== undefined;
+}
+
+async function permissionStands(
+  db: Executor,
+  event: SubjectEvent,
+  table: typeof workflowExecutionAuthorities | typeof taskGrants,
+  id: string | null,
+): Promise<boolean> {
+  if (!id || !isUuid(id)) return true;
+  const [row] = await db
+    .select({ revoked_at: table.revoked_at })
+    .from(table)
+    .where(and(eq(table.tenant_id, event.tenant_id), eq(table.id, id)))
+    .limit(1);
+  return row !== undefined && row.revoked_at === null;
+}
+
+export async function stillConcerns(
+  db: Executor,
+  event: SubjectEvent,
+  event_id: number,
+): Promise<boolean> {
+  if (event.type === "workflow.approval_expiring")
+    return await permissionStands(
+      db,
+      event,
+      workflowExecutionAuthorities,
+      stated(event, "authority_id"),
+    );
+  if (event.type === "task.grant_expiring")
+    return await permissionStands(db, event, taskGrants, stated(event, "grant_id"));
+  if (CONNECTOR_STATES.includes(event.type))
+    return !(await happenedAgain(db, event, event_id, "connector_id", CONNECTOR_STATES));
   const state = TASK_RUN_STATES[event.type];
   const task_run_id = stated(event, "task_run_id");
   if (!state || !task_run_id) return true;
@@ -166,5 +229,6 @@ export async function stillConcerns(db: Executor, event: SubjectEvent): Promise<
     .where(and(eq(taskRuns.tenant_id, event.tenant_id), eq(taskRuns.id, task_run_id)))
     .limit(1);
   if (run?.state !== state) return false;
-  return state !== "waiting" || run.waiting_reason === event.payload?.waiting_reason;
+  if (state === "waiting" && run.waiting_reason !== event.payload?.waiting_reason) return false;
+  return !(await happenedAgain(db, event, event_id, "task_run_id", [event.type]));
 }

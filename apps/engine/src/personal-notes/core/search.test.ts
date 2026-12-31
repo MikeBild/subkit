@@ -88,6 +88,18 @@ describe("rankNotes", () => {
     expect(rankNotes(words, "Rec", 5)).toEqual([]);
   });
 
+  test("IT and US are names, it and us are filler words", () => {
+    expect(searchTokens("Works in IT for the US team")).toEqual([
+      "works",
+      "it",
+      "for",
+      "the",
+      "us",
+      "team",
+    ]);
+    expect(searchTokens("it told us")).toEqual(["told"]);
+  });
+
   test("a query without usable words finds nothing", () => {
     expect(rankNotes(notes, "an of", 5)).toEqual([]);
   });

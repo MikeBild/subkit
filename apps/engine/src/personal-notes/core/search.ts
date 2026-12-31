@@ -22,11 +22,16 @@ const SHORT_FILLERS: ReadonlySet<string> = new Set(
   ),
 );
 
+const ACRONYM = /(?<![\p{L}\p{N}])\p{Lu}{2}(?![\p{L}\p{N}])/gu;
+
 export function searchTokens(text: string): string[] {
-  const folded = normalizeForQuote(text);
-  const tokens = folded
+  const acronyms = new Set((text.match(ACRONYM) ?? []).map((word) => word.toLowerCase()));
+  const tokens = normalizeForQuote(text)
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((token) => token.length >= MIN_TOKEN_CHARS && !SHORT_FILLERS.has(token));
+    .filter(
+      (token) =>
+        token.length >= MIN_TOKEN_CHARS && (!SHORT_FILLERS.has(token) || acronyms.has(token)),
+    );
   return [...new Set(tokens)];
 }
 

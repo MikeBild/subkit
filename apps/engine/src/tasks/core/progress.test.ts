@@ -42,12 +42,12 @@ describe("taskPlaybookProgressMarks", () => {
 });
 
 describe("taskRunConnectorAccessFailed", () => {
-  const call = (connector_id: string, status: number) => ({
-    id: `${connector_id}-${status}`,
+  const call = (connector: string, status: number) => ({
+    id: `${connector}-${status}`,
     tool: "call_connector",
     outcome: "ok",
     status,
-    connector_id,
+    connector,
   });
   test.each([
     ["no call", [], false],

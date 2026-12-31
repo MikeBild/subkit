@@ -180,12 +180,16 @@ export function filledBy(
   return values.filter((value) => value.length > 0).map((value) => ({ field, value }));
 }
 
-export function openValues(steps: readonly DeviceStepRecord[]): FilledValue[] {
+export function filledValues(steps: readonly DeviceStepRecord[]): FilledValue[] {
   const settled = steps.findIndex(
     (step) =>
       step.completed === true || (step.tool.endsWith("_handover") && step.declined !== true),
   );
-  return (settled === -1 ? steps : steps.slice(0, settled)).flatMap((step) => step.filled ?? []);
+  return steps.flatMap((step, index) =>
+    settled !== -1 && index >= settled
+      ? (step.filled ?? []).map((entry) => ({ ...entry, settled: true }))
+      : (step.filled ?? []),
+  );
 }
 
 export function stepRecord(
