@@ -486,6 +486,102 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
     expect(await trayFileIds(key)).toHaveLength(10);
   });
 
+  async function waitingForLock() {
+    const result = await srv.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    return result.rows[0]?.n ?? 0;
+  }
+
+  async function expectStored(fileId: string, key: string) {
+    expect((await api("GET", `/v1/files/${fileId}`, undefined, key)).status).toBe(200);
+    const [row] = await srv.db
+      .select({ storage_uri: files.storage_uri })
+      .from(files)
+      .where(and(eq(files.tenant_id, srv.tenantId), eq(files.id, parseFileIdOrThrow(fileId))));
+    expect(await getObjectStore().head(storageKey(row!.storage_uri))).not.toBeNull();
+  }
+
+  test("a race for the last place never takes a colleague's confirmed upload away", async () => {
+    const key = await personWithTray("confirmed", 9);
+    const colleague = await newPerson();
+    let rival: Response | undefined;
+    let confirmed = "";
+    const res = await duringNext(
+      "put",
+      async () => {
+        rival = await api("POST", COMPOSER, upload("p.txt", "confirmed p"), key);
+        const own = await api(
+          "POST",
+          "/v1/files/inline",
+          upload("q.txt", "confirmed q"),
+          colleague,
+        );
+        expect(own.ok).toBe(true);
+        confirmed = ((await own.json()) as { id: string }).id;
+      },
+      () => api("POST", COMPOSER, upload("q.txt", "confirmed q"), key),
+    );
+    expect([res.status, rival!.status].sort()).toEqual([201, 409]);
+    await expectStored(confirmed, colleague);
+  });
+
+  test("a colleague with free places is served while the same content races for a last place", async () => {
+    const key = await personWithTray("served", 9);
+    const colleague = await personWithTray("served-colleague", 1);
+    const [held] = await trayFileIds(colleague);
+    const release = Promise.withResolvers<void>();
+    let rival: Response | undefined;
+    let served: Promise<Response> | undefined;
+    let blocker: Promise<void> | undefined;
+    const res = await duringNext(
+      "put",
+      async () => {
+        rival = await api("POST", COMPOSER, upload("p.txt", "served p"), key);
+        const blocking = Promise.withResolvers<void>();
+        blocker = srv.db.transaction(async (tx) => {
+          await tx
+            .select()
+            .from(chatComposerAttachments)
+            .where(eq(chatComposerAttachments.file_id, parseFileIdOrThrow(held!)))
+            .for("update");
+          blocking.resolve();
+          await release.promise;
+        });
+        await blocking.promise;
+        served = api("POST", COMPOSER, upload("q.txt", "served q"), colleague);
+        for (let attempt = 0; attempt < 500 && (await waitingForLock()) < 1; attempt++)
+          await Bun.sleep(10);
+      },
+      () => api("POST", COMPOSER, upload("q.txt", "served q"), key),
+    ).finally(() => release.resolve());
+    await blocker;
+    expect([res.status, rival!.status].sort()).toEqual([201, 409]);
+    const answer = await served!;
+    expect(answer.status).toBe(201);
+    await expectStored(((await answer.json()) as Staged).file.id, colleague);
+  });
+
+  test("colleagues who upload the contents of both rivals keep their files", async () => {
+    for (let round = 0; round < 6; round++) {
+      const key = await personWithTray(`both-${round}`, 9);
+      const [uploader, stager] = [await newPerson(), await newPerson()];
+      const contents = ["p", "q"].map((name) => upload(`${name}.txt`, `both ${name} ${round}`));
+      const [rivals, uploaded, staged] = await Promise.all([
+        Promise.all(contents.map((body) => api("POST", COMPOSER, body, key))),
+        Promise.all(contents.map((body) => api("POST", "/v1/files/inline", body, uploader))),
+        Promise.all(contents.map((body) => api("POST", COMPOSER, body, stager))),
+      ]);
+      expect(rivals.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(staged.map((res) => res.status)).toEqual([201, 201]);
+      for (const res of uploaded) {
+        expect(res.ok).toBe(true);
+        await expectStored(((await res.json()) as { id: string }).id, uploader);
+      }
+      expect(await trayFileIds(stager)).toHaveLength(2);
+    }
+  });
+
   test("losing the last place keeps a file another person took up meanwhile", async () => {
     const key = await personWithTray("shared", 9);
     const colleague = await newPerson();
