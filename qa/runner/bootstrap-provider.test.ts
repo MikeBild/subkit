@@ -101,7 +101,9 @@ function sharedSuiteUsesMock(journey: string): boolean {
     const pattern = arm.match(/^ {2}(qa\/\S+)\)$/m)?.[1];
     return pattern?.split("|").includes(journey);
   });
-  return mockBootstraps(`${journey}\n${branch ?? ""}`, "qa/task-budget", repository).length > 0;
+  return (
+    mockBootstraps(`${journey}\n${branch ?? ""}`, "qa/task-budget/run.sh", repository).length > 0
+  );
 }
 
 test("the shared launcher lists the suites named in bug #1784 as mock suites", () => {

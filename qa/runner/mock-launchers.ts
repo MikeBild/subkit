@@ -83,17 +83,43 @@ function mockModules(journey: string, tree: Tree): string[] {
   });
 }
 
-/** The mock-bootstrapping modules behind every journey these commands name. */
-export function mockBootstraps(shell: string, directory: string, tree: Tree): string[] {
+/** Whether a shell text sends the bootstrap request with the mock itself, for example with curl. */
+function sendsMockBootstrap(shell: string): boolean {
+  const text = shell.replace(/\\(?=["'])/g, "");
+  if (MOCK_BOOTSTRAP.test(text)) return true;
+  // The provider can come from a variable: `jq --arg provider mock '{llm_provider:$provider}'`.
+  const variable = text.match(/llm_provider["']?\s*:["'\s]*\$\{?(\w+)/)?.[1];
+  return variable !== undefined && new RegExp(`(?<!\\w)${variable}[\\s=]+["']?mock\\b`).test(text);
+}
+
+/**
+ * The files that bootstrap with the mock when the shell file `path` runs these commands: journeys,
+ * the file itself and its shell helpers. A helper that starts an engine is a launcher of its own.
+ */
+export function mockBootstraps(
+  shell: string,
+  path: string,
+  tree: Tree,
+  seen = new Set([path, LAUNCHER_LIBRARY]),
+): string[] {
+  const directory = posix.dirname(path);
   // The smoke script bootstraps with the mock only as `bootstrap <surface>` with a model.
   const lines = commandLines(shell).map((line) =>
     /smoke\.mjs\s+bootstrap(?!.*--without-model)/.test(line)
       ? line
       : line.replace(/\S*\bsmoke\.mjs/g, ""),
   );
-  return referencedFiles(lines.join("\n"), directory, tree, DRIVER).flatMap((journey) =>
-    mockModules(journey, tree),
-  );
+  const text = lines.join("\n");
+  const journeys = referencedFiles(text, directory, tree, DRIVER);
+  const helpers = referencedFiles(text, directory, tree, SHELL).filter((file) => !seen.has(file));
+  for (const helper of helpers) seen.add(helper);
+  return [
+    ...(sendsMockBootstrap(text) ? [path] : []),
+    ...journeys.flatMap((journey) => mockModules(journey, tree)),
+    ...helpers
+      .filter((helper) => !startsEngine(commandLines(tree.read(helper))))
+      .flatMap((helper) => mockBootstraps(tree.read(helper), helper, tree, seen)),
+  ];
 }
 
 /** Shows what `"${name[@]}"` can hold, from the assignments in the same launcher. */
@@ -115,6 +141,27 @@ function startsComposeEngine(command: string): boolean {
     (word, index) => !word.startsWith("-") && !OPTIONS_WITH_VALUE.has(words[index - 1] ?? ""),
   );
   return services.length === 0 || services.includes("engine");
+}
+
+/** `docker run` with the engine's master key or image, not another container. */
+function startsEngineContainer(command: string): boolean {
+  return /\bdocker run\b.*(?:\bMASTER_KEY\b|ENGINE_IMAGE|SUBKIT_IMAGE)/.test(command);
+}
+
+/** An engine process or container in production mode, which the release image sets by default. */
+function startsProductionEngine(command: string, lines: readonly string[]): boolean {
+  const mode = command.match(/(?<!\w)NODE_ENV=["']?(?:\$\{?(\w+)|(\w+))/);
+  if (!mode) return startsEngineContainer(command);
+  const [, variable, value] = mode;
+  if (variable === undefined) return value === "production";
+  return lines.some((line) => new RegExp(`(?<!\\w)${variable}=.*\\bproduction\\b`).test(line));
+}
+
+function startsEngine(lines: readonly string[]): boolean {
+  return lines.some(
+    (line) =>
+      startsProductionEngine(line, lines) || LIBRARY_START.test(line) || startsComposeEngine(line),
+  );
 }
 
 /** The engine environment that the launcher's own Compose files add. */
@@ -145,21 +192,23 @@ function shellStarts(path: string, tree: Tree): MockStart[] {
   const lines = launcherLines(path, tree);
   const shell = lines.join("\n");
   const directory = posix.dirname(path);
-  const bootstraps = mockBootstraps(shell, directory, tree);
+  const bootstraps = mockBootstraps(shell, path, tree);
   const exported = lines.some((line) => /^export\s/.test(line) && line.includes(OPT_IN));
   const overrides = composeEnvironment(referencedFiles(shell, directory, tree, COMPOSE_FILE), tree);
   // A local workspace is set up with its launch secret; such a journey only bootstraps elsewhere.
-  const setUpByLaunchSecret = bootstraps.every((file) =>
-    tree.read(file).includes("QA_LOCAL_LAUNCH"),
+  const setUpByLaunchSecret = bootstraps.every(
+    (file) => !SHELL.test(file) && tree.read(file).includes("QA_LOCAL_LAUNCH"),
   );
   return lines.flatMap((line): MockStart[] => {
     const command = expandArrays(line, lines);
     const start = (optsIn: boolean) => [{ launcher: path, command: line, optsIn }];
     const local = /DEPLOYMENT_MODE=local_workspace/.test(command);
     if (local && setUpByLaunchSecret) return [];
-    if (/NODE_ENV=production/.test(command)) {
+    if (startsProductionEngine(command, lines)) {
       const mock = bootstraps.length > 0 || /LLM_PROVIDER=mock\b/.test(command);
-      return mock ? start(command.includes(OPT_IN)) : [];
+      // An opt-in in front of `docker run` does not reach the container.
+      const environment = command.slice(Math.max(0, command.search(/\bdocker run\b/)));
+      return mock ? start(environment.includes(OPT_IN)) : [];
     }
     if (bootstraps.length === 0) return [];
     if (LIBRARY_START.test(command) && !command.includes("()"))
