@@ -17,11 +17,13 @@ export interface AppShellNavItem {
 
 export function AppRail({
   top,
+  bottom,
   items,
   active,
   onNavigate,
 }: {
   top?: ReactNode;
+  bottom?: ReactNode;
   items: readonly AppShellNavItem[];
   active: string | null;
   onNavigate(id: string): void;
@@ -77,6 +79,7 @@ export function AppRail({
           <ul className="flex flex-col gap-1.5">{quiet.map(button)}</ul>
         </>
       ) : null}
+      {bottom}
     </nav>
   );
 }

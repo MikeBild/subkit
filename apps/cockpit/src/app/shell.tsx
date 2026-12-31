@@ -18,6 +18,8 @@ import {
 import { RunOverlays } from "@/features/runs";
 import {
   BrandingAppearance,
+  BrandingAttribution,
+  BrandingSubtitle,
   BrandingWordmark,
   DesktopNotificationOffer,
   useDesktopNotificationSwitch,
@@ -79,7 +81,17 @@ function ShellRail({ items, active }: { items: NavigationItem[]; active: string 
     <AppRail
       items={railItems}
       active={active}
-      top={installationId() ? <BrandingWordmark /> : <WorkspaceSwitcher />}
+      top={
+        installationId() ? (
+          <BrandingWordmark />
+        ) : (
+          <>
+            <WorkspaceSwitcher />
+            <BrandingSubtitle />
+          </>
+        )
+      }
+      bottom={<BrandingAttribution />}
       onNavigate={(id) => {
         const item = items.find((entry) => entry.id === id);
         if (item) router.history.push(absolute(navigationTarget(item)));

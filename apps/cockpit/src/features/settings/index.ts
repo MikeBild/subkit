@@ -232,7 +232,12 @@ export { AiConnectionForm } from "./ui/ai-connection-setup";
 export { AiPage } from "./ui/ai-page";
 export { AiRoleRoutes } from "./ui/ai-role-routes";
 export type { BrandingDraftHandle } from "./ui/branding";
-export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/branding-mark";
+export {
+  BrandingAppearance,
+  BrandingAttribution,
+  BrandingSubtitle,
+  BrandingWordmark,
+} from "./ui/branding-mark";
 export { ModelCheckNotice } from "./ui/model-check-notice";
 export { NotificationSettings, useNotificationActions } from "./ui/notification-settings";
 export { PackageExportDialog, PackageImportDialog, usePackageActions } from "./ui/package-dialogs";
