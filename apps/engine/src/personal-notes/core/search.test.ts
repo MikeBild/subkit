@@ -13,8 +13,14 @@ function note(id: string, text: string, extra: Partial<SearchableNote> = {}): Se
 }
 
 describe("searchTokens", () => {
-  test("folds case, accents and punctuation and drops short words", () => {
-    expect(searchTokens("Ich mag CAFÉ au lait, café!")).toEqual(["ich", "mag", "cafe", "lait"]);
+  test("folds case, accents and punctuation and drops filler words", () => {
+    expect(searchTokens("Ich mag CAFÉ au lait, café!")).toEqual([
+      "ich",
+      "mag",
+      "cafe",
+      "au",
+      "lait",
+    ]);
   });
 
   test("an empty text has no tokens", () => {
@@ -68,6 +74,18 @@ describe("rankNotes", () => {
   test("the limit cuts the list and a negative limit returns nothing", () => {
     expect(rankNotes(notes, "invoices", 1)).toHaveLength(1);
     expect(rankNotes(notes, "invoices", -1)).toEqual([]);
+  });
+
+  test("two-letter names are found", () => {
+    const short = [note("tv", "The TV is in the meeting room"), note("hr", "HR is Dana")];
+    expect(rankNotes(short, "Wer ist HR?", 5).map((hit) => hit.note.id)).toEqual(["hr"]);
+    expect(rankNotes(short, "TV", 5).map((hit) => hit.note.id)).toEqual(["tv"]);
+  });
+
+  test("a longer word also finds what starts with it, after the exact word", () => {
+    const words = [note("a", "Rechnungen gehen freitags raus"), note("b", "Die Rechnung an Bob")];
+    expect(rankNotes(words, "Rechnung", 5).map((hit) => hit.note.id)).toEqual(["b", "a"]);
+    expect(rankNotes(words, "Rec", 5)).toEqual([]);
   });
 
   test("a query without usable words finds nothing", () => {

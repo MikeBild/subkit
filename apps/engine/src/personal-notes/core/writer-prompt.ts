@@ -1,3 +1,4 @@
+import { textHead } from "../../utils/storable-json.ts";
 import {
   MAX_EXPIRY_DAYS,
   MAX_NOTE_ABSTRACT_CHARS,
@@ -12,6 +13,16 @@ export const WRITER_MAX_MESSAGES = 40;
 export const WRITER_MAX_MESSAGE_CHARS = 2_000;
 export const WRITER_MAX_KNOWN_NOTES = 60;
 export const WRITER_MAX_HINT_CHARS = 200;
+
+const WRITER_GAP = "\n[…]\n";
+
+function headAndTail(text: string): string {
+  if (text.length <= WRITER_MAX_MESSAGE_CHARS) return text;
+  const half = (WRITER_MAX_MESSAGE_CHARS - WRITER_GAP.length) / 2;
+  const head = textHead(text, Math.ceil(half));
+  const tail = text.slice(-Math.floor(half));
+  return `${head}${WRITER_GAP}${/^[\uDC00-\uDFFF]/.test(tail) ? tail.slice(1) : tail}`;
+}
 
 export interface WriterMessage {
   readonly id: string;
@@ -32,7 +43,7 @@ export function buildWriterPrompt(input: {
 }): string {
   const messages = input.messages.slice(-WRITER_MAX_MESSAGES).map((message) => ({
     message_id: message.id,
-    text: message.text.slice(0, WRITER_MAX_MESSAGE_CHARS),
+    text: headAndTail(message.text),
   }));
   const known = input.known.slice(0, WRITER_MAX_KNOWN_NOTES);
   const hint = input.hint?.replace(/\s+/gu, " ").trim().slice(0, WRITER_MAX_HINT_CHARS);
