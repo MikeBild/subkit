@@ -1,4 +1,3 @@
-import type { ConversationReference } from "@/api/client";
 import { absolute, connectorHref, recordHref, runHref, workflowHref } from "@/app/links";
 import type { Translate } from "@/lib/i18n";
 import { formatRelativeTime } from "@/lib/i18n";
@@ -149,8 +148,6 @@ export function backgroundLabel(t: Translate, toolName: string, running: boolean
   if (label.kind === "background") return t(running ? label.words.active : label.words.past);
   return actionLabel(t, toolName);
 }
-
-export type RestoreComposer = (text: string, references: ConversationReference[]) => void;
 
 export interface AttachmentPreview {
   name: string;

@@ -49,7 +49,6 @@ export {
   NO_LIVE_REVIEWS,
   NO_SAVED_PREVIEWS,
   originLine,
-  type RestoreComposer,
   type StreamedDiff,
   textFromPart,
 } from "./labels";

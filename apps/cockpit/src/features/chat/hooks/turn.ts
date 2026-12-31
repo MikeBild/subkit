@@ -22,7 +22,6 @@ import { useI18n } from "@/lib/i18n-context";
 import { modelFailureCause } from "@/lib/model-failure";
 import { expectedFailureRemedy } from "@/lib/remedy";
 import {
-  addAttachments,
   createEmptyConversation,
   linkAttachment,
   messageWithAttachments,
@@ -34,7 +33,7 @@ import { reduceActivity, startActivity, type TurnActivity } from "../model/activ
 import type { ChatApprovalOptions } from "../model/approval";
 import type { ServerCard } from "../model/card-flow";
 import type { ChoiceAnswer } from "../model/choice";
-import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
+import { asStreamedDiff, type StreamedDiff } from "../model/labels";
 import { applyLiveCall, closeParagraph, type LiveCall, reduceLiveCall } from "../model/live-calls";
 import { nextSuggestionOf } from "../model/next-suggestion";
 import { openQuestionOf } from "../model/open-question";
@@ -54,9 +53,14 @@ import {
 } from "../model/session";
 import { type ClaimedFile, claimedAsPending } from "../model/tray-model";
 import { selectionFromPath, setChatPath } from "./chat-path";
+import type { ChatDraftStore } from "./drafts";
 import { COMPOSER_TRAY_KEY, claimComposerTray } from "./tray";
 
-type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[]; stopRequested?: boolean };
+type ClaimedChatOperation = ChatOperation & {
+  draft: string;
+  claimed?: ClaimedFile[];
+  stopRequested?: boolean;
+};
 
 export interface TurnCards {
   readonly received: (card: ServerCard) => void;
@@ -74,9 +78,7 @@ export function useChatTurn({
   activeId,
   detail,
   messages,
-  attachments,
-  setAttachments,
-  restoreComposer,
+  drafts,
   cards,
 }: {
   selection: ConversationSelection;
@@ -85,9 +87,7 @@ export function useChatTurn({
   activeId: string | null;
   detail: UseQueryResult<ConversationDetail, unknown>;
   messages: ConversationDetail["messages"];
-  attachments: PendingAttachment[];
-  setAttachments: React.Dispatch<React.SetStateAction<PendingAttachment[]>>;
-  restoreComposer: React.RefObject<RestoreComposer | null>;
+  drafts: ChatDraftStore;
   cards?: TurnCards;
 }) {
   const { t, locale } = useI18n();
@@ -115,33 +115,31 @@ export function useChatTurn({
   const ownsOperation = (operation: ClaimedChatOperation) =>
     ownsChatOperation(operationRef.current, operation, sessionRef.current);
   const beginOperation = (): ClaimedChatOperation => {
-    const operation = { session: sessionRef.current, startedId: null as string | null };
+    const operation = {
+      session: sessionRef.current,
+      startedId: null as string | null,
+      draft: drafts.state().view,
+    };
     operationRef.current = operation;
     setStartedId(null);
     return operation;
   };
-  const navigate = (navigation: ChatNavigation, beginsHere: boolean) => {
+  const navigate = (navigation: ChatNavigation, next: ConversationSelection, seed = "") => {
+    setSelection(next);
+    drafts.open(next, seed);
     sessionRef.current = nextSessionKey(sessionRef.current, navigation);
     setSessionKey(sessionRef.current);
     clearStream();
     setSecrets([]);
     setStartedId(null);
-    setStartedHere(beginsHere);
+    setStartedHere(next.kind === "new");
     setOptimistic(null);
   };
   useEffect(() => {
     const onPopState = () => {
       const prompt = chatSeedFromUrl(window.location.search).prompt;
-      const next = selectionFromPath(prompt);
-      setSelection(next);
-      sessionRef.current = nextSessionKey(sessionRef.current, "popstate");
-      setSessionKey(sessionRef.current);
-      clearStream();
-      setSecrets([]);
+      navigate("popstate", selectionFromPath(prompt), prompt);
       setSuggestion(null);
-      setStartedId(null);
-      setStartedHere(next.kind === "new");
-      setOptimistic(null);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -245,6 +243,7 @@ export function useChatTurn({
       let text = message;
       const rememberConversation = (id: string) => {
         operation.startedId = id;
+        drafts.bind(id, operation.draft);
         if (ownsOperation(operation)) {
           setStartedId(id);
           setChatPath(id, true);
@@ -315,6 +314,7 @@ export function useChatTurn({
       const askedInstead = result.pending_elicitation_id;
       if (typed && (!askedInstead || askedInstead === typed.id))
         cards?.typedElicitation(typed.id, typed.text);
+      drafts.bind(id, variables.operation.draft);
       const loaded = await loadTranscript(id);
       if (ownsOperation(variables.operation)) {
         setSelection({ kind: "existing", id });
@@ -381,8 +381,7 @@ export function useChatTurn({
       sentAt: new Date().toISOString(),
     };
     setOptimistic(pending);
-    const sentAttachments = attachments;
-    setAttachments([]);
+    const sentAttachments = drafts.takeForSend(operation.draft, trayIds);
     try {
       await send.mutateAsync({
         message,
@@ -394,52 +393,40 @@ export function useChatTurn({
       });
       return true;
     } catch {
-      if (!ownsOperation(operation)) return false;
-      try {
-        let openedId: string | null = null;
-        if (!targetId) {
-          await queryClient.invalidateQueries({ queryKey: ["conversations"] });
-          openedId = conversationOpenedByFailedSend({
-            startedId: operation.startedId,
-            knownIds: null,
-            sentAt: pending.sentAt,
-            listed: [],
-          });
-        }
-        const after = targetId
-          ? ((await detail.refetch()).data?.messages ?? null)
-          : openedId
-            ? ((
-                await queryClient
-                  .fetchQuery({
-                    queryKey: ["conversation", openedId],
-                    queryFn: () => getConversation(openedId ?? ""),
-                  })
-                  .catch(() => null)
-              )?.messages ?? null)
-            : null;
-        if (!ownsOperation(operation)) return false;
-        const recovery = recoverFailedSend({
-          activeId: targetId,
-          openedId,
-          optimistic: pending,
-          messagesAfter: after,
-        });
-        if (recovery.switchTo) {
-          setSelection({ kind: "existing", id: recovery.switchTo });
-          setChatPath(recovery.switchTo, true);
-          setSessionKey((key) => nextSessionKey(key, "firstSendSaved"));
-        }
-        if (!recovery.restoreComposer) return true;
-      } catch {}
-      if (!ownsOperation(operation)) return false;
-      setOptimistic(null);
-      restoreComposer.current?.(message, references);
-      setAttachments((current) =>
-        addAttachments(
-          addAttachments(sentAttachments, claimedAsPending(operation.claimed ?? [], pendingKey)),
-          current,
-        ),
+      const originId = targetId ?? operation.startedId;
+      if (!targetId)
+        await queryClient.invalidateQueries({ queryKey: ["conversations"] }).catch(() => undefined);
+      await loadTranscript(originId);
+      const recovery = recoverFailedSend({
+        activeId: targetId,
+        openedId: conversationOpenedByFailedSend({
+          startedId: operation.startedId,
+          knownIds: null,
+          sentAt: pending.sentAt,
+          listed: [],
+        }),
+        optimistic: pending,
+        messagesAfter:
+          queryClient.getQueryData<ConversationDetail>(["conversation", originId])?.messages ??
+          null,
+      });
+      if (recovery.switchTo && ownsOperation(operation)) {
+        setSelection({ kind: "existing", id: recovery.switchTo });
+        setChatPath(recovery.switchTo, true);
+      }
+      if (!recovery.restoreComposer) return true;
+      if (ownsOperation(operation)) setOptimistic(null);
+      drafts.restore(
+        { key: operation.draft, id: originId },
+        {
+          text: message,
+          references,
+          attachments: [
+            ...sentAttachments,
+            ...claimedAsPending(operation.claimed ?? [], pendingKey),
+          ],
+          trayIds: operation.claimed ? [] : [...trayIds],
+        },
       );
       return false;
     }
@@ -532,7 +519,13 @@ export function useChatTurn({
       } finally {
         if (decisionLock.current === variables.operation) decisionLock.current = null;
       }
-      if (!error && variables.followUp) void submitTurn(variables.followUp);
+      if (error || !variables.followUp) return;
+      if (variables.operation.session === sessionRef.current) void submitTurn(variables.followUp);
+      else
+        drafts.restore(
+          { key: variables.operation.draft, id: variables.conversationId },
+          { text: variables.followUp },
+        );
     },
   });
   const decidePending = decide.isPending && decide.variables?.operation.session === sessionKey;
