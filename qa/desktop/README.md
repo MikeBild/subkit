@@ -120,7 +120,8 @@ A readback key or Engine control set by the caller wins over the fixture's.
 
 A Desktop process that was just stopped can still be exiting when the next journey or phase starts.
 `run.py` therefore waits for it, bounded by `EXIT_WAIT_SECONDS` (20 s) and the run's deadline, before the
-journey's preflight, before every phase and after teardown. It never signals a process it did not start.
+journey's preflight, before every phase and after teardown. The wait itself never signals a process; what the
+runner ends is described in the next section.
 The preflight wait stops early enough that the minimum journey time (`MIN_JOURNEY_SECONDS`, 30 s) is left
 before the hard deadline, also when that deadline is the hosted auto-update journey's own (predecessor
 discovery caps it at the journey timeout).
@@ -131,6 +132,25 @@ process outside this phase is running”) with its PID. A wait before a phase co
 time: the driver gets only the time left after it, and a phase with less than 10 s left ends as
 `journey timeout before phase <n>`. Private vault receipts keep `exit_waits` and `existing_pids` (PIDs and
 seconds only); a blocked vault journey still publishes its blocked receipt.
+
+### Which Desktop process is the runner's own (#1791)
+
+`desktop_process.py` identifies a process by its ID, its executable path and its start time (`ps`). A process is a
+journey's own when the journey launched exactly that process, or when it runs from the bundle an update journey
+installed for itself and started after that installation. Every other Desktop process is foreign: it is never
+signalled and still blocks.
+
+- **Update restart.** After “Restart now” the updater starts the app again under a new process ID. The runner takes
+  that process over and records it in `update.restart` (`pid`, `started`, `version`, `codesign_ok`,
+  `journey_profile`). When it runs on the journey's profile, phase 1 reads the version and the settings from it.
+  When the updater started it without the profile argument, the runner quits it and phase 1 launches the updated
+  bundle on the journey's profile. Without a restart phase 1 launches the bundle as before.
+- **Teardown.** Every journey, also a failed one, first quits its own processes and then kills exactly those that
+  stay; the identity is read again before each signal. `teardown.ended` lists the processes that were ended by
+  their identity.
+- **Leftovers.** When a process of an earlier journey of the same run is still there, the next journey ends it
+  before its preflight, goes on, and names the journey it came from in `leftovers_ended` (`result.json`, the
+  summary and the step summary).
 
 Every `needs_browser` journey gets the same default-browser setup as the sign-in journeys before the app
 starts: the native driver makes Chrome (or the recorded Safari fallback) the default browser and a harmless
