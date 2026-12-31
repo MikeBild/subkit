@@ -689,7 +689,7 @@ export function WorkflowInvocation({
                 className={cn(
                   MODE_CARD,
                   "text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  !card.on && "opacity-70",
+                  !card.on && !warns && "opacity-70",
                 )}
                 data-testid={`workflow-invocation-tab-${mode}`}
               >
