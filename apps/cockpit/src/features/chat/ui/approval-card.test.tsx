@@ -218,9 +218,7 @@ test("a drafted text is shown in full, scrollable, with the reason and what was 
   expect(de).toContain("overflow-auto");
   expect(de).not.toContain("1.585 Zeichen");
   expect(de).not.toContain('data-testid="approval-binding-content"');
-  expect(de).toContain(
-    "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
-  );
+  expect(de).toContain(translate("de", "chat.policy.ask.added"));
   expect(de).toContain(">https://example.com/q3</code>");
   const en = render(drafted, "en");
   expect(en).toContain("Full text");
@@ -292,7 +290,7 @@ test("a device step says why it asks, without internal codes", () => {
   expect(render(onDevice, "en")).not.toContain("approval-ask-reason");
   const added = { reason: "value_not_given", detail: "adds the address ben@example.com" };
   const stranger = render({ ...onDevice, deviceAsk: added }, "de");
-  expect(stranger).toContain(translate("de", "chat.policy.ask.recipient"));
+  expect(stranger).toContain(translate("de", "chat.policy.ask.added"));
   expect(stranger).toContain(">ben@example.com</code>");
 });
 

@@ -7,6 +7,7 @@ import {
   ASK_REASON_KEYS,
   actionFacts,
   actionLine,
+  addedValue,
   approvalBinding,
   askReasonKey,
   FULL_CONTENT_CAP,
@@ -84,6 +85,26 @@ describe("why an action asked", () => {
     expect(askReasonKey("something_new")).toBe("chat.policy.ask.unclear");
     expect(askReasonKey(null)).toBeNull();
     expect(de("chat.policy.ask.recipient")).toBe("Du hast diesen Empfänger nicht genannt.");
+  });
+});
+
+describe("what the person did not write", () => {
+  test("is shown, whatever kind it is", () => {
+    for (const [detail, value] of [
+      ["adds the link https://example.com/q3", "https://example.com/q3"],
+      ["adds the address ben@example.com", "ben@example.com"],
+      ["adds the number 1.500", "1.500"],
+      ["adds @ben", "@ben"],
+      ['adds "never"', '"never"'],
+      ["adds words the person did not write: offer, deadline", "offer, deadline"],
+      ["the text is longer than what the person wrote", null],
+    ] as const) {
+      expect(addedValue("value_not_given", detail)).toBe(value);
+      expect(askReasonKey("content_not_given", detail)).toBe(
+        value ? "chat.policy.ask.added" : "chat.policy.ask.content",
+      );
+    }
+    expect(addedValue("header_not_requested", "adds the Bcc header")).toBeNull();
   });
 });
 

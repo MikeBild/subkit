@@ -289,6 +289,7 @@ async function driveTurn(
           answer_actor: MODEL_RELAYED_ANSWER,
           locale: task.locale,
           surface: "web",
+          outage_retried: true,
           turn_abort_ctrl: ctrl,
         },
         db,

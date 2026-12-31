@@ -286,6 +286,7 @@ export const setupEn = {
   "chat.policy.ask.pasted": "The request stands in pasted or quoted text, not in your own words.",
   "chat.policy.ask.content":
     "The text is not yours and you have not seen it as a draft yet. Read it before it goes out.",
+  "chat.policy.ask.added": "You did not mention this:",
   "chat.policy.ask.header": "The action sets a request header you did not ask for.",
   "chat.policy.ask.session":
     "Only you, signed in in the browser, can let an action run without this question.",
@@ -603,6 +604,7 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
     "Der Auftrag steht in eingefügtem oder zitiertem Text, nicht in deinen eigenen Worten.",
   "chat.policy.ask.content":
     "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
+  "chat.policy.ask.added": "Das hast du nicht genannt:",
   "chat.policy.ask.header": "Die Aktion setzt einen Request-Header, den du nicht verlangt hast.",
   "chat.policy.ask.session":
     "Nur du selbst, im Browser angemeldet, kannst eine Aktion ohne diese Frage laufen lassen.",

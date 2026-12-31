@@ -106,7 +106,7 @@ export function AskReason({
   const { t } = useI18n();
   const key = askReasonKey(reason, detail);
   if (!key) return null;
-  const added = addedValue(detail);
+  const added = addedValue(reason, detail);
   return (
     <p className="flex items-start gap-2 text-sm">
       <MessageCircleQuestion

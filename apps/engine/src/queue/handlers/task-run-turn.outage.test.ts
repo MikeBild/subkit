@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { conversationToolCalls } from "../../db/schema/index.ts";
+import { eq } from "drizzle-orm";
+import { conversations, conversationToolCalls } from "../../db/schema/index.ts";
 import { LlmProviderError } from "../../llm/errors.ts";
 import { advanceTaskRun } from "../../tasks/run-driver.ts";
 import { enqueueTaskRunTurn } from "./task-run-turn.ts";
@@ -29,7 +30,8 @@ describe("a run whose AI provider is down", () => {
   test("a short provider outage sleeps with growing gaps and gives up after five more tries", async () => {
     const { w, run } = await freshRun();
     const outage = {
-      runTurn: async () => {
+      runTurn: async (turn: { outage_retried?: boolean }) => {
+        expect(turn.outage_retried).toBe(true);
         throw new LlmProviderError("other", "bad gateway", { upstream_status: 502 });
       },
     };
@@ -51,6 +53,11 @@ describe("a run whose AI provider is down", () => {
     expect(gaps).toEqual([1, 5, 15, 30, 60]);
     expect(await workQueuedTurn(outage)).toBe(true);
     expect(await runRow(w, run.id)).toMatchObject({ state: "failed", failure_code: "turn_failed" });
+    const [conversation] = await db
+      .select({ error: conversations.last_turn_error })
+      .from(conversations)
+      .where(eq(conversations.id, run.conversation_id));
+    expect(conversation?.error).toMatchObject({ code: "llm_provider_unavailable" });
   }, 180_000);
 
   test("an outage after a write is not continued on its own, after a read it is", async () => {
