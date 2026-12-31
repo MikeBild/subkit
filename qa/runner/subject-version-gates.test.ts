@@ -11,6 +11,7 @@ import { mainTag, pinFile, type Subject } from "./core/subject.ts";
 const repo = join(import.meta.dir, "../..");
 const version = "14.18.6";
 const kinds = ["main", "release"] as const;
+const otherVersion = "14.18.7";
 
 const scratch: string[] = [];
 afterEach(async () => {
@@ -22,11 +23,11 @@ async function directory() {
   return root;
 }
 
-const subjectOf = (kind: Subject["kind"], assetsDir: string): Subject => {
+const subjectOf = (kind: Subject["kind"], assetsDir: string, tagged = version): Subject => {
   const commit = "2936391fee47".padEnd(40, "0");
   return {
     kind,
-    tag: kind === "main" ? mainTag(version, commit) : `v${version}`,
+    tag: kind === "main" ? mainTag(tagged, commit) : `v${tagged}`,
     version,
     commit,
     engineImage: `fixture:${version}`,
@@ -36,8 +37,8 @@ const subjectOf = (kind: Subject["kind"], assetsDir: string): Subject => {
   };
 };
 
-/** The environment the runner hands to a suite for this subject. */
-async function subjectEnv(kind: Subject["kind"], root: string) {
+/** The environment the runner hands to a suite; the tag may name another version than the metadata. */
+async function subjectEnv(kind: Subject["kind"], root: string, tagged = version) {
   await mkdir(join(root, "qa/coverage"), { recursive: true });
   for (const name of [
     "engine_linux_x64",
@@ -47,7 +48,11 @@ async function subjectEnv(kind: Subject["kind"], root: string) {
   ]) {
     await writeFile(join(root, name), "fixture");
   }
-  const selected = await installSubject(root, subjectOf(kind, root), join(root, "subject.json"));
+  const selected = await installSubject(
+    root,
+    subjectOf(kind, root, tagged),
+    join(root, "subject.json"),
+  );
   return { ...selected, PATH: process.env.PATH ?? "", HOME: root, QA_RUNTIME: root };
 }
 
@@ -63,8 +68,13 @@ async function fakeCli(path: string, reported: string) {
 /** The version gates as they stand in the wrappers; the lines run unchanged. */
 const line = (pattern: RegExp) => (source: string) =>
   source.split("\n").filter((text) => pattern.test(text));
-const cliGate = line(/^(\[\[|test|bash) .*--version\)/);
-const engineGate = line(/^\[\[ \$engine_version == /);
+const subjectVersion = /^(?:subject_)?version=|^python3 qa\/lib\/subject_version\.py/;
+const cliGate = line(
+  new RegExp(
+    `${subjectVersion.source}|^(\\[\\[|test|bash) .*--version\\)|^cli_version=|^\\[\\[ \\$cli_version == `,
+  ),
+);
+const engineGate = line(new RegExp(`${subjectVersion.source}|^\\[\\[ \\$engine_version == `));
 const providerGate = (source: string) => [
   source.slice(
     source.indexOf("read -r release_tag release_version"),
@@ -90,6 +100,14 @@ const wrappers: [string, (source: string) => string[]][] = [
   ["qa/exploratory/recipes-linear/run.sh", engineGate],
   ["qa/exploratory/recipes-tickets/run.sh", cliGate],
   ["qa/exploratory/recipes-tickets/run.sh", engineGate],
+  ...["audit-incident", "recipes-hubspot", "recipes-stripe", "setup-pair-policy"].flatMap(
+    (name): [string, (source: string) => string[]][] => [
+      [`qa/exploratory/${name}/run.sh`, cliGate],
+      [`qa/exploratory/${name}/run.sh`, engineGate],
+    ],
+  ),
+  ["qa/exploratory/branding/run.sh", cliGate],
+  ["qa/exploratory/recipes-communications/run.sh", cliGate],
   ["qa/airtable/run.sh", providerGate],
   ["qa/intercom/run.sh", providerGate],
   ["qa/notion/run.sh", providerGate],
@@ -110,17 +128,32 @@ async function gateExit(
   gate: (source: string) => string[],
   kind: Subject["kind"],
   reported: string,
+  tagged = version,
 ) {
   const root = await directory();
-  const env = await subjectEnv(kind, root);
+  const env = await subjectEnv(kind, root, tagged);
   await fakeCli(join(root, "subkit"), reported);
+  await fakeCli(join(root, "subkit-linux-x64"), reported);
   await writeFile(join(root, "health.json"), JSON.stringify({ version: reported }));
   const lines = gate(await readFile(join(repo, script), "utf8"));
   expect(lines.length).toBeGreaterThan(0);
-  const body = ["set -euo pipefail", `engine_version="subkit ${reported}"`, "label=gate", ...lines];
+  const body = [
+    "set -euo pipefail",
+    "fail() { exit 1; }",
+    `engine_version="subkit ${reported}"`,
+    "label=gate",
+    ...lines,
+  ];
   const child = Bun.spawn(["bash", "-c", body.join("\n")], {
     cwd: repo,
-    env: { ...env, output: root, SUBKIT_CLI: join(root, "subkit"), QA_CLI: join(root, "subkit") },
+    env: {
+      ...env,
+      output: root,
+      run_dir: root,
+      SUBKIT_CLI: join(root, "subkit"),
+      QA_CLI: join(root, "subkit"),
+      QA_RELEASE_CLI: join(root, "subkit"),
+    },
     stdout: "ignore",
     stderr: "ignore",
   });
@@ -134,19 +167,19 @@ describe("bug #1645: version gates of the shell wrappers", () => {
         expect(await gateExit(script, gate, kind, version)).toBe(0);
         expect(await gateExit(script, gate, kind, "14.18.5")).not.toBe(0);
       });
+
+      test(`${script} ${gateNames.get(gate)} gate refuses a ${kind} tag that contradicts the version`, async () => {
+        for (const reported of [version, otherVersion])
+          expect(await gateExit(script, gate, kind, reported, otherVersion)).not.toBe(0);
+      });
     }
   }
 });
 
 /** Runs a journey against an engine that reports this version and returns the paths it called. */
-async function run(
-  command: string[],
-  kind: Subject["kind"],
-  reported: string,
-  extra: Record<string, string> = {},
-) {
+async function run(command: string[], kind: Subject["kind"], reported: string, tagged = version) {
   const root = await directory();
-  const env = await subjectEnv(kind, root);
+  const env = await subjectEnv(kind, root, tagged);
   await mkdir(join(root, "evidence"));
   await fakeCli(join(root, "subkit-linux-x64"), reported);
   await writeFile(join(root, "pexpect.py"), "");
@@ -184,7 +217,6 @@ async function run(
         QA_FIRST_BOOTSTRAP: "synthetic",
         SUBKIT_BOOTSTRAP_KEY: "synthetic",
         SUBKIT_API_KEY: "synthetic",
-        ...extra,
       },
       stdout: "ignore",
       stderr: "ignore",
@@ -224,7 +256,75 @@ describe("bug #1645: version gates of the CLI and Python journeys", () => {
       expect((await run(command, kind, version)).paths.length).toBeGreaterThan(0);
       expect((await run(command, kind, "14.18.5")).paths).toEqual([]);
     });
+
+    test(`the CLI and Python journeys refuse a ${kind} tag that contradicts the version`, async () => {
+      const refused = (command: string[]) => run(command, kind, version, otherVersion);
+      const support = await refused(["python3", "qa/exploratory/cli-support/journey.py"]);
+      expect(support.calls).not.toContain("--help");
+      const profiles = await refused([
+        "python3",
+        "qa/exploratory/cli-profile-workspaces/journey.py",
+      ]);
+      expect(profiles.paths).not.toContain("/v1/bootstrap/complete");
+      const admin = await refused(["node", "qa/exploratory/cli-admin/journey.mjs"]);
+      expect(admin.paths.filter((path) => path !== "/v1/bootstrap/complete")).toEqual([]);
+      const intake = await refused(["node", "qa/exploratory/intake-cli-recovery/journey.mjs"]);
+      expect(intake.paths).toEqual([]);
+    });
   }
+});
+
+describe("bug #1645: qa/lib/subject_version.py", () => {
+  const main = `v${version}-main.2936391fee47`;
+  const resolve = async (env: Record<string, string>) => {
+    const child = Bun.spawn(["python3", "qa/lib/subject_version.py"], {
+      cwd: repo,
+      env: { PATH: process.env.PATH ?? "", ...env },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [out, error] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return (await child.exited) === 0 ? out.trim() : error.trim();
+  };
+
+  test("prints the version named next to a release tag or a main tag", async () => {
+    for (const tag of [`v${version}`, main]) {
+      expect(await resolve({ QA_RELEASE_TAG: tag, QA_VERSION: version })).toBe(version);
+      expect(await resolve({ QA_RELEASE: JSON.stringify({ tag, version }) })).toBe(version);
+    }
+  });
+
+  test("reads only a published release without version metadata from its tag", async () => {
+    expect(await resolve({ QA_RELEASE_TAG: "v12.1.6", QA_RELEASE: "" })).toBe("12.1.6");
+    expect(await resolve({ QA_RELEASE_TAG: main })).toContain("names no engine version");
+    expect(await resolve({ QA_VERSION: version })).toContain("names no tag");
+  });
+
+  test("refuses a tag that does not belong to the version", async () => {
+    for (const tag of [
+      "v14.18.7",
+      "v14.18.7-main.2936391fee47",
+      `v${version}0`,
+      `v${version}-main.2936391`,
+      `v${version}-main.not-a-commit`,
+      `v${version}-rc.1`,
+      version,
+    ]) {
+      expect(await resolve({ QA_RELEASE_TAG: tag, QA_VERSION: version })).toContain(
+        "does not match",
+      );
+    }
+  });
+
+  test("refuses metadata that disagrees with the environment", async () => {
+    const env = { QA_RELEASE_TAG: `v${version}`, QA_VERSION: version };
+    for (const release of [{ tag: "v14.18.7" }, { version: "14.18.7" }]) {
+      expect(await resolve({ ...env, QA_RELEASE: JSON.stringify(release) })).toContain("disagree");
+    }
+  });
 });
 
 describe("bug #1645: PIN.version", () => {
@@ -263,6 +363,7 @@ const PUBLISHED_ONLY = new Set([
   "qa/exploratory/release-distribution-contract/journey.mjs",
   "qa/exploratory/subject-version.mjs",
   "qa/lib/staged_engine.py",
+  "qa/lib/subject_version.py",
   "qa/release-pin.mjs",
   "qa/release.py",
 ]);
@@ -270,17 +371,14 @@ const PUBLISHED_ONLY = new Set([
 test("bug #1645: no other harness derives the version from the subject tag", async () => {
   const derived =
     /(?:release|tag|TAG)\)?(?:\.slice\(1\)|\.replace\(\/\^v\/|\.removeprefix\(["']v["']\)|#v\})|\?\? ''\)\.replace\(\/\^v\/|["']tag["']\]\.removeprefix/;
-  // A version from the runner may fall back to the tag of a published release.
-  const fallback = /QA_VERSION(?::-|["']\) or )|["']version["']\) or /;
   const found = new Set<string>();
   for await (const path of new Bun.Glob("qa/**/*.{mjs,ts,sh,py}").scan({ cwd: repo })) {
     if (path.includes("node_modules/") || /[._]test\.|\/test_/.test(path)) continue;
     const source = await readFile(join(repo, path), "utf8");
-    if (source.split("\n").some((text) => derived.test(text) && !fallback.test(text)))
-      found.add(path);
+    if (source.split("\n").some((text) => derived.test(text))) found.add(path);
   }
   expect(
     [...found].filter((path) => !PUBLISHED_ONLY.has(path)).sort(),
-    "Compare with QA_VERSION: subjectEngineVersion() in qa/exploratory/subject-version.mjs, or qa/lib/cli-subject-version.sh",
+    "A tag and QA_VERSION may disagree. Use subjectEngineVersion() in qa/exploratory/subject-version.mjs or qa/lib/subject_version.py",
   ).toEqual([]);
 });
