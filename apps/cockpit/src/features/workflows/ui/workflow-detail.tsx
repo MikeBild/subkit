@@ -546,7 +546,7 @@ export function WorkflowDetailRoute({
           scheduled={workflow.effective_trigger?.kind === "schedule"}
         />
       ) : null}
-      {canWrite ? (
+      {canWrite || permissions.includes("inbound_hook:read") ? (
         <div id={workflowSectionAnchor("use")} className="min-w-0 scroll-mt-4">
           <Section label={t("workflowPage.tab.use")} testId="workflow-detail-use">
             <WorkflowInvocation

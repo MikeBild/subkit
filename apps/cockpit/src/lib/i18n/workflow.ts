@@ -30,6 +30,16 @@ export const workflowEn = {
   "workflowUse.noKey": "You have no API key yet.",
   "workflowUse.hook.signed": "Each call is checked by its signature.",
   "workflowUse.hook.unsigned": "Calls are not signed; anyone with the address can start it.",
+  "webhookSecret.missing": "Signing secret missing",
+  "webhookSecret.missingLine":
+    "The signing secret is still missing. Until it is set, SubKit refuses every signed call.",
+  "webhookSecret.askEditor": "A person who may edit webhooks can set it here.",
+  "webhookSecret.set": "Set signing secret",
+  "webhookSecret.help":
+    "The other system shows this secret in its webhook settings. A new secret replaces the previous one at once.",
+  "webhookSecret.empty": "Enter the signing secret.",
+  "webhookSecret.saved": "Signing secret saved",
+  "webhookSecret.failed": "The signing secret could not be saved",
   "workflowUse.youMayStart": "You may start this workflow.",
   "workflowUse.youMayStartAwaitingApproval":
     "You may start this workflow. Live runs start only after it is approved.",
@@ -443,6 +453,16 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "workflowUse.hook.signed": "Jeder Aufruf wird an seiner Signatur geprüft.",
   "workflowUse.hook.unsigned":
     "Aufrufe sind nicht signiert; wer die Adresse kennt, kann ihn starten.",
+  "webhookSecret.missing": "Signaturschlüssel fehlt",
+  "webhookSecret.missingLine":
+    "Der Signaturschlüssel fehlt noch. Bis er gesetzt ist, lehnt SubKit jeden signierten Aufruf ab.",
+  "webhookSecret.askEditor": "Wer Webhooks bearbeiten darf, kann ihn hier setzen.",
+  "webhookSecret.set": "Signaturschlüssel setzen",
+  "webhookSecret.help":
+    "Das andere System zeigt diesen Schlüssel in seinen Webhook-Einstellungen. Ein neuer Schlüssel ersetzt den bisherigen sofort.",
+  "webhookSecret.empty": "Gib den Signaturschlüssel ein.",
+  "webhookSecret.saved": "Signaturschlüssel gespeichert",
+  "webhookSecret.failed": "Der Signaturschlüssel ließ sich nicht speichern",
   "workflowUse.youMayStart": "Du darfst diesen Workflow starten.",
   "workflowUse.youMayStartAwaitingApproval":
     "Du darfst diesen Workflow starten. Echte Runs laufen erst nach seiner Freigabe.",

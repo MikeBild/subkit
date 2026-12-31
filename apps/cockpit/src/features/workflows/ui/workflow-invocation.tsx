@@ -55,6 +55,7 @@ import {
 } from "@/features/workflows/model/workflow-invocation";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { WebhookSecret } from "./webhook-secret";
 import { WorkflowScheduleSection } from "./workflow-schedule";
 
 type Environment = "dev" | "prod";
@@ -287,6 +288,7 @@ function signingSentence(hook: InvocationHook, t: ReturnType<typeof useI18n>["t"
 
 function WebhookMode({ invocation }: { invocation: Invocation }) {
   const { t } = useI18n();
+  const { permissions } = useSession();
   const hooks = invocation.hooks ?? [];
   const approved = liveRunAllowed(invocation);
   return (
@@ -322,6 +324,15 @@ function WebhookMode({ invocation }: { invocation: Invocation }) {
           <p className={line}>
             {t(hook.signed ? "workflowUse.hook.signed" : "workflowUse.hook.unsigned")}
           </p>
+          {hook.signed ? (
+            <WebhookSecret
+              hookId={hook.id}
+              workflowId={invocation.workflow_id}
+              missing={hook.secret_missing}
+              canSet={permissions.includes("inbound_hook:write")}
+              testId={`webhook-secret-${index}`}
+            />
+          ) : null}
         </div>
       ))}
       {invocation.base_url === null ? <p className={line}>{t("invocation.noAddress")}</p> : null}
@@ -637,6 +648,7 @@ export function WorkflowInvocation({
   const schedule = invocation.schedules?.[0] ?? null;
   const hooks = invocation.hooks ?? [];
   const approved = liveRunAllowed(invocation);
+  const secretMissing = hooks.some((hook) => hook.secret_missing);
   const channel = (mode: InvocationMode): { line: string; on: boolean; state: ChannelState } => {
     const of = (line: string, enabled: boolean) => {
       const state = channelState(enabled, approved);
@@ -650,7 +662,7 @@ export function WorkflowInvocation({
       case "webhook":
         return hooks.length > 0
           ? of(
-              t("workflowUse.card.webhook"),
+              t(secretMissing ? "webhookSecret.missing" : "workflowUse.card.webhook"),
               hooks.some((hook) => hook.state === "active"),
             )
           : of(t("workflowUse.card.noWebhook"), false);
@@ -668,6 +680,7 @@ export function WorkflowInvocation({
         {modes.map((mode) => {
           const Icon = CHANNEL_ICONS[mode];
           const card = channel(mode);
+          const warns = mode === "webhook" && secretMissing;
           return (
             <li key={mode} className="flex">
               <button
@@ -691,11 +704,18 @@ export function WorkflowInvocation({
                 </IconTile>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{t(CHANNEL_TITLES[mode])}</span>
-                  <span className="block text-xs text-muted-foreground">{card.line}</span>
+                  <span
+                    className={cn(
+                      "block text-xs",
+                      warns ? "font-medium text-warning-ink" : "text-muted-foreground",
+                    )}
+                  >
+                    {card.line}
+                  </span>
                 </span>
                 <StatusBadge
                   state={card.on ? "active" : "inactive"}
-                  {...(card.state === "waiting" ? { tone: "warn" as const } : {})}
+                  {...(card.state === "waiting" || warns ? { tone: "warn" as const } : {})}
                   label={t(CHANNEL_STATE_LABELS[card.state])}
                 />
               </button>
