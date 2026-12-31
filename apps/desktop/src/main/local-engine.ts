@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -514,9 +514,22 @@ export class LocalEngine {
       { mode: 0o600 },
     );
     const existing = await readdir(this.options.layout.backups);
-    for (const stale of backupsToPrune(existing))
+    const beforeUpgrade = await this.firstUpdateBackup(existing);
+    for (const stale of backupsToPrune(existing.filter((entry) => entry !== beforeUpgrade)))
       await rm(join(this.options.layout.backups, stale), { recursive: true, force: true });
     return name;
+  }
+
+  private async firstUpdateBackup(names: readonly string[]): Promise<string | null> {
+    for (const name of names.filter((entry) => entry.endsWith("-update")).sort()) {
+      try {
+        const facts: unknown = JSON.parse(
+          await readFile(join(this.options.layout.backups, name, "backup.json"), "utf8"),
+        );
+        if (isJsonObject(facts) && facts.app_version === this.options.appVersion) return name;
+      } catch {}
+    }
+    return null;
   }
 
   async restore(name: string): Promise<LocalEngineSession | null> {

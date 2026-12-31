@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { endedOwners } from "../shared/note-outbox.ts";
 import { type StoreData, signOutProfile, upsertProfile } from "../shared/profiles.ts";
 import { appLog } from "./app-log.ts";
 import { JsonFile, ProfileStore } from "./store.ts";
@@ -28,7 +29,7 @@ test("bug #1621: every profile change is announced, so notes of a sign-out can b
     (error) => {
       throw error;
     },
-    (data) => seen.push(data),
+    (_before, after) => seen.push(after),
   );
   store.load();
   store.update((data) =>
@@ -115,14 +116,14 @@ describe("profiles that did not load cleanly", () => {
     upsertProfile(data, "https://test.invalid", { installationId: "a", cockpitPath: "/a" });
   const open = (path: string) => {
     const errors: unknown[] = [];
-    const announced: StoreData[] = [];
+    const ended: string[] = [];
     const store = new ProfileStore(
       path,
       (error) => errors.push(error),
-      (data) => announced.push(data),
+      (before, after) => ended.push(...endedOwners(before, after)),
     );
     store.load();
-    return { store, errors, announced };
+    return { store, errors, ended };
   };
 
   test("unreadable profiles stay on disk while the app works in memory", () => {
@@ -130,12 +131,12 @@ describe("profiles that did not load cleanly", () => {
     dirs.push(dir);
     const path = join(dir, "profiles.json");
     mkdirSync(path);
-    const { store, errors, announced } = open(path);
+    const { store, errors, ended } = open(path);
     store.update(change);
     expect(store.data.profiles).toHaveLength(1);
     expect(String(errors[0])).toContain("local_file_unreadable");
     expect(statSync(path).isDirectory()).toBe(true);
-    expect(announced).toEqual([]);
+    expect(ended).toEqual([]);
   });
 
   test("corrupt profiles are kept as a copy and do not discard the notes of earlier sign-ins", () => {
@@ -143,11 +144,16 @@ describe("profiles that did not load cleanly", () => {
     dirs.push(dir);
     const path = join(dir, "profiles.json");
     writeFileSync(path, '{"version":1,"profiles":[');
-    const { store, errors, announced } = open(path);
+    const { store, errors, ended } = open(path);
     store.update(change);
     expect(errors).toEqual([]);
-    expect(announced).toEqual([]);
+    expect(ended).toEqual([]);
     expect(readdirSync(dir).filter((name) => name.includes(".kept-"))).toHaveLength(1);
-    expect(open(path).store.data.profiles).toHaveLength(1);
+    const next = open(path);
+    expect(next.store.data.profiles).toHaveLength(1);
+    next.store.update((data) => data);
+    expect(next.ended).toEqual([]);
+    next.store.update((data) => signOutProfile(data, data.profiles[0]?.id ?? ""));
+    expect(next.ended).toHaveLength(1);
   });
 });

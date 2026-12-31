@@ -18,8 +18,13 @@ export function signedInOwners(data: StoreData): string[] {
   return data.profiles.flatMap((profile) => outboxOwner(profile) ?? []);
 }
 
-export function keepOwners(outbox: Outbox, owners: readonly string[]): Outbox {
-  const kept = outbox.filter((entry) => owners.includes(entry.owner));
+export function endedOwners(before: StoreData, after: StoreData): string[] {
+  const signedIn = signedInOwners(after);
+  return signedInOwners(before).filter((owner) => !signedIn.includes(owner));
+}
+
+export function dropOwners(outbox: Outbox, owners: readonly string[]): Outbox {
+  const kept = outbox.filter((entry) => !owners.includes(entry.owner));
   return kept.length === outbox.length ? outbox : kept;
 }
 

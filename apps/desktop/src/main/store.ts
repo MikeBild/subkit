@@ -140,7 +140,7 @@ export class ProfileStore {
   constructor(
     path: string,
     private readonly onError: (error: unknown) => void,
-    private readonly onChange: (data: StoreData) => void = () => {},
+    private readonly onChange: (before: StoreData, after: StoreData) => void = () => {},
   ) {
     this.file = new JsonFile(path, (value) => isJsonObject(value) && Array.isArray(value.profiles));
   }
@@ -154,8 +154,9 @@ export class ProfileStore {
   }
 
   update(change: (data: StoreData) => StoreData, urgent = true): void {
-    this.current = change(this.current);
-    if (this.file.status === "ok" || this.file.status === "missing") this.onChange(this.current);
+    const before = this.current;
+    this.current = change(before);
+    this.onChange(before, this.current);
     if (urgent) {
       this.flush();
       return;

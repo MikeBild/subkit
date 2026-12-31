@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SQL } from "bun";
@@ -295,6 +295,19 @@ describe.skipIf(process.platform === "win32")("start with existing data", () => 
     expect(runtime.calls()).toEqual(["postgres", "pg_dump", "engine"]);
     expect((await stat(layout.state)).isDirectory()).toBe(true);
   }, 30_000);
+
+  test("trying a failed upgrade again keeps the backup from before the first try", async () => {
+    const { runtime, engine, layout } = await setup('{"engine_version":"14.20.0","port":null}');
+    runtime.fail("engine");
+    const kept: string[][] = [];
+    for (let round = 0; round < 5; round++) {
+      await expect(engine.start()).rejects.toThrow();
+      kept.push((await readdir(layout.backups)).sort());
+      await Bun.sleep(1_050);
+    }
+    expect(kept.at(-1)?.[0]).toBe(kept[0]?.[0] ?? "");
+    expect(kept.at(-1)).toHaveLength(4);
+  }, 60_000);
 
   test("a failed backup never reaches the engine", async () => {
     const { runtime, engine } = await setup(null);
