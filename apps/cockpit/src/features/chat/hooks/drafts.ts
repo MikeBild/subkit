@@ -92,7 +92,7 @@ export function openDraft(
       Object.entries(state.drafts).map(([key, draft]) => [key, unqueued(draft)]),
     ),
   };
-  const [waiting] = state.unsaved;
+  const waiting = state.unsaved.find((key) => key !== state.view) ?? state.unsaved[0];
   if (selection.kind === "existing") return { ...folded, view: keyOf(state, selection.id) };
   if (selection.kind === "new" && waiting) return { ...folded, view: waiting };
   const view = `new:${state.opened}`;
@@ -110,6 +110,9 @@ export function startDrafts(selection: ConversationSelection, text: string): Cha
   return editDraft(state, state.view, () => ({ text }));
 }
 
+const ownerOf = (state: ChatDrafts, key: string) =>
+  Object.keys(state.keys).find((id) => state.keys[id] === key) ?? null;
+
 const without = (keys: readonly string[], key: string) => keys.filter((entry) => entry !== key);
 
 function moveDraft(state: ChatDrafts, from: string, to: string): ChatDrafts {
@@ -125,6 +128,9 @@ function moveDraft(state: ChatDrafts, from: string, to: string): ChatDrafts {
 export function bindDraft(state: ChatDrafts, id: string, key: string): ChatDrafts {
   const unsaved = without(state.unsaved, key);
   const known = keyOf(state, id);
+  const owner = ownerOf(state, key);
+  if (owner && owner !== id)
+    return { ...state, unsaved, view: state.view === key ? known : state.view };
   if (state.keys[id] || known in state.drafts || state.view === known)
     return moveDraft({ ...state, unsaved }, key, known);
   return { ...state, unsaved, keys: { ...state.keys, [id]: key } };
@@ -197,6 +203,7 @@ export function createDraftStore(selection: ConversationSelection, text: string)
     state: () => state,
     edit,
     open: (next: ConversationSelection, seed: string) => apply(openDraft(state, next, seed)),
+    conversationOf: (key: string) => ownerOf(state, key),
     bind: (id: string, key: string) => apply(bindDraft(state, id, key)),
     queue: (key: string, turn: QueuedTurn) =>
       edit(key, (draft) => ({ queued: addTurn(draft.queued, turn), trayIds: [] })),

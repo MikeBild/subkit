@@ -64,7 +64,7 @@ export function recoverFailedSend(input: {
   if (!input.openedId) return { switchTo: null, restoreComposer: true };
   return {
     switchTo: input.openedId,
-    restoreComposer: shouldRestoreComposer({ baseline: 0 }, after),
+    restoreComposer: shouldRestoreComposer(input.optimistic, after),
   };
 }
 

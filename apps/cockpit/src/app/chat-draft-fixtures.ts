@@ -39,11 +39,17 @@ export const refused = () =>
 export async function mountDrafts(path: string, stagedFiles: string[] = []) {
   const sent: SentRequest[] = [];
   const listed = [FIRST, SECOND];
+  const stored: { id: string; text: string }[] = [];
   const detail = (id: string) => ({
     conversation: chatRecord(id),
     owner: { id: USER, kind: "user", name: "Mira" },
     created_resources: [],
-    messages: id === CREATED ? [] : [textMessage(`m-${id}`, "user", `Question of ${TITLES[id]}`)],
+    messages: [
+      ...(id === CREATED ? [] : [textMessage(`m-${id}`, "user", `Question of ${TITLES[id]}`)]),
+      ...stored
+        .filter((message) => message.id === id)
+        .map((message, index) => textMessage(`m-${id}-${index}`, "user", message.text)),
+    ],
     tool_calls: [],
   });
   const record = (url: URL, init?: RequestInit) =>
@@ -121,6 +127,7 @@ export async function mountDrafts(path: string, stagedFiles: string[] = []) {
     await app.settle(60);
   };
   const list = (id: string) => listed.push(id);
+  const store = (id: string, text: string) => stored.push({ id, text });
   const stage = async (name: string) => {
     stagedFiles.push(name);
     await act(async () => {
@@ -141,6 +148,7 @@ export async function mountDrafts(path: string, stagedFiles: string[] = []) {
     files,
     answer,
     list,
+    store,
     stage,
     queued,
   };

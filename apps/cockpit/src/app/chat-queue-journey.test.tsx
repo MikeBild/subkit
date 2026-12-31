@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { FIRST, finishTurn, mountDrafts, SECOND } from "./chat-draft-fixtures";
+import { CREATED, chatRecord, FIRST, finishTurn, mountDrafts, SECOND } from "./chat-draft-fixtures";
 import { CONVERSATION, conversationRecord, outcome } from "./conversation-journey-fixtures";
 import { journeys, type LiveStream, liveStream, mount } from "./journey-fixtures";
 import { BASE_PERMISSIONS, USER } from "./workspace-journey-fixtures";
@@ -117,3 +117,24 @@ isolated("Chat › a queued message is never sent into the conversation switched
   expect(chat.sent).toHaveLength(1);
   expect(chat.draft()).toBe("Queued next");
 });
+
+isolated(
+  "Chat › a queued message continues its new chat when the first turn breaks off",
+  async () => {
+    const chat = await mountDrafts("/chat/new");
+    await chat.type("First message");
+    await chat.send();
+    const turn = chat.sent[0]?.stream();
+    turn?.push("conversation_started", { conversation: chatRecord(CREATED) });
+    chat.list(CREATED);
+    await chat.app.settle(60);
+    await chat.type("Queued next");
+    await chat.send();
+    turn?.close();
+    await chat.app.settle(200);
+    await chat.app.settle(200);
+    expect(chat.sent).toHaveLength(2);
+    expect(chat.sent[1]?.path).toBe(`/v1/conversations/${CREATED}/messages`);
+    expect(chat.sent[1]?.body).toContain("Queued next");
+  },
+);

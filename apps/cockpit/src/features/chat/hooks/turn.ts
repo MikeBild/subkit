@@ -59,6 +59,7 @@ import { COMPOSER_TRAY_KEY, claimComposerTray } from "./tray";
 type ClaimedChatOperation = ChatOperation & {
   draft: string;
   claimed?: ClaimedFile[];
+  storedBefore?: number;
   stopRequested?: boolean;
 };
 
@@ -273,13 +274,18 @@ export function useChatTurn({
         }
         text = messageWithAttachments(message, slugs);
       }
+      const before = targetId ? await getConversation(targetId) : null;
+      const storedBefore = userMessageCount(before?.messages ?? []);
+      operation.storedBefore = storedBefore;
+      if (ownsOperation(operation))
+        setOptimistic((shown) => (shown ? { ...shown, baseline: storedBefore } : shown));
       return sendConversationTurn(
-        targetId
+        targetId && before
           ? {
               conversationId: targetId,
               message: text,
               references,
-              pendingElicitation: answeredBy(openQuestionOf(await getConversation(targetId)), text),
+              pendingElicitation: answeredBy(openQuestionOf(before), text),
             }
           : {
               message: text,
@@ -370,8 +376,11 @@ export function useChatTurn({
   ): Promise<boolean> => {
     setSuggestion(null);
     const operation = beginOperation();
-    const pinned = pinSelectionForSend(selection, firstListedId);
-    if (selection.kind === "automatic") setSelection(pinned);
+    const startedId = selection.kind === "new" ? drafts.conversationOf(operation.draft) : null;
+    const pinned: ConversationSelection = startedId
+      ? { kind: "existing", id: startedId }
+      : pinSelectionForSend(selection, firstListedId);
+    if (selection.kind === "automatic" || startedId) setSelection(pinned);
     const targetId = pinned.kind === "existing" ? pinned.id : null;
     const pending: OptimisticMessage = {
       session: sessionKey,
@@ -405,7 +414,7 @@ export function useChatTurn({
           sentAt: pending.sentAt,
           listed: [],
         }),
-        optimistic: pending,
+        optimistic: { baseline: operation.storedBefore ?? Number.POSITIVE_INFINITY },
         messagesAfter:
           queryClient.getQueryData<ConversationDetail>(["conversation", originId])?.messages ??
           null,

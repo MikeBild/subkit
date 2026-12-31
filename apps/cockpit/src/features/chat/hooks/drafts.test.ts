@@ -61,11 +61,19 @@ describe("chat drafts", () => {
     const sending = openDraft(sendFromDraft(startDrafts(NEW, ""), "new:0", []), NEW);
     const kept = restoreDraft(type(sending, "Second"), origin, failed);
     expect(draftOf(kept, kept.view)).toMatchObject({ text: "Second", attachments: [] });
-    const next = openDraft(sendFromDraft(kept, kept.view, []), NEW);
+    const next = openDraft(kept, NEW);
     expect(draftOf(next, next.view)).toMatchObject(failed);
+    expect(shown(openDraft(next, NEW))).toBe("Second");
 
     const blank = restoreDraft(sending, origin, failed);
     expect(draftOf(blank, blank.view)).toMatchObject(failed);
+  });
+
+  test("two conversations never share one draft", () => {
+    const first = bindDraft(sendFromDraft(startDrafts(NEW, ""), "new:0", []), "a", "new:0");
+    const second = type(bindDraft(first, "b", "new:0"), "Only for the second");
+    expect(shown(openDraft(second, A))).toBe("");
+    expect(shown(openDraft(second, B))).toBe("Only for the second");
   });
 
   test("a send releases only the handed over files it takes along", () => {

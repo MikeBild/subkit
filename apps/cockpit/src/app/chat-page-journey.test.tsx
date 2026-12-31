@@ -468,3 +468,21 @@ isolated("Chat drafts › a new chat whose upload fails after a switch is in the
   expect(chat.draft()).toBe("Read this");
   expect(chat.files()).toContain("invoice.txt");
 });
+
+isolated("Chat › a failed upload comes back although a newer message was stored", async () => {
+  const chat = await mountDrafts(`/chat/${FIRST}`);
+  await chat.attach("big.txt");
+  await chat.type("With the file");
+  await chat.send();
+  await chat.open(SECOND);
+  await chat.open(FIRST);
+  await chat.type("Newer");
+  await chat.send();
+  chat.store(FIRST, "Newer");
+  finishTurn(chat.sent[1]?.stream(), FIRST);
+  await chat.app.settle(200);
+  await chat.answer(chat.sent[0], refused());
+  await chat.app.settle(200);
+  expect(chat.draft()).toBe("With the file");
+  expect(chat.files()).toContain("big.txt");
+});
