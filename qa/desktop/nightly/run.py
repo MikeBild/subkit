@@ -464,15 +464,26 @@ def exit_bound(deadline: float, reserve: float = 0) -> float:
     return max(0.0, min(EXIT_WAIT_SECONDS, deadline - time.time() - reserve))
 
 
-def end_own(desktops: desktop_process.Desktops, executable: str, grace: float | None = None) -> list[dict]:
+def end_own(desktops: desktop_process.Desktops, executable: str, grace: float | None = None,
+            skip=()) -> list[dict]:
     """End every running Desktop process that belongs to this journey, and no other (bug #1791)."""
     if not desktops.launched and not desktops.installed:
         return []
     try:
-        pids = running(executable)
+        pids = [pid for pid in running(executable) if pid not in skip]
     except (OSError, subprocess.SubprocessError):
         return []
     return desktops.end(pids, QUIT_SECONDS if grace is None else grace, KILL_SECONDS)
+
+
+def end_leftovers(earlier, executable: str, grace: float) -> list[dict]:
+    """End what earlier journeys of this run left behind and name the journey of each process. Update journeys
+    install to the same path, so the newest journey that owns a process is the one that left it."""
+    rows = {}
+    for desktops in reversed(earlier):
+        for row in end_own(desktops, executable, grace, skip=rows):
+            rows[row["pid"]] = {"journey": desktops.journey, **row}
+    return list(rows.values())
 
 
 def await_restart(desktops: desktop_process.Desktops, executable: str, seconds: float):
@@ -737,8 +748,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     (work / "profile").mkdir(parents=True)
     # bug #1791: what an earlier journey of this run left behind is ended here, so it cannot block this one.
     quit_seconds = min(QUIT_SECONDS, exit_bound(hard_deadline or float("inf"), reserve=MIN_JOURNEY_SECONDS))
-    ended_leftovers = [{"journey": before.journey, **row} for before in earlier
-                       for row in end_own(before, executable, quit_seconds)]
+    ended_leftovers = end_leftovers(earlier, executable, quit_seconds)
     # The previous journey's Desktop may still be exiting. The wait ends before the hard deadline leaves
     # less than the minimum journey time main() launches with; a hard deadline that is already the
     # journey's own (hosted predecessor discovery) would otherwise leave no wait at all (bug #1589).

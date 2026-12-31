@@ -6,6 +6,7 @@ Desktop journey (journeys runs 52388701550 and 52925856324).
 The tests run the real runner against a simulated process table: `pgrep`, `ps`, the native driver, process launches
 and signals all act on it, so every assertion is about which process was left, ended or never touched.
 """
+import dataclasses
 import json
 import os
 import plistlib
@@ -265,6 +266,20 @@ class LeftoverTest(MacTest):
         self.assertEqual(second["status"], "passed", second["reason"])
         self.assertEqual([(row["pid"], row["journey"]) for row in second["leftovers_ended"]], [(300, update.id)])
         self.assertEqual(self.mac.table, {})
+
+    def test_bug_1791_two_update_journeys_share_a_bundle_path_and_the_later_one_is_named(self):
+        first = journeys.by_id()[update_source.CASE]
+        second = dataclasses.replace(first, id="qa-second-update")
+        self.mac.stuck.add(300)
+        self.mac.on_driver = lambda *_: {"status": "step_failed"}
+
+        def between(journey_id):
+            if journey_id == second.id:
+                self.mac.add(300, self.mac.runtime / "update-journey/SubKit.app/Contents/MacOS/SubKit")
+        (_, _, third), _summary = self.mac.suite(first, second, simple("qa-third"), between=between)
+        self.assertEqual([(row["pid"], row["journey"], row["ended"]) for row in third["leftovers_ended"]],
+                         [(300, second.id, "still running")])
+        self.assertEqual((third["status"], third["reason"]), ("blocked", ALREADY_RUNNING))
 
     def test_bug_1791_a_foreign_desktop_is_never_ended_and_still_blocks(self):
         def between(journey_id):
