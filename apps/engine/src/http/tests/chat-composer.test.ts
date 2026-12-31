@@ -477,8 +477,7 @@ describe("bug #1773: a refused composer attachment changes nothing", () => {
         .where(eq(chatComposerAttachments.tenant_id, srv.tenantId))
         .for("update");
       const requests = Promise.all(stored.map(($file) => api("POST", COMPOSER, { $file }, key)));
-      const deadline = Date.now() + 5_000;
-      while ((await waiting()) < 2 && Date.now() < deadline) await Bun.sleep(10);
+      for (let attempt = 0; attempt < 500 && (await waiting()) < 2; attempt++) await Bun.sleep(10);
       expect(await waiting()).toBe(2);
       return { requests };
     });
