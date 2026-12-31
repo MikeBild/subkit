@@ -23,6 +23,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import desktop_process  # noqa: E402
 import journeys  # noqa: E402
 import run  # noqa: E402
 import update_source  # noqa: E402
@@ -291,6 +292,26 @@ class LeftoverTest(MacTest):
             with self.assertRaisesRegex(RuntimeError, "fixture cleanup failed"):
                 run.run_journey(first, self.mac.app, "SubKit", Path("driver"), self.mac.runtime / "out", NEW, "localhost")
         self.assertEqual(self.mac.table, {})
+
+
+class IdentityTest(unittest.TestCase):
+    def test_the_start_time_of_a_real_process_does_not_depend_on_the_time_zone(self):
+        process = subprocess.Popen(["sleep", "30"])
+        try:
+            with patch.dict(os.environ, {"TZ": "America/New_York", "LC_ALL": "de_DE.UTF-8"}):
+                identity = desktop_process.identify(process.pid)
+        finally:
+            process.kill()
+            process.wait()
+        self.assertEqual(identity.pid, process.pid)
+        self.assertAlmostEqual(identity.started, time.time(), delta=10)
+        self.assertIsNone(desktop_process.identify(process.pid), "a process that ended has no identity")
+
+    def test_the_path_keeps_its_spaces_and_an_unreadable_row_has_no_identity(self):
+        row = "Fri Jan  1 08:00:00 2027 /Users/qa/My Apps/SubKit.app/Contents/MacOS/SubKit"
+        self.assertEqual(desktop_process.parse_identity(7, row), desktop_process.Identity(
+            7, "/Users/qa/My Apps/SubKit.app/Contents/MacOS/SubKit", 1798790400))
+        self.assertIsNone(desktop_process.parse_identity(7, "(SubKit)"))
 
 
 class VaultReceiptTest(MacTest):
