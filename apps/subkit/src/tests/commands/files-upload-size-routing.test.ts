@@ -337,3 +337,108 @@ describe("sk files upload --no-dedup (#586)", () => {
     expect(typeof batchRequests[0]?.files[0]?.sha256).toBe("string");
   });
 });
+
+describe("bug #1774: sk files upload --no-dedup names an existing file as such", () => {
+  const SLOT = "fid_00000000-0000-0000-0000-000000000009";
+  const envKeys = ["SUBKIT_ENGINE_URL", "SUBKIT_API_KEY", "SUBKIT_TENANT"] as const;
+  const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+
+  beforeEach(() => {
+    process.env.SUBKIT_ENGINE_URL = "https://engine.test";
+    process.env.SUBKIT_API_KEY = "test-key";
+    process.env.SUBKIT_TENANT = "test-tenant";
+  });
+  afterEach(() => {
+    for (const key of envKeys) {
+      const savedValue = savedEnv[key];
+      if (savedValue === undefined) delete process.env[key];
+      else process.env[key] = savedValue;
+    }
+  });
+
+  // An Engine that already holds the content as FID, or stores it anew.
+  async function upload(size: number, known: boolean, flags: string[]) {
+    const reply = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    const row = { ...makeReadyRow(size), id: known ? FID : SLOT };
+    let sentBytes = 0;
+    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const path = new URL(request.url).pathname;
+      if (path === "/v1/files/inline") return reply(row, known ? 200 : 201);
+      if (path === "/v1/files/batch-create") {
+        const slot = { id: SLOT, upload_url: `/v1/files/${SLOT}/upload` };
+        return reply({ files: [{ ...slot, headers: {}, expires_in: 3600, dedup: false }] }, 201);
+      }
+      if (request.method === "PUT") {
+        sentBytes += (await request.arrayBuffer()).byteLength;
+        return new Response(null, { status: 200 });
+      }
+      if (path === `/v1/files/${SLOT}/finalize`) return reply({ ...row, dedup: known });
+      return reply({ code: "not_found", message: path }, 404);
+    }) as typeof fetch);
+    let stdout = "";
+    const writeSpy = spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const fp = join(tmpDir, "delivery.bin");
+    writeFileSync(fp, Buffer.alloc(size, 0x21));
+    try {
+      const subCommands = filesCommand.subCommands as Record<string, CommandDef>;
+      await runCommand(subCommands.upload as CommandDef, { rawArgs: [fp, ...flags] });
+    } finally {
+      fetchSpy.mockRestore();
+      writeSpy.mockRestore();
+    }
+    return { stdout: Bun.stripANSI(stdout), sentBytes };
+  }
+
+  const LARGE = MAX_INLINE_BYTES + 1;
+
+  for (const [label, size] of [
+    ["streamed", LARGE],
+    ["inline", 12],
+  ] as const) {
+    test(`${label}: known content is reported as the existing file in text`, async () => {
+      const { stdout, sentBytes } = await upload(size, true, ["--no-dedup"]);
+      expect(stdout).toStartWith(`already existed  ${FID}`);
+      expect(stdout).toContain("bytes transferred and verified");
+      expect(stdout).not.toContain("uploaded");
+      expect(stdout).not.toContain(SLOT);
+      if (label === "streamed") expect(sentBytes).toBe(LARGE);
+    });
+
+    test(`${label}: known content is reported as the existing file in JSON`, async () => {
+      const { stdout } = await upload(size, true, ["--no-dedup", "--json"]);
+      expect(JSON.parse(stdout)).toMatchObject({ id: FID, dedup: true });
+      expect(stdout).not.toContain(SLOT);
+    });
+
+    test(`${label}: new content is still reported as uploaded`, async () => {
+      expect((await upload(size, false, ["--no-dedup"])).stdout).toStartWith(`uploaded  ${SLOT}`);
+      const { stdout } = await upload(size, false, ["--no-dedup", "--json"]);
+      expect(JSON.parse(stdout)).toMatchObject({ id: SLOT, dedup: false });
+    });
+  }
+
+  test("a plain inline upload of known content keeps its output", async () => {
+    expect((await upload(12, true, [])).stdout).toStartWith(`uploaded  ${FID}`);
+    expect(JSON.parse((await upload(12, true, ["--json"])).stdout)).not.toHaveProperty("dedup");
+  });
+
+  test("the help text promises a transfer, not a second file", () => {
+    const { dedup } = (filesCommand.subCommands as Record<string, CommandDef>).upload
+      ?.args as Record<string, { description: string; negativeDescription?: string }>;
+    for (const text of [dedup?.description, dedup?.negativeDescription]) {
+      expect(text).not.toContain("forces an upload");
+      expect(text).toContain("existing file");
+    }
+  });
+});

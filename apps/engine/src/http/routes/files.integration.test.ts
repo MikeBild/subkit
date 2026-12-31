@@ -327,6 +327,67 @@ describe("files HTTP integration", () => {
     expect(text).toBe(content);
   });
 
+  async function forceUpload(content: string, filename: string) {
+    const created = await post("/v1/files/batch-create", srv.apiKey, {
+      files: [{ filename, content_type: "text/plain", size_bytes: Buffer.byteLength(content) }],
+    });
+    expect(created.status).toBe(201);
+    const slot = ((await created.json()) as { files: Array<{ id: string; upload_url: string }> })
+      .files[0]!;
+    const stored = await fetch(`${srv.baseUrl}${slot.upload_url}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${srv.apiKey}`, connection: "close" },
+      body: content,
+    });
+    expect(stored.status).toBe(200);
+    const response = await post(`/v1/files/${slot.id}/finalize`, srv.apiKey, {
+      sha256: sha256Hex(content),
+    });
+    expect(response.status).toBe(200);
+    const file = (await response.json()) as { id: string; status: string; dedup?: boolean };
+    return { slot: slot.id, file };
+  }
+
+  async function activeIdsWithContent(content: string) {
+    const rows = await srv.db
+      .select({ id: files.id })
+      .from(files)
+      .where(
+        and(
+          eq(files.tenant_id, srv.tenantId),
+          eq(files.sha256, sha256Hex(content)),
+          isNull(files.deleted_at),
+        ),
+      );
+    return rows.map((row) => `fid_${row.id}`);
+  }
+
+  test("bug #1774: finalize tells a new file from an existing one with the same content", async () => {
+    const content = "forced-retransmission-of-known-content";
+    const first = await forceUpload(content, "delivery.txt");
+    expect(first.file).toMatchObject({ id: first.slot, status: "ready", dedup: false });
+    const before = await (await getFile(first.file.id, srv.apiKey)).json();
+
+    const again = await forceUpload(content, "delivery-again.txt");
+    expect(again.slot).not.toBe(first.slot);
+    expect(again.file).toMatchObject({ id: first.file.id, status: "ready", dedup: true });
+
+    expect((await getFile(again.slot, srv.apiKey)).status).toBe(404);
+    expect(await (await getFile(first.file.id, srv.apiKey)).json()).toEqual(before);
+    expect(await activeIdsWithContent(content)).toEqual([first.file.id]);
+  });
+
+  test("bug #1774: finalize of deleted content answers a file that exists again", async () => {
+    const content = "forced-retransmission-of-deleted-content";
+    const first = await forceUpload(content, "deleted-delivery.txt");
+    expect((await deleteFile(first.file.id, srv.apiKey)).ok).toBe(true);
+
+    const again = await forceUpload(content, "deleted-delivery.txt");
+    expect(again.file).toMatchObject({ id: first.file.id, deleted_at: null, dedup: true });
+    expect(await activeIdsWithContent(content)).toEqual([first.file.id]);
+    expect(await (await getContent(again.file.id, srv.apiKey)).text()).toBe(content);
+  });
+
   test("expired upload slots fail closed before object-store I/O", async () => {
     const content = "expired-slot-content";
     const created = await post("/v1/files/batch-create", srv.apiKey, {
