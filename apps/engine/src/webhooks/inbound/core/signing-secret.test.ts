@@ -3,6 +3,7 @@ import {
   isEmptySigningSecret,
   signingSecretMissing,
   signingSecretSetup,
+  undecryptableSecretHint,
 } from "./signing-secret.ts";
 
 describe("the signing secret of an inbound hook", () => {
@@ -37,5 +38,16 @@ describe("the signing secret of an inbound hook", () => {
     expect(text).toContain("PUT /v1/webhooks/inbound/hook-1/secret");
     expect(text).toContain("inbound_hook:write");
     expect(text).not.toContain("rotateInboundSecret");
+  });
+
+  test('the hint for an undecryptable secret names all three ways and verify:"none"', () => {
+    const hint = undecryptableSecretHint("hook-1");
+    expect(hint).toContain("cannot be decrypted");
+    expect(hint).toContain("Set signing secret");
+    expect(hint).toContain("subkit hooks set-secret hook-1 --secret-file <path|->");
+    expect(hint).toContain("PUT /v1/webhooks/inbound/hook-1/secret");
+    expect(hint).toContain(
+      'if the sender does not sign requests, set the trigger to verify:"none"',
+    );
   });
 });
