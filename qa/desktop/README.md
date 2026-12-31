@@ -87,6 +87,12 @@ collision, foreign-window and no-focused-window guards for the welcome mouse
 fallback. It is mechanical evidence only; it does not claim a native macOS
 outcome.
 
+## Time budget of desktop-nightly (#1796)
+
+`budgetMinutes` of the suite in `qa/journeys/catalog.json` limits the whole run on one hosted Mac. If it
+ends early, every journey that can no longer start gets a `result.json` with
+`status: "blocked"`, `source: "run_budget"` and a reason that starts with `run budget used up`.
+
 ## Bundled Engine sign-in fixture in desktop-nightly (#1566)
 
 Journeys with `signin_fixture=True` need `QA_SIGNIN_ORIGIN`, `QA_SIGNIN_IDP_ORIGIN`,
