@@ -599,7 +599,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2136
+qa/journeys/catalog.json                                                                                               2116
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -616,11 +616,8 @@ qa/journeys/cli/connector-cli-maintain-saved-metadata.md                        
 qa/journeys/cli/engine-operator-complete-restart-required-setting.md                                                   4
 qa/journeys/cli/engine-operator-hot-setting-converges-and-persists.md                                                  4
 qa/journeys/cli/engine-operator-retain-isolated-workspace-overlay.md                                                   3
-qa/journeys/cli/maintainer-route-future-events-after-active-subscription-retarget.md                                   5
-qa/journeys/cli/member-manage-notification-inbox.md                                                                    5
 qa/journeys/cli/member-notification-cli-machine-readable.md                                                            2
-qa/journeys/cli/on-call-replay-selected-failed-outbound-delivery.md                                                    4
-qa/journeys/cli/README.md                                                                                              17
+qa/journeys/cli/README.md                                                                                              15
 qa/journeys/cli/recipe-sendgrid-deliver-one-transactional-email.md                                                     4
 qa/journeys/cli/recipe-slack-post-digest-to-selected-room.md                                                           4
 qa/journeys/cli/recipe-slack-react-without-altering-message.md                                                         4

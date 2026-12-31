@@ -10247,7 +10247,7 @@
       "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
       "action": "Change the active target in the CLI and independently observe one workflow event before and one after the change.",
       "expected": "The active subscription sends new matching events only to its new target. The independent subscription and the stored targets of earlier deliveries remain unchanged.",
-      "readback": "Pending live run.",
+      "readback": "Live run on main (launcher-qa14520-cli): the previous target got only the event before the change, the new target only the one after it, and the independent target both. After subscriptions patch --target-url the reader's HTTP GET showed the same active subscription with its filter and the new target. The HTTP delivery history kept the earlier rows of both subscriptions unchanged, the selected one with its previous target, and the CLI history matched it.",
       "channel": "CLI, HTTP and receiver journal",
       "source": {
         "path": "qa/cli/qa14520/cases.mjs",
@@ -10267,7 +10267,7 @@
       "given": "Isolated workspace. Inbox and pause state are checked; push notifications and desktop banners are outside the test.",
       "action": "Pause and resume notifications, read new and existing entries and check the read status.",
       "expected": "Entries stay visible; the pause state and the read markers can be retrieved independently.",
-      "readback": "Pending live run.",
+      "readback": "Live run on main (launcher-qa14520-cli): GET with a second key of the member confirmed a pause of 600 seconds and later its end. notifications inbox list showed the existing entry and the new one during the pause, and all three entries stayed visible. notifications inbox ack acknowledged 3 entries; HTTP then showed every entry read and an unread count of 0. An entry marked unread again appeared alone in the unread filter of a fresh CLI home and of HTTP.",
       "channel": "CLI and HTTP",
       "source": {
         "path": "qa/cli/qa14520/cases.mjs",
@@ -10300,7 +10300,7 @@
       "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
       "action": "Select a real HTTP 503 delivery attempt in the CLI history, restore the receiver and replay the attempt once.",
       "expected": "After the receiver is restored, the CLI command replays the selected delivery attempt with the original event. An attempt that already succeeded remains unchanged.",
-      "readback": "Pending live run.",
+      "readback": "Live run on main (launcher-qa14520-cli): the receiver journal held 204 for the first event, 503 for the second, and 204 for one replay. The replay named the attempt selected in the CLI history and carried the same event type, workflow ID and execution ID. The reader's HTTP history gained one success for the selected event and kept both original attempts unchanged; the successful event was not sent again.",
       "channel": "CLI, HTTP and receiver journal",
       "source": {
         "path": "qa/cli/qa14520/cases.mjs",
@@ -10320,7 +10320,7 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, previously working synthetic operator profile and independent public HTTP readiness.",
       "action": "Reopen doctor with a valid profile before, during and after stopping only PostgreSQL. Independently compare public health and readiness.",
       "expected": "Doctor identifies a live Engine with a failed database readiness check, advises DATABASE_URL and PostgreSQL, then reopens as reachable after recovery.",
-      "readback": "Pending live run.",
+      "readback": "Live run on main (launcher-qa14520-doctor-cli): public health stayed at 200 and the Engine process kept running throughout. With only PostgreSQL stopped, public readiness answered 503 with database fail, and doctor exited 2 with reachability blocked, live=ok, database=fail and the hint to check DATABASE_URL and PostgreSQL. Before the stop and after the restart readiness answered 200, and doctor exited 0 with reachability ok on the same saved profile.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
         "path": "qa/cli/qa14520-doctor/cases.mjs",
