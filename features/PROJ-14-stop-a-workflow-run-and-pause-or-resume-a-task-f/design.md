@@ -7,10 +7,10 @@ Reused
 - `toConversationTool`, `lazyTaskTool`, `outsideTaskRun`, the approval gate, `ToolBinding.prepare` and `precheck`.
 
 New
-- `api/operations/execution-stop.ts` (pure): what a stop did and the sentence that says so.
+- `execution/core/stop-answer.ts` (pure): what a stop did and the sentence that says so.
 - `api/operations/task-pause.ts` (pure): the answers of pausing and resuming.
 - `api/operations/http-refusal.ts`: a tool with this marker answers a missing permission with the HTTP code `forbidden`.
-- `conversations/tools/engine-api/writes/abort-execution.ts`: registers `abort_execution`.
+- `abortExecutionTool` in `conversations/tools/engine-api/executions.ts`: `abort_execution` over the cancel operation.
 
 Changed
 - `cancelExecutionRequest` says whether this call requested the stop (`{ applied }`) instead of `true`. HTTP still answers 202 without a body.
@@ -40,7 +40,7 @@ pauseAnswer(task, was_paused) / resumeAnswer(task, was_paused, run) -> { task_id
 
 | Criterion | Test |
 |---|---|
-| AC-1, AC-2, AC-3, double stop | `execution-stop.test.ts`, `run-control-tools.integration.test.ts` (tool and HTTP side by side) |
+| AC-1, AC-2, AC-3, double stop | `stop-answer.test.ts`, `run-control-tools.integration.test.ts` (tool and HTTP side by side) |
 | AC-4, AC-5, pause twice, resume active | `run-control-tools.integration.test.ts` |
 | AC-6 | `run-control.mcp.test.ts` over a real MCP connection, `tasks.test.ts` |
 | AC-7 | `run-control-tools.integration.test.ts` and `run-control.mcp.test.ts`: HTTP and tool codes compared |

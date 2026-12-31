@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { AuditAction, actorType, auditAwait } from "../audit/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
-import type { Db } from "../db/client.ts";
+import type { Db, Executor } from "../db/client.ts";
 import { executionSteps, executions, externalMcpTasks, writeEvent } from "../db/index.ts";
 import { clearDeviceWait } from "../devices/waiting.ts";
 import { logger } from "../logging/index.ts";
@@ -11,6 +11,7 @@ import { EXECUTION_RUN_DEVICE_QUEUE, EXECUTION_RUN_QUEUE } from "../queue/queues
 import { verifySignalToken } from "../workflow-signals/index.ts";
 import { cancel as abortCancel } from "./abort.ts";
 import { resolvedStepState, resolveWriteVerdict, type WriteOutcome } from "./core/resume.ts";
+import { type StopAnswer, stopAnswer } from "./core/stop-answer.ts";
 import { executionVisibilityFilter } from "./execution-owner.ts";
 import { finishWaitingMcpSteps } from "./persistence/external-mcp-step.ts";
 import { findOwnedExecution } from "./read-service.ts";
@@ -123,13 +124,18 @@ async function abortWaitingMcpExecution(
   await afterCommit?.(db);
 }
 
+export interface CancelExecutionResult {
+  readonly applied: boolean;
+}
+
 export async function cancelExecutionRequest(
   db: Db,
   request: CancelExecutionRequest,
-): Promise<boolean> {
+): Promise<CancelExecutionResult | null> {
   const { principal, execution_id } = request;
   const row = await findOwnedExecution(db, principal, execution_id);
-  if (!row) return false;
+  if (!row) return null;
+  let applied = false;
   if (
     row.status === "queued" ||
     row.status === "waiting_for_device" ||
@@ -137,7 +143,7 @@ export async function cancelExecutionRequest(
     row.status === "running" ||
     row.status === "uncertain"
   ) {
-    await requestExecutionAbort(db, {
+    applied = await requestExecutionAbort(db, {
       tenant_id: principal.tenant_id,
       execution_id,
       actor_type: actorType(principal),
@@ -177,7 +183,17 @@ export async function cancelExecutionRequest(
     await finalizeExecution(db, principal.tenant_id, execution_id, { type: "aborted" });
   }
   abortCancel(execution_id, "cancelled");
-  return true;
+  return { applied };
+}
+
+export async function readStopAnswer(
+  db: Executor,
+  principal: ResolvedPrincipal,
+  execution_id: string,
+  { applied }: CancelExecutionResult,
+): Promise<StopAnswer | null> {
+  const row = await findOwnedExecution(db, principal, execution_id);
+  return row ? stopAnswer(execution_id, applied, row.status) : null;
 }
 
 interface ResolveWriteRequest {

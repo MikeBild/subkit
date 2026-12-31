@@ -1,4 +1,5 @@
 import {
+  cancelExecutionOperation,
   getExecutionOperation,
   listExecutionsOperation,
 } from "../../../api/operations/executions.ts";
@@ -15,5 +16,10 @@ export const getExecutionTool: ConversationTool = withTaskRunFallback(
   },
   "id",
 );
+
+export const abortExecutionTool: ConversationTool = {
+  ...toConversationTool(cancelExecutionOperation),
+  visible_when_readonly: true,
+};
 
 export const executionReadTools: ConversationTool[] = [listExecutionsTool, getExecutionTool];

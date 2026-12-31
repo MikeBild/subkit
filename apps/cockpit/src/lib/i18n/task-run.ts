@@ -30,6 +30,10 @@ export const taskRunEn = {
   "chat.taskAction.task.unnamed": "this task",
   "chat.taskAction.run": "Start a run of {task} now, in its own conversation.",
   "chat.taskAction.abort": "Stop the current run of {task} for good.",
+  "chat.taskAction.pause":
+    "Pause {task}: no run starts, and a running run sleeps until it is resumed.",
+  "chat.taskAction.resume":
+    "Resume {task}: runs may start again, and a run that slept through the pause continues.",
   "chat.taskAction.update": "Save the changes to {task}.",
   "chat.taskAction.create": "Save the new task “{name}”, which runs only when someone starts it.",
   "chat.taskAction.createScheduled":
@@ -67,6 +71,10 @@ export const taskRunDe: Record<keyof typeof taskRunEn, string> = {
   "chat.taskAction.task.unnamed": "diese Aufgabe",
   "chat.taskAction.run": "Jetzt einen Run für {task} in einer eigenen Unterhaltung starten.",
   "chat.taskAction.abort": "Den aktuellen Run für {task} endgültig abbrechen.",
+  "chat.taskAction.pause":
+    "Jetzt {task} pausieren: Es startet kein Run, und ein laufender Run schläft bis zum Fortsetzen.",
+  "chat.taskAction.resume":
+    "Jetzt {task} fortsetzen: Runs starten wieder, und ein Run, der die Pause verschlafen hat, arbeitet weiter.",
   "chat.taskAction.update": "Die Änderungen für {task} speichern.",
   "chat.taskAction.create":
     "Die neue Aufgabe „{name}“ speichern, die nur läuft, wenn jemand sie startet.",

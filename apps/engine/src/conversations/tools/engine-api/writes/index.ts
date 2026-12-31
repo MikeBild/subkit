@@ -1,4 +1,5 @@
 import type { ConversationTool } from "../../index.ts";
+import { abortExecutionTool } from "../executions.ts";
 import { intakeTools } from "../intake.ts";
 import { skillAuthoringTools } from "../skills.ts";
 import { analyzeKnowledgeSourceTool } from "./analyze-knowledge-source.ts";
@@ -56,6 +57,7 @@ export { updateWorkflowTool } from "./update-workflow.ts";
 export const ALL_ENGINE_API_WRITE_TOOLS: ConversationTool[] = [
   runWorkflowTool,
   rerunExecutionTool,
+  abortExecutionTool,
   promoteConnectorTool,
   approveSkillCandidateTool,
   rejectSkillCandidateTool,

@@ -206,7 +206,7 @@ A result you have not confirmed does not stop the schedule. The next run of a da
 
 ### Pause, change and delete
 
-**Pause** holds a task. No run starts, by hand or on a schedule, and a running run goes to sleep. **Resume** continues it, and a run that slept through the pause goes on working. The standing permission stays as it is.
+**Pause** holds a task. No run starts, by hand or on a schedule, and a running run goes to sleep. **Resume** continues it, and a run that slept through the pause goes on working. The standing permission stays as it is. You can also ask for both in the chat.
 
 **Edit** changes a task. A new name, description or category is harmless. Every other change stops the open run and ends the standing permission, because the permission was given for the task as it was. Allow it again afterwards.
 
@@ -304,6 +304,6 @@ subkit tasks delete <task-id>
 
 `subkit tasks update <task-id> --run-at <time>` sets a single start. When a run waits for a person, `subkit` prints the address of the task in the Cockpit. The standing permission cannot be given in `subkit`, and a result cannot be confirmed or sent back there; `subkit tasks get` shows whether a standing permission applies.
 
-AI clients connected over MCP can find, read, start and stop tasks. Creating and changing a task needs the **Authoring** level. Questions of a run are answered and results are confirmed in the Cockpit. More in “Connect AI clients via MCP”.
+AI clients connected over MCP can find, read, start, stop, pause and resume tasks. Creating and changing a task needs the **Authoring** level. Questions of a run are answered and results are confirmed in the Cockpit. More in “Connect AI clients via MCP”.
 
 Over the HTTP API the same actions are under `/v1/tasks` and `/v1/task-runs`. They are listed in the API reference of your engine at `/openapi.json`.

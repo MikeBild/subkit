@@ -54,11 +54,11 @@ Unter den Profilen zeigt eine Tabelle eine Zeile pro Art mit **Fragen** oder **E
 
 | Art | Tools |
 | --- | --- |
-| **Änderungen in SubKit** | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
+| **Änderungen in SubKit** | `save_task`, `pause_task`, `resume_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
 | **Anmelden bei Diensten** | `authenticate_oauth`. Deine eigene Anmeldung im Browser ist die Bestätigung, deshalb fragt **Standard** nicht ein zweites Mal. |
 | **Änderungen an Konnektoren** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
 | **Einstellungen, Rechte und Vorschläge** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
-| **Runs erneut starten und abbrechen** | `rerun_execution`, `abort_task_run` |
+| **Runs erneut starten und abbrechen** | `rerun_execution`, `abort_execution`, `abort_task_run` |
 | **Löschen und Widerrufen** | Jedes `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
 
 **Löschen und Widerrufen** fragt, bis du die Zeile auf **Erlauben** stellst. Kein Profil macht das für dich: **Vorsichtig** und **Standard** stellen die Zeile auf **Fragen** zurück, **Zügig** lässt sie, wie sie ist. Vieles, was diese Tools entfernen, lässt sich nicht wiederherstellen. Die Zeile gilt nur für SubKits eigene Tools. Eine `DELETE`-Anfrage an ein externes System folgt deinen Regeln für Anfragen.

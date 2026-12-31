@@ -48,8 +48,16 @@ const action = (
 });
 
 describe("what a task tool asks to do", () => {
-  test("the three write tools are read from the call's own fields", () => {
-    expect(TASK_WRITE_TOOLS).toEqual(["run_task", "abort_task_run", "save_task"]);
+  test("the write tools are read from the call's own fields", () => {
+    expect(TASK_WRITE_TOOLS).toEqual([
+      "run_task",
+      "abort_task_run",
+      "pause_task",
+      "resume_task",
+      "save_task",
+    ]);
+    for (const tool of ["pause_task", "resume_task"] as const)
+      expect(taskActionOf(tool, { task_id: TASK })).toEqual(action({ tool, taskId: TASK }));
     expect(taskActionOf("run_task", { task_id: TASK, name: "ignored" })).toEqual(
       action({ tool: "run_task", taskId: TASK }),
     );
@@ -111,6 +119,21 @@ describe("the sentence on the confirmation card", () => {
     );
     expect(taskActionLine(stop, en)).toBe(
       "Stop the current run of the task “Wochenzahlen” for good.",
+    );
+  });
+
+  test("pausing and resuming say what happens to the schedule and an open run", () => {
+    const pause = action({ tool: "pause_task", taskId: TASK, name: "Wochenzahlen" });
+    const named = de("chat.taskAction.task.named", { name: "Wochenzahlen" });
+    expect(taskActionLine(pause, de)).toBe(de("chat.taskAction.pause", { task: named }));
+    expect(taskActionLine(pause, en)).toBe(
+      "Pause the task “Wochenzahlen”: no run starts, and a running run sleeps until it is resumed.",
+    );
+    const resume = action({ tool: "resume_task", taskId: TASK });
+    const unnamed = de("chat.taskAction.task.unnamed");
+    expect(taskActionLine(resume, de)).toBe(de("chat.taskAction.resume", { task: unnamed }));
+    expect(taskActionLine(resume, en)).toBe(
+      "Resume this task: runs may start again, and a run that slept through the pause continues.",
     );
   });
 

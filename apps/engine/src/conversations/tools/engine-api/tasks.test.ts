@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { APPROVAL_CLASS_OF_TOOL } from "@shared/approval-classes.ts";
 import {
   abortTaskRunOperation,
   getTaskRunOperation,
@@ -8,6 +9,8 @@ import {
   findTaskOperation,
   getTaskOperation,
   listTasksOperation,
+  pauseTaskOperation,
+  resumeTaskOperation,
 } from "../../../api/operations/tasks.ts";
 import { toConversationTool } from "../../../api/operations/tool.ts";
 import { TASK_RESULT_STEP_ID } from "../../../tasks/index.ts";
@@ -25,12 +28,13 @@ import {
   TASK_RUN_TOOLS,
 } from "../authoring-palette.ts";
 import { type ConversationTool, getTool } from "../index.ts";
+import { normalizeToolResultPayload, toolCallOutcome } from "../result-payload.ts";
 import { findTaskTool, getTaskRunTool, getTaskTool, listTasksTool } from "./tasks.ts";
 import { SAVE_TASK_RESULT_STEP_ID, taskPlanTemplate } from "./writes/save-task.ts";
-import { abortTaskRunTool, runTaskTool } from "./writes/tasks.ts";
+import { abortTaskRunTool, pauseTaskTool, resumeTaskTool, runTaskTool } from "./writes/tasks.ts";
 
 const READ_TOOLS = ["find_task", "get_task", "get_task_run", "list_tasks"];
-const RUN_TOOLS = ["abort_task_run", "run_task"];
+const RUN_TOOLS = ["abort_task_run", "pause_task", "resume_task", "run_task"];
 
 const BOUND: Array<[ConversationTool, ConversationTool]> = [
   [listTasksTool, toConversationTool(listTasksOperation)],
@@ -39,6 +43,8 @@ const BOUND: Array<[ConversationTool, ConversationTool]> = [
   [getTaskRunTool, toConversationTool(getTaskRunOperation)],
   [runTaskTool, toConversationTool(startTaskRunOperation)],
   [abortTaskRunTool, toConversationTool(abortTaskRunOperation)],
+  [pauseTaskTool, toConversationTool(pauseTaskOperation)],
+  [resumeTaskTool, toConversationTool(resumeTaskOperation)],
 ];
 
 const ASKS = [true, false] as const;
@@ -120,7 +126,7 @@ describe("task tools", () => {
   });
 
   test("a no-confirm override cannot be stored for a task write", () => {
-    for (const tool of ["run_task", "abort_task_run", "save_task"]) {
+    for (const tool of ["run_task", "abort_task_run", "pause_task", "resume_task", "save_task"]) {
       expect(canSetConversationToolPolicy(tool, "no_confirm")).toBe(false);
       expect(
         decideToolMode({
@@ -137,7 +143,7 @@ describe("task tools", () => {
   test("a normal chat offers the write tools, a task run offers no task tool", () => {
     const tools = [...READ_TOOLS, ...RUN_TOOLS, "save_task"].map((name) => getTool(name));
     const present = tools.filter((tool): tool is ConversationTool => tool !== undefined);
-    expect(present).toHaveLength(7);
+    expect(present).toHaveLength(9);
     const chat = filterByAuthoringPalette(present, createEmptyDraftDocument(), new Set());
     expect(chat.map((tool) => tool.name).sort()).toEqual(
       [...READ_TOOLS, ...RUN_TOOLS, "save_task"].sort(),
@@ -155,6 +161,18 @@ describe("task tools", () => {
     expect(buildPendingOutputForTool("abort_task_run", { task_run_id: ID })).toEqual({
       summary: `Stop the task run ${ID}; it cannot be continued afterwards.`,
       task_run_id: ID,
+    });
+    expect(buildPendingOutputForTool("pause_task", { task_id: ID })).toEqual({
+      summary: `Pause the task ${ID}: no run starts, and a running run sleeps until the task is resumed.`,
+      task_id: ID,
+    });
+    expect(buildPendingOutputForTool("resume_task", { task_id: ID })).toEqual({
+      summary: `Resume the task ${ID}: runs may start again, and a run that slept through the pause continues.`,
+      task_id: ID,
+    });
+    expect(buildPendingOutputForTool("abort_execution", { execution_id: ID })).toEqual({
+      summary: `Stop the workflow run ${ID}; steps that already ran are not undone.`,
+      execution_id: ID,
     });
     expect(
       buildPendingOutputForTool("save_task", {
@@ -224,9 +242,65 @@ describe("task tools", () => {
       type: "task_run",
       id,
     });
+    expect(rbac("pause_task")).toMatchObject({ permission: "task:pause" });
+    expect(rbac("pause_task")?.resource?.({ task_id: id })).toEqual({ type: "task", id });
+    expect(rbac("resume_task")).toMatchObject({ permission: "task:resume" });
+    expect(rbac("resume_task")?.resource?.({ task_id: id })).toEqual({ type: "task", id });
+    expect(rbac("abort_execution")).toMatchObject({ permission: "execution:abort" });
+    expect(rbac("abort_execution")?.resource?.({ execution_id: id })).toEqual({
+      type: "execution",
+      id,
+    });
     expect(rbac("get_task")?.resource?.({ id })).toEqual({ type: "task", id });
     expect(rbac("save_task")?.permission).toBe("task:write");
     expect(rbac("save_task")?.resource?.({})).toBeNull();
+  });
+});
+
+describe("stopping and pausing from the chat and over MCP", () => {
+  test("AC-9: abort_task_run points to pause_task, not to the Cockpit", () => {
+    expect(abortTaskRunTool.description).toContain("`pause_task`");
+    expect(abortTaskRunTool.description).not.toContain("Cockpit");
+  });
+
+  test("abort_execution is offered in a normal chat and in every MCP mode, not in a task run", () => {
+    const tool = getTool("abort_execution");
+    if (!tool) throw new Error("abort_execution is not registered");
+    const chat = filterByAuthoringPalette([tool], createEmptyDraftDocument(), new Set());
+    expect(chat).toHaveLength(1);
+    expect(filterByTaskRunPalette([tool])).toEqual([]);
+    for (const mcpMode of ["product", "authoring", "admin"] as const)
+      for (const readOnly of [true, false])
+        expect(
+          conversationToolProvider.resolve("abort_execution", {
+            surface: "mcp",
+            mcpMode,
+            readOnly,
+          }),
+        ).toBeDefined();
+  });
+
+  test("the descriptions stay short, so the catalog keeps its size", () => {
+    for (const name of ["abort_execution", "pause_task", "resume_task"]) {
+      const description = getTool(name)?.description ?? "";
+      expect(description.length).toBeGreaterThan(0);
+      expect(description.length).toBeLessThanOrEqual(320);
+    }
+  });
+
+  test("AC-6: the tools belong to the agreed approval classes", () => {
+    expect(APPROVAL_CLASS_OF_TOOL.abort_execution).toBe("runs");
+    expect(APPROVAL_CLASS_OF_TOOL.pause_task).toBe("subkit_changes");
+    expect(APPROVAL_CLASS_OF_TOOL.resume_task).toBe("subkit_changes");
+  });
+
+  test("AC-7: a missing permission in the chat reads forbidden and still counts as denied", () => {
+    for (const name of ["abort_execution", "pause_task", "resume_task"]) {
+      const refused = getTool(name)?.permission?.denyResult?.("task:pause", "no role");
+      if (!refused) throw new Error(`${name} has no refusal`);
+      expect(normalizeToolResultPayload(refused)).toMatchObject({ error_code: "forbidden" });
+      expect(toolCallOutcome(refused)).toBe("denied");
+    }
   });
 });
 

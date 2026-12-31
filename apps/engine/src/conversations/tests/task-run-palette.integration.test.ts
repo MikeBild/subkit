@@ -122,6 +122,25 @@ describe("the palette of a task run is closed", () => {
     }
   }, 60_000);
 
+  test("pausing or resuming a task by name is refused with its own code", async () => {
+    const marker = markerFor();
+    const conversation_id = await createRunConversation(ctx, owner.id, marker);
+    for (const name of ["pause_task", "resume_task"]) {
+      const tool = getTool(name);
+      if (!tool) throw new Error(`${name} is not registered`);
+      const guarded = guardTaskRunTool(tool, marker);
+      const args = { task_id: marker.task_id };
+      const refused = { ok: false, error_code: "task_tool_unavailable_in_run" };
+      expect(await guarded.execute(await toolCtx(conversation_id, marker), args)).toMatchObject(
+        refused,
+      );
+      expect(await guarded.precheck?.(await toolCtx(conversation_id, marker), args)).toMatchObject({
+        ok: false,
+        result: refused,
+      });
+    }
+  }, 60_000);
+
   test("a turn that asks for authoring does not author anything", async () => {
     const conversation_id = await createRunConversation(ctx, owner.id, markerFor());
     await driveTurn(

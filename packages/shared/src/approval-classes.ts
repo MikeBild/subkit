@@ -23,6 +23,8 @@ export type ApprovalClassModes = Readonly<Record<SwitchableApprovalClass, Approv
 
 export const APPROVAL_CLASS_OF_TOOL: Readonly<Record<string, ApprovalClass>> = {
   save_task: "subkit_changes",
+  pause_task: "subkit_changes",
+  resume_task: "subkit_changes",
   update_workflow: "subkit_changes",
   restore_workflow_version: "subkit_changes",
   create_schedule: "subkit_changes",
@@ -63,6 +65,7 @@ export const APPROVAL_CLASS_OF_TOOL: Readonly<Record<string, ApprovalClass>> = {
   reset_tenant_branding: "settings_rights",
 
   rerun_execution: "runs",
+  abort_execution: "runs",
   abort_task_run: "runs",
 
   delete_workflow: "delete_revoke",

@@ -23,6 +23,7 @@ async function staticToolNames(apiKey: string): Promise<string[]> {
 }
 
 const PRODUCT_TOOLS = [
+  "abort_execution",
   "abort_task_run",
   "ai_connection_status",
   "authenticate",
@@ -98,6 +99,7 @@ const PRODUCT_TOOLS = [
   "list_users",
   "list_vault_items",
   "list_workflows",
+  "pause_task",
   "preview_attachment",
   "preview_patch_candidate",
   "preview_skill",
@@ -106,6 +108,7 @@ const PRODUCT_TOOLS = [
   "read_file",
   "read_knowledge",
   "read_skill_resource",
+  "resume_task",
   "review_workflow_automation",
   "run_task",
   "run_workflow",
@@ -117,6 +120,7 @@ const PRODUCT_TOOLS = [
 ];
 
 const AUTHORING_TOOLS = [
+  "abort_execution",
   "abort_task_run",
   "ai_connection_status",
   "analyze_scrape_target",
@@ -208,6 +212,7 @@ const AUTHORING_TOOLS = [
   "list_vault_items",
   "list_workflows",
   "match_connector_template_by_url",
+  "pause_task",
   "preview_attachment",
   "preview_package_import",
   "preview_patch_candidate",
@@ -219,6 +224,7 @@ const AUTHORING_TOOLS = [
   "read_knowledge",
   "read_skill_resource",
   "reject_skill_candidate",
+  "resume_task",
   "review_workflow_automation",
   "run_task",
   "run_workflow",
@@ -235,6 +241,7 @@ const AUTHORING_TOOLS = [
 ];
 
 const ADMIN_TOOLS = [
+  "abort_execution",
   "abort_task_run",
   "ai_connection_status",
   "analyze_knowledge_source",
@@ -352,6 +359,7 @@ const ADMIN_TOOLS = [
   "load_skill",
   "match_connector_template_by_url",
   "move_intake_item",
+  "pause_task",
   "preview_attachment",
   "preview_package_import",
   "preview_patch_candidate",
@@ -370,6 +378,7 @@ const ADMIN_TOOLS = [
   "resolve_capability_gap",
   "restore_intake_item",
   "restore_workflow_version",
+  "resume_task",
   "review_workflow_automation",
   "revise_intake_proposal",
   "revise_skill",
