@@ -43,10 +43,22 @@ test("the discovery sees every way a launcher starts its engine", () => {
     "qa/cli/ui27/local.sh", // shared launcher library
     "qa/task-budget/run.sh", // shared launcher with a choice by suite
     "qa/scheduler-recovery/journey.mjs", // journey that spawns its engine itself
+    "qa/desktop/oidc-server-fixture/run.sh", // bootstrap sent by a shell helper
+    "qa/desktop/bundled-server-oidc-fixture.sh", // NODE_ENV from a variable
   ])
     expect(launchers).toContain(launcher);
   // This journey bootstraps without a model.
   expect(launchers).not.toContain("qa/personas/run.sh");
+});
+
+test("bug #1784: both engine modes of the desktop OIDC launcher opt in", () => {
+  const modes = starts
+    .filter((start) => start.launcher === "qa/desktop/oidc-server-fixture/run.sh")
+    .map(({ command, optsIn }) => ({ docker: command.includes("docker run"), optsIn }));
+  expect(modes).toEqual([
+    { docker: false, optsIn: true },
+    { docker: true, optsIn: true },
+  ]);
 });
 
 const clean = starts.filter(
@@ -182,6 +194,64 @@ test("the mock bootstrap is found behind an import, a suite variable and a Pytho
     "journey.py": 'post(llm_provider="mock")',
   };
   expect(verdicts(python)).toEqual([false]);
+});
+
+test("a mock bootstrap sent from shell text is found", () => {
+  const post = (body: string) => `curl -s "$QA_BASE/v1/setup" -d ${body}`;
+  const bodies = [
+    `'{"token":"x","llm_provider":"mock","llm_api_key":"mock"}'`,
+    String.raw`"{\"token\":\"$token\",\"llm_provider\":\"mock\"}"`,
+    `"$(jq -nc --arg provider mock '{llm_provider:$provider}')"`,
+    `@- <<JSON\n{\n  "llm_provider": "mock"\n}\nJSON`,
+  ];
+  for (const body of bodies) {
+    expect(verdicts({ "run.sh": `${nativeEngine}\n${post(body)}` })).toEqual([false]);
+    // The same request sent by a helper, and by a helper of that helper.
+    const helpers = { "setup.sh": post(body), "steps.sh": 'bash "$here/setup.sh"' };
+    for (const name of Object.keys(helpers))
+      expect(verdicts({ "run.sh": `${nativeEngine}\nbash "$here/${name}"`, ...helpers })).toEqual([
+        false,
+      ]);
+  }
+  const other = post(`'{"llm_provider":"openai","llm_api_key":"mock"}'`);
+  expect(verdicts({ "run.sh": `${nativeEngine}\n${other}` })).toEqual([]);
+  expect(verdicts({ "run.sh": `${nativeEngine}\n# ${post(bodies[0] ?? "")}` })).toEqual([]);
+});
+
+test("a journey that a shell helper runs is found", () => {
+  const suite = {
+    "run.sh": `${nativeEngine}\nbash "$here/steps.sh"`,
+    "steps.sh": 'node "$here/journey.mjs"',
+    "journey.mjs": mockJourney,
+  };
+  expect(verdicts(suite)).toEqual([false]);
+  // A helper that starts its own engine is a launcher itself and answers only for that engine.
+  expect(verdicts({ ...suite, "steps.sh": `${nativeEngine}\n${suite["steps.sh"]}` })).toEqual([
+    false,
+  ]);
+});
+
+test("an engine started with docker run needs the opt-in inside the container", () => {
+  const verdict = (engine: string) =>
+    verdicts({ "run.sh": `${engine}\nnode "$here/journey.mjs"`, "journey.mjs": mockJourney });
+  const container = (options: string, prefix = "") =>
+    `cid="$(${prefix}docker run -d \\\n  ${options} -e MASTER_KEY="$key" "$SUBKIT_IMAGE")"`;
+  expect(verdict(container("-e NODE_ENV=production"))).toEqual([false]);
+  // The release image runs in production mode by default.
+  expect(verdict(container("--network host"))).toEqual([false]);
+  expect(verdict(container("--network host", "SUBKIT_ALLOW_MOCK=1 "))).toEqual([false]);
+  expect(verdict(container("-e SUBKIT_ALLOW_MOCK=1"))).toEqual([true]);
+  expect(verdict(container("-e NODE_ENV=development"))).toEqual([]);
+  expect(verdict('docker run -d --name "$name-db" postgres:18')).toEqual([]);
+});
+
+test("a production mode that comes from a variable is found", () => {
+  const suite = (mode: string) => ({
+    "run.sh": `mode="\${QA_MODE:-${mode}}"\nNODE_ENV="$mode" \\\n  PORT="$port" "$binary" &\nnode "$here/journey.mjs"`,
+    "journey.mjs": mockJourney,
+  });
+  expect(verdicts(suite("production"))).toEqual([false]);
+  expect(verdicts(suite("development"))).toEqual([]);
 });
 
 test("a Compose override can carry the opt-in", () => {
