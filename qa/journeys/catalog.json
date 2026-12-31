@@ -7237,6 +7237,22 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-ui28-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui28/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-keeps-pending-settings-when-unsupervised-restart-is-refused"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14498-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10359,16 +10375,17 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, separate synthetic operator identities. Chromium reopened the public HTTP status. The isolated launcher restarted the signed engine after its supervised exit.",
       "action": "Save a restart-required revision, request system restart with the signed CLI, and reopen status as a second operator.",
       "expected": "The unsupervised CLI restart is refused with not_supervised. The pending revision and boot identity remain unchanged.",
-      "readback": "Engine POST returned HTTP 409. The CLI exited 1 with not_supervised. The second operator saw the original boot identity and the same saved and active revision pointers with errors.ring_size still pending.",
+      "readback": "Live run on main (launcher-ui28-cli): the operator saved errors.ring_size 101 as revision 2, which waited for a restart. subkit system restart --wait --json sent one POST /v1/system/restart that answered HTTP 409 not_supervised, exited 1 and printed accepted false with that code. The second operator reopened the restart status over HTTP at once and again after five seconds: same boot id and start time, saved revision 2, active revision 1, errors.ring_size still pending with the saved value 101.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-restart-requests/journey.mjs",
-        "line": null
+        "path": "qa/cli/ui28/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The unsupervised CLI restart is refused with not_supervised. The pending revision and boot identity remain unchanged."
-      ]
+      ],
+      "suite": "launcher-ui28-cli"
     },
     {
       "id": "operator-live-log-follows-explicit-start-time",
@@ -12493,7 +12510,7 @@
         "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
         "The chat asks for no endpoint or response contract of the AI or Gmail connector"
       ],
-      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "reason": "Product defect on main: the final-run card of the built-in solution web-watcher-to-email cannot be confirmed. The chat builds and checks the workflow and its trial run succeeds, but \"Save and run now\" stays disabled: the solution's mail step send_mail takes its request from an earlier step and declares no report_delivery, so the effect manifest (apps/engine/src/workflows/core/effect-manifest.ts) reports dynamic_request and the review does not offer repeated runs. Harness limit: the synthetic Gmail mailbox on 127.0.0.1 is not recognized as Gmail, so the card would stay disabled here even with report_delivery declared. No workflow is activated or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {
@@ -12517,7 +12534,7 @@
         "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
         "A second run with the same listings sends no mail"
       ],
-      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "reason": "Product defect on main: the chat cannot preview the built-in solution web-watcher-to-email while the recipient is still open. The prompt names no recipient and SubKit's guidance tells the chat to preview first and ask afterwards, but the solution reads the recipient in its settings transform, so the input stays required and dry_run_workflow answers input_schema_violation \"must have required property 'recipient'\". The turn ends without a final-run card, and no workflow is saved or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {

@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 141 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 142 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -147,7 +147,7 @@
 | [member-notification-cli-machine-readable](member-notification-cli-machine-readable.md) | Posteingang maschinenlesbar abrufen und quittieren | automated |
 | [on-call-replay-selected-failed-outbound-delivery](on-call-replay-selected-failed-outbound-delivery.md) | Replay a selected failed outbound delivery | automated |
 | [operator-doctor-identifies-database-behind-live-engine-as-not-ready](operator-doctor-identifies-database-behind-live-engine-as-not-ready.md) | Diagnose the database while the Engine remains live | automated |
-| [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | spec only |
+| [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | automated |
 | [operator-live-log-follows-explicit-start-time](operator-live-log-follows-explicit-start-time.md) | Honor the explicit start time when following diagnostics | spec only |
 | [operator-maintenance-stop-finishes-gracefully-and-reopens-result](operator-maintenance-stop-finishes-gracefully-and-reopens-result.md) | Stop the Engine gracefully and reopen the original file | spec only |
 | [operator-persist-upload-in-configured-filesystem-root](operator-persist-upload-in-configured-filesystem-root.md) | Reopen an uploaded file stored under the configured filesystem root | spec only |

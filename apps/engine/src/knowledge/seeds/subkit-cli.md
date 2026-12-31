@@ -4,7 +4,7 @@ name: subkit Platform Reference — subkit CLI
 description: Exhaustive reference for the subkit command-line client — every top-level command, headless mode, profiles, the subkit mcp stdio proxy, settings, bootstrap flows, and the coding-agent integration commands (agent, learnings, skills sync).
 tags: [sk-platform-reference, cli, subkit-cli, headless, profiles, mcp, settings, bootstrap]
 scope: global
-version: 5
+version: 6
 ---
 
 # subkit CLI Overview
@@ -187,7 +187,7 @@ Conversation sessions are cached locally in `~/.subkit/sessions/` so `-c`/`-r` a
 - `subkit knowledge-sources` (`knowledge:read`) — `analyze`, `create`, `delete`, `get`, `list`, `patch`, `search`.
 - `subkit skills` (`skill:read`) — `activate`, `archive`, `create`, `delete`, `edit`, `get`, `history`, `list`, `patch`, `restore`.
 - `subkit discovery` (`discovery:read`) — `approve`, `artifacts`, `create`, `get`, `list`, `reject`.
-- `subkit hooks` (`inbound_hook:read`) — inbound webhook bindings: `create`, `delete`, `get`, `list`.
+- `subkit hooks` (`inbound_hook:read`) — inbound webhook bindings: `create`, `delete`, `get`, `list`, `set-secret` (sets the signing secret from a file or stdin; needs `inbound_hook:write`).
 - `subkit subscriptions` (`subscription:read`) — event subscriptions: `create`, `delete`, `deliveries`, `get`, `list`, `patch`, `replay`.
 - `subkit events` (`audit:read`) — audit events: `get`, `list`.
 - `subkit notifications` (`notification:read`) — `channels`, `deliveries`, `inbox`, `rules`.

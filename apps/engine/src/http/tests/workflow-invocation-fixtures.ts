@@ -47,6 +47,8 @@ interface Invocation {
     snippets: Record<"dev" | "prod", Record<"curl" | "node" | "python", string>> | null;
   };
   hooks?: Array<{
+    id: string;
+    secret_missing: boolean;
     slug: string;
     path: string;
     url: string | null;

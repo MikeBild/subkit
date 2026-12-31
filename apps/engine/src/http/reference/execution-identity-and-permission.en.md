@@ -24,6 +24,18 @@ HTTP and MCP runs take the caller from their authenticated principal. Trusted ca
 
 If a workflow should run only for a particular authenticated identity, set `required_caller_kind` and `product_id`. Never infer that identity from input fields or `request_source`.
 
+### The signing secret of a workflow’s webhook
+
+A workflow with a webhook trigger that checks signatures gets its address as soon as it is active. SubKit does not know the secret of your sender yet, so it refuses every signed call with `401`. The webhook card of the workflow then shows **Signing secret missing**, and `secret_missing` is `true` in `subkit hooks get`, over HTTP and in MCP.
+
+Copy the signing secret from the other system, for example from the webhook settings of Stripe or GitHub, and set it in one of three ways. You need the permission `inbound_hook:write`.
+
+- **Cockpit:** open the workflow, choose **Webhook** under **Usage** and fill in **Set signing secret**.
+- **Command line:** `subkit hooks set-secret <id> --secret-file <path>`. With `-` instead of the path the command reads standard input. `subkit hooks list` shows the ID.
+- **HTTP:** `PUT /v1/webhooks/inbound/{id}/secret` with `{"secret":"…"}`.
+
+The new secret applies at once; calls signed with the previous one are refused with `401`. SubKit stores it encrypted and never shows it again. Later changes to the workflow keep the address and the secret. Never paste the secret into a chat. The audit trail records who set it, not the value.
+
 ### Webhooks before the first approval
 
 A signature proves who sent a webhook, not that the workflow may run. Until a person approves the workflow, SubKit keeps each signed delivery and answers `202` with `{"status":"held","reason":"execution_authority_required"}`. After the approval, every kept delivery runs exactly once; a delivery the sender repeats with the same ID is kept and run only once. Kept deliveries expire after 7 days. A hook keeps at most 100 deliveries and 1 MiB per delivery; beyond that SubKit answers `429` or `413` and keeps nothing. Unsigned or wrongly signed deliveries are refused as before. `subkit hooks create` and `subkit workflows create` name the needed approval with its Cockpit link.

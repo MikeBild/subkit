@@ -141,6 +141,8 @@ describe("GET /v1/workflows/{id}/invocation", () => {
     ]);
     const standard = body.hooks?.find((hook) => hook.slug === "invocation-standard");
     expect(standard).toEqual({
+      id: expect.any(String),
+      secret_missing: false,
       slug: "invocation-standard",
       path: "/v1/hooks/invocation-standard",
       url: `${PUBLIC_URL}/v1/hooks/invocation-standard`,
@@ -186,6 +188,8 @@ describe("GET /v1/workflows/{id}/invocation", () => {
     const { body } = await invocation(wf.id);
     expect(body.hooks).toEqual([
       {
+        id: expect.any(String),
+        secret_missing: false,
         slug: "invocation-hmac",
         path: "/v1/hooks/invocation-hmac",
         url: `${PUBLIC_URL}/v1/hooks/invocation-hmac`,

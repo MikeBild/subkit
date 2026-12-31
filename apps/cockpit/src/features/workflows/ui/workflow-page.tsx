@@ -853,7 +853,7 @@ export function WorkflowPage({
                 ) : null}
               </TabBody>
             </CollapsibleSection>
-            {canWrite ? (
+            {canWrite || permissions.includes("inbound_hook:read") ? (
               <CollapsibleSection {...sectionProps("use", t("workflowPage.tab.use"))}>
                 <TabBody
                   testId="workflow-use"
