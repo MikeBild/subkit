@@ -48,9 +48,9 @@ const en: NotificationCopy = {
   taskDone: (name) => (name ? `The task “${name}” is done` : "A task is done"),
   taskFailed: (name) => (name ? `The task “${name}” failed` : "A task failed"),
   taskFailure: {
-    turn_limit_reached: "It reached its round limit.",
-    deadline_exceeded: "It reached its time limit.",
-    question_expired: "Its question was not answered in time.",
+    turn_limit_reached: "The run used all its rounds without a result.",
+    deadline_exceeded: "The run took longer than allowed.",
+    question_expired: "The run asked a question that nobody answered in time.",
   },
   grantExpiring: (name) =>
     name
@@ -100,9 +100,9 @@ const de: NotificationCopy = {
   taskFailed: (name) =>
     name ? `Die Aufgabe „${name}“ ist fehlgeschlagen` : "Eine Aufgabe ist fehlgeschlagen",
   taskFailure: {
-    turn_limit_reached: "Sie hat ihr Rundenlimit erreicht.",
-    deadline_exceeded: "Sie hat ihre Frist erreicht.",
-    question_expired: "Ihre Frage wurde nicht rechtzeitig beantwortet.",
+    turn_limit_reached: "Der Run hat alle Runden verbraucht, ohne ein Ergebnis zu liefern.",
+    deadline_exceeded: "Der Run hat länger gedauert als erlaubt.",
+    question_expired: "Der Run hat eine Frage gestellt, die niemand rechtzeitig beantwortet hat.",
   },
   grantExpiring: (name) =>
     name ? `Die Dauererlaubnis für „${name}“ läuft bald ab` : "Eine Dauererlaubnis läuft bald ab",

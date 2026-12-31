@@ -222,7 +222,7 @@ describe("the notification text", () => {
     await ctx.db.update(tenants).set({ language: "de" }).where(eq(tenants.id, ctx.tenant_id));
     await emit("task_run.failed", { task_id, failure_code: "deadline_exceeded" });
     const text = adapter.sends[0]?.text ?? "";
-    expect(text).toContain("Die Aufgabe „Wochenbericht“ ist fehlgeschlagen\nSie hat ihre Frist");
+    expect(text).toContain("Die Aufgabe „Wochenbericht“ ist fehlgeschlagen\nDer Run hat länger");
     expect(text).not.toContain("private goal");
   });
 
