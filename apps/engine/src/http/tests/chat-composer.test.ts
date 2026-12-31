@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { MAX_INLINE_BYTES, parseFileIdOrThrow } from "../../api/files-schemas.ts";
@@ -11,7 +11,9 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import { findRetainedFileReferences } from "../../files/reference-protection.ts";
+import { storageKey } from "../../files/resolver.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { getObjectStore } from "../../storage/object-store.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
 import { createHttpTestServer, type HttpTestServer } from "./setup.ts";
 
@@ -301,5 +303,205 @@ describe("chat composer tray", () => {
       content_base64: "",
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("bug #1773: a refused composer attachment changes nothing", () => {
+  const COMPOSER = "/v1/chat/composer/attachments";
+  let people = 0;
+
+  async function newPerson(): Promise<string> {
+    const [user] = await srv.db
+      .insert(users)
+      .values({
+        tenant_id: srv.tenantId,
+        email: `refused-${++people}@composer.test.local`,
+        role_id: await builtinRoleId(srv.db, "admin"),
+      })
+      .returning();
+    const key = `wf_live_${nextKeyHex(24)}`;
+    await srv.db
+      .insert(apiKeys)
+      .values({ tenant_id: srv.tenantId, user_id: user!.id, ...keyRow(key) });
+    return key;
+  }
+
+  async function personWithTray(name: string, count: number) {
+    const key = await newPerson();
+    for (let i = 0; i < count; i++)
+      expect(
+        (await api("POST", COMPOSER, upload(`${name}-${i}.txt`, `${name} ${i}`), key)).status,
+      ).toBe(201);
+    return key;
+  }
+
+  async function trayFileIds(key: string) {
+    const res = await api("GET", COMPOSER, undefined, key);
+    return ((await res.json()) as { items: Staged[] }).items.map((item) => item.file.id);
+  }
+
+  async function inventory() {
+    const rows = await srv.db
+      .select({ id: files.id, slug: files.slug, deleted_at: files.deleted_at })
+      .from(files)
+      .where(eq(files.tenant_id, srv.tenantId))
+      .orderBy(files.id);
+    const objects = await getObjectStore().list(`${srv.tenantId}/`);
+    return { rows, objects: objects.map((object) => object.key).sort() };
+  }
+
+  async function expectFull(res: Response) {
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe("composer_full");
+  }
+
+  /** Runs `rival` once, at the moment the next upload touches the object store. */
+  async function duringNext<T>(
+    operation: "put" | "head",
+    rival: () => Promise<void>,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const store = getObjectStore();
+    const original = store[operation].bind(store) as (...args: unknown[]) => Promise<unknown>;
+    let started = false;
+    const spy = spyOn(store, operation).mockImplementation((async (...args: unknown[]) => {
+      if (!started) {
+        started = true;
+        await rival();
+      }
+      return original(...args);
+    }) as never);
+    try {
+      const result = await run();
+      expect(started).toBe(true);
+      return result;
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("a refused eleventh upload leaves no file record and no stored bytes", async () => {
+    const key = await personWithTray("full", 10);
+    const tray = await trayFileIds(key);
+    const before = await inventory();
+    await expectFull(await api("POST", COMPOSER, upload("eleventh.txt", "eleventh"), key));
+    expect(await inventory()).toEqual(before);
+    expect(await trayFileIds(key)).toEqual(tray);
+  });
+
+  test("a refused upload keeps the file that already had the same content", async () => {
+    const key = await personWithTray("existing", 10);
+    const stored = await api("POST", "/v1/files/inline", upload("known.txt", "known"), key);
+    expect(stored.status).toBe(201);
+    const before = await inventory();
+    await expectFull(await api("POST", COMPOSER, upload("again.txt", "known"), key));
+    const { id } = (await stored.json()) as { id: string };
+    await expectFull(await api("POST", COMPOSER, { $file: id }, key));
+    expect(await inventory()).toEqual(before);
+  });
+
+  test("a refused upload does not bring back a deleted file with the same content", async () => {
+    const key = await personWithTray("deleted", 10);
+    const stored = await api("POST", "/v1/files/inline", upload("gone.txt", "gone"), key);
+    const { id } = (await stored.json()) as { id: string };
+    expect((await api("DELETE", `/v1/files/${id}`, undefined, key)).ok).toBe(true);
+    const before = await inventory();
+    await expectFull(await api("POST", COMPOSER, upload("gone.txt", "gone"), key));
+    expect(await inventory()).toEqual(before);
+  });
+
+  test("a full composer still refreshes a file it already holds", async () => {
+    const key = await personWithTray("refresh", 10);
+    const before = await inventory();
+    const res = await api("POST", COMPOSER, upload("refresh-3.txt", "refresh 3"), key);
+    expect(res.status).toBe(201);
+    expect(await inventory()).toEqual(before);
+    expect(await trayFileIds(key)).toHaveLength(10);
+  });
+
+  test("an invalid upload to a full composer is still named invalid", async () => {
+    const key = await personWithTray("invalid", 10);
+    const huge = "x".repeat(MAX_INLINE_BYTES + 1);
+    expect((await api("POST", COMPOSER, upload("huge.txt", huge), key)).status).toBe(413);
+  });
+
+  test("two uploads for the last free place leave one entry and one new file", async () => {
+    for (let round = 0; round < 4; round++) {
+      const key = await personWithTray(`last-${round}`, 9);
+      const before = await inventory();
+      const store = getObjectStore();
+      const put = store.put.bind(store);
+      const bothStoring = Promise.withResolvers<void>();
+      let storing = 0;
+      const spy = spyOn(store, "put").mockImplementation(async (objectKey, bytes) => {
+        if (++storing === 2) bothStoring.resolve();
+        await bothStoring.promise;
+        return put(objectKey, bytes);
+      });
+      const responses = await Promise.all(
+        ["a", "b"].map((rival) =>
+          api("POST", COMPOSER, upload(`${rival}-${round}.txt`, `${rival} ${round}`), key),
+        ),
+      ).finally(() => spy.mockRestore());
+      expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
+      const winner = (await responses.find((res) => res.status === 201)!.json()) as Staged;
+      const tray = await trayFileIds(key);
+      expect(tray).toHaveLength(10);
+      expect(tray).toContain(winner.file.id);
+      const after = await inventory();
+      const known = new Set(before.rows.map((row) => row.id));
+      expect(after.rows.filter((row) => !known.has(row.id)).map((row) => row.id)).toEqual([
+        parseFileIdOrThrow(winner.file.id),
+      ]);
+      expect(after.objects).toHaveLength(before.objects.length + 1);
+    }
+  });
+
+  test("losing the last place keeps a file another person took up meanwhile", async () => {
+    const key = await personWithTray("shared", 9);
+    const colleague = await newPerson();
+    const res = await duringNext(
+      "put",
+      async () => {
+        expect((await api("POST", COMPOSER, upload("s.txt", "shared"), colleague)).status).toBe(
+          201,
+        );
+        expect((await api("POST", COMPOSER, upload("w.txt", "shared winner"), key)).status).toBe(
+          201,
+        );
+      },
+      () => api("POST", COMPOSER, upload("s.txt", "shared"), key),
+    );
+    await expectFull(res);
+    const [kept] = await trayFileIds(colleague);
+    expect(kept).toBeDefined();
+    expect((await api("GET", `/v1/files/${kept}`, undefined, colleague)).status).toBe(200);
+    const [row] = await srv.db
+      .select({ storage_uri: files.storage_uri })
+      .from(files)
+      .where(and(eq(files.tenant_id, srv.tenantId), eq(files.id, parseFileIdOrThrow(kept!))));
+    expect(await getObjectStore().head(storageKey(row!.storage_uri))).not.toBeNull();
+  });
+
+  test("losing the last place leaves a deleted file with the same content deleted", async () => {
+    const key = await personWithTray("revived", 9);
+    const stored = await api("POST", "/v1/files/inline", upload("old.txt", "old"), key);
+    const { id } = (await stored.json()) as { id: string };
+    expect((await api("DELETE", `/v1/files/${id}`, undefined, key)).ok).toBe(true);
+    const deletedRow = async () =>
+      (await inventory()).rows.find((row) => row.id === parseFileIdOrThrow(id));
+    const before = await deletedRow();
+    expect(before?.deleted_at).not.toBeNull();
+    const res = await duringNext(
+      "head",
+      async () => {
+        expect((await api("POST", COMPOSER, upload("new.txt", "revived winner"), key)).status).toBe(
+          201,
+        );
+      },
+      () => api("POST", COMPOSER, upload("old.txt", "old"), key),
+    );
+    await expectFull(res);
+    expect(await deletedRow()).toEqual(before!);
   });
 });
