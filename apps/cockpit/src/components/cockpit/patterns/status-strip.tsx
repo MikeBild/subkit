@@ -98,7 +98,7 @@ export function StatusStrip({
       ) : null}
       {action ? (
         <span
-          className="ml-auto flex items-center max-sm:basis-full max-sm:*:flex-1"
+          className="ml-auto flex items-center max-sm:basis-full max-sm:*:h-auto max-sm:*:min-h-10 max-sm:*:flex-1 max-sm:*:whitespace-normal"
           data-slot="status-strip-action"
         >
           {renderAction(action)}
