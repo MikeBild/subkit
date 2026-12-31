@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildStepDag, detectCycles } from "../core/dag.ts";
+import { buildStepDag, detectCycles, topoSort } from "../core/dag.ts";
 import type { WorkflowDef } from "../types.ts";
 
 function wf(steps: WorkflowDef["steps"]): WorkflowDef {
@@ -188,5 +188,48 @@ describe("bug #1771: plain instruction text is not a step reference", () => {
         expect(detectCycles(dag).has_cycle).toBe(target === "consumer");
       }
     }
+  });
+
+  describe("file.source of a parse-file step", () => {
+    const parseFile = (file: Record<string, unknown>) =>
+      ({
+        id: "read",
+        kind: "transform",
+        language: "parse-file",
+        file,
+      }) as WorkflowDef["steps"][number];
+    const download = (expression: string): WorkflowDef["steps"][number] => ({
+      id: "download",
+      kind: "transform",
+      language: "javascript",
+      expression,
+    });
+
+    test("is a reference, so the source runs first even when it is declared later", () => {
+      const dag = buildStepDag(
+        wf([parseFile({ source: "download.data" }), download("return input.input.doc;")]),
+      );
+      expect(dag.edges).toEqual([{ from: "read", to: "download", reason: "jsonata_bare" }]);
+      expect(topoSort(dag)).toEqual(["download", "read"]);
+    });
+
+    test("closes a real cycle, also with the step itself", () => {
+      const mutual = buildStepDag(
+        wf([parseFile({ source: "download.data" }), download("return input.scope.read.data;")]),
+      );
+      expect(new Set(detectCycles(mutual).cycles[0]?.nodes)).toEqual(new Set(["read", "download"]));
+      const self = buildStepDag(wf([parseFile({ source: "read.data" })]));
+      expect(detectCycles(self).cycles).toEqual([{ nodes: ["read"], reasons: ["jsonata_bare"] }]);
+    });
+
+    test("a run input and the sheet name next to it are no step reference", () => {
+      const dag = buildStepDag(
+        wf([
+          parseFile({ source: "$input.download.doc", sheet: "All of the download. Then read." }),
+          download("return 1;"),
+        ]),
+      );
+      expect(dag.edges).toEqual([]);
+    });
   });
 });

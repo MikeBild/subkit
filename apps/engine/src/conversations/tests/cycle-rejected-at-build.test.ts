@@ -143,4 +143,32 @@ describe("workflow_cycle_detected · edit_workflow_patch", () => {
     );
     expect(result.ok).toBe(true);
   });
+
+  test("bug #1771: a cycle through file.source of a parse-file step is refused", async () => {
+    const draftRef = { current: makeAcyclicDraft() };
+    const before = JSON.stringify(draftRef.current);
+    const steps = [
+      {
+        id: "parse",
+        kind: "transform",
+        language: "parse-file",
+        file: { source: "download.data", format: "csv" },
+      },
+      {
+        id: "download",
+        kind: "transform",
+        language: "javascript",
+        expression: "return input.scope.parse.data;",
+      },
+    ];
+    const result = await editWorkflowPatchTool.execute(
+      makeCtx(() => draftRef.current, draftRef),
+      { patches: [{ op: "replace", path: "/steps", value: steps }] },
+    );
+    expect(result.ok).toBe(false);
+    const data = result.data as { error_code?: string };
+    expect(data.error_code).toBe("workflow_cycle_detected");
+    expect(JSON.stringify(result)).toContain("parse → download → parse");
+    expect(JSON.stringify(draftRef.current)).toBe(before);
+  });
 });
