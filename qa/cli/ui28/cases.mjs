@@ -31,9 +31,11 @@ export async function exercise(ports) {
   };
   const pending = await look();
   const run = await ports.cli(['system', 'restart', '--wait', '--json']);
-  const reopened = await look();
+  // An Engine that ended itself cannot answer: that is an observation too, not a lost result.
+  const reopen = () => look().catch(error => ({ unreachable: String(error.message) }));
+  const reopened = await reopen();
   await ports.wait(SETTLE_MS);
-  const settled = await look();
+  const settled = await reopen();
   return { baseline: { ...baseline, value }, saved: saved.saved_revision, target, pending,
     cli: { exit: run.exit, stdout: String(run.stdout).slice(0, 1000), stderr: String(run.stderr).slice(0, 400), calls: run.calls },
     reopened, settled };
@@ -68,11 +70,12 @@ function refusalProblems({ exit, stdout, calls }) {
 }
 
 function changeProblems(before, after, when) {
+  if (after.unreachable) return [`the status could not be reopened ${when} the restart request: ${after.unreachable}`];
   const problems = [];
   for (const field of ['boot_id', 'started_at', 'saved_revision', 'active_revision', 'activation_status', 'restart_supervised', 'pending_restart_fields'])
     if (!same(before.status[field], after.status[field]))
-      problems.push(`${field} changed ${when} the refusal: ${JSON.stringify(before.status[field])} became ${JSON.stringify(after.status[field])}`);
-  if (before.value !== after.value) problems.push(`the saved ${FIELD} changed ${when} the refusal: ${before.value} became ${after.value}`);
+      problems.push(`${field} changed ${when} the restart request: ${JSON.stringify(before.status[field])} became ${JSON.stringify(after.status[field])}`);
+  if (before.value !== after.value) problems.push(`the saved ${FIELD} changed ${when} the restart request: ${before.value} became ${after.value}`);
   return problems;
 }
 

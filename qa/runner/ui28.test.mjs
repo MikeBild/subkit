@@ -53,6 +53,7 @@ function world(faults = {}) {
     };
   };
   const request = async (path, { as, method = "GET", body } = {}) => {
+    if (engine.ended) throw new Error("fetch failed");
     if (path === STATUS && as === "peer") return status();
     if (path === "/v1/settings" && method === "PATCH" && as === "operator") {
       expect(body).toMatchObject({ scope: "global", expected_revision: engine.saved });
@@ -77,6 +78,7 @@ function world(faults = {}) {
     if (faults.noRequest) return { exit: 1, stdout: "", stderr: "", calls: [] };
     const answer = faults.answer ?? { status: 409, code: "not_supervised" };
     if (faults.rebootsAtOnce) reboot();
+    if (faults.ends) engine.ended = true;
     if (faults.rebootsLater) restartAt = clock + 250;
     if (faults.activates) {
       engine.active = engine.saved;
@@ -125,6 +127,7 @@ for (const [name, faults, hint] of [
   ["a CLI without JSON output", { stdout: "refused" }, "CLI printed"],
   ["an Engine that restarts at once", { rebootsAtOnce: true }, "boot_id changed right after"],
   ["an Engine that restarts a moment later", { rebootsLater: true }, `boot_id changed ${SETTLE_MS} ms after`],
+  ["an Engine that ends itself", { ends: true }, "could not be reopened right after the restart request: fetch failed"],
   ["a refusal that applies the revision", { activates: true }, "active_revision changed"],
   ["a refusal that drops the revision", { dropsRevision: true }, "saved_revision changed"],
   ["a refusal that fails the revision", { failsRevision: true }, "activation_status changed"],
@@ -134,3 +137,10 @@ for (const [name, faults, hint] of [
   test(`AC-1: ${name} fails`, async () => {
     expect(await verdict(faults)).toMatchObject({ status: "failed", expected, actual: expect.stringContaining(hint) });
   });
+
+test("AC-1: an accepted restart that ends the Engine reports the acceptance, not only the lost connection", async () => {
+  const result = await verdict({ ends: true, answer: { status: 202 } });
+  expect(result.status).toBe("failed");
+  expect(result.actual).toContain("answered HTTP 202");
+  expect(result.actual).toContain("could not be reopened");
+});
