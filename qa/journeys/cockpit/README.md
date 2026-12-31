@@ -24,8 +24,8 @@
 | [auditor-reopen-filtered-event-across-timezones](auditor-reopen-filtered-event-across-timezones.md) | Find a filtered audit event again through its link | automated |
 | [branding-customize-visible-theme-logos](branding-customize-visible-theme-logos.md) | Untertitel, Palette und Theme-Logos veröffentlichen | automated |
 | [branding-discard-unpublished-unicode-preview](branding-discard-unpublished-unicode-preview.md) | Preview and abandon an unpublished Unicode subtitle | automated |
-| [branding-keeps-signed-out-login-at-product-default](branding-keeps-signed-out-login-at-product-default.md) | Keep the signed-out login at the product appearance | known failing |
-| [branding-preserve-accessible-attribution-after-customization](branding-preserve-accessible-attribution-after-customization.md) | Retain accessible SubKit attribution after customization | known failing |
+| [branding-keeps-signed-out-login-at-product-default](branding-keeps-signed-out-login-at-product-default.md) | Keep the signed-out login at the product appearance | automated |
+| [branding-preserve-accessible-attribution-after-customization](branding-preserve-accessible-attribution-after-customization.md) | Retain accessible SubKit attribution after customization | automated |
 | [branding-reset-restores-defaults-and-can-reapply](branding-reset-restores-defaults-and-can-reapply.md) | Branding zurücksetzen und erneut anwenden | automated |
 | [branding-single-logo-remains-visible-across-themes](branding-single-logo-remains-visible-across-themes.md) | Ein einzelnes Workspace-Logo mit den dokumentierten CLI-Befehlen für beide Themes abrufen | spec only |
 | [branding-stale-editor-protects-newer-revision](branding-stale-editor-protects-newer-revision.md) | Neuere Branding-Änderung bei veraltetem Editor schützen | automated |

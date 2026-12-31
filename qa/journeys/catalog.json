@@ -12147,17 +12147,16 @@
       "given": "Managed Cloud signed Linux Engine, disposable Compose project and synthetic accounts.",
       "action": "Publish workspace branding and confirm a fresh signed-out login retains SubKit appearance while a signed-in member receives the workspace branding.",
       "expected": "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the fresh signed-out login kept the title \"SubKit Cockpit\", showed SubKit and no subtitle before and after branding revision 1 was saved (also in the login HTML over HTTP); a second administrator read the subtitle back over HTTP. The fresh signed-in member Cockpit showed the workspace name as browser title but not the subtitle.",
+      "readback": "Launcher run on main@836497b7600a (launcher-qa14505-cockpit): the fresh signed-out login kept the title \"SubKit Cockpit\", showed SubKit and no subtitle before and after branding was saved (also in the login HTML over HTTP); a second administrator read the subtitle back over HTTP, and the fresh signed-in member Cockpit displayed it.",
       "channel": "Cockpit Chromium and independent HTTP",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle."
       ],
-      "reason": "The signed-in browser Cockpit does not display the workspace subtitle. After PUT /v1/tenant/branding answered 200 and a second administrator read subtitle \"Synthetic branded entry QA14505\" back at revision 1, a fresh signed-in member session showed the workspace name as browser title but the subtitle nowhere on the page. The shell renders the WorkspaceSwitcher instead of BrandingWordmark (the only component that shows the subtitle) unless the Cockpit runs as an installed app (apps/cockpit/src/app/shell.tsx:82), so the documented \"optional subtitle below the name\" never reaches a browser session. The signed-out login part of the criterion holds.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
@@ -12168,17 +12167,16 @@
       "given": "Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.",
       "action": "Save a custom subtitle and palette, read persisted branding, then open a new browser session and inspect the accessibility tree.",
       "expected": "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): PUT /v1/tenant/branding with subtitle and palette indigo answered 200 and a second administrator read both back at revision 1. A fresh signed-in Cockpit session received the configured branding at revision 1, but its ARIA snapshot lists the workspace switcher, navigation, banner and chat and no \"powered by SubKit\" credit.",
+      "readback": "Launcher run on main@836497b7600a (launcher-qa14505-cockpit): PUT /v1/tenant/branding with subtitle and palette indigo answered 200 and a second administrator read both back. The ARIA snapshot of a fresh signed-in Cockpit session with that branding lists the subtitle and the paragraph \"powered by SubKit\" in the main navigation.",
       "channel": "HTTP save and readback, fresh signed-in Cockpit",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active."
       ],
-      "reason": "The accessible \"powered by SubKit\" credit is missing while custom branding is active. With subtitle and palette indigo saved (HTTP 200, read back by a second administrator at revision 1), a fresh signed-in Cockpit session receives that branding as configured at revision 1 from /v1/cockpit/bootstrap, but its accessibility tree contains no \"powered by SubKit\" node. BrandingAttribution (apps/cockpit/src/features/settings/ui/branding-mark.tsx) is not rendered anywhere in the shell; only the Settings editor preview contains the text. cockpit-branding.en.md promises that the attribution remains with your own branding.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
