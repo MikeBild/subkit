@@ -9,7 +9,7 @@ All changes stay under `qa/`, plus this note. No product code changes. One run, 
 | File | Role |
 |---|---|
 | `write-fixture.mjs` | Users API and write target on two loopback origins; logs every request before it answers; `prove()` shows that the log records a write |
-| `author.mjs` | Pure script of the chat model: next move from the Engine's own request; repeats the Engine's answers, never confirms |
+| `author.mjs` | Pure script of the chat model: next move from the Engine's own request; points to the card only when the Engine says one follows, never confirms |
 | `provider.mjs` | OpenAI-compatible model server around `author.mjs`, the "local unchecked model"; reuses the wire formats of `qa14516-web-watcher` |
 | `slack.mjs` | Slack Web API and signed Events API requests; signs with the Engine's Slack test helper |
 | `session.mjs` | Owner in the Cockpit (Chromium), second owner key, independent administrator, setup steps, schedule control |
@@ -54,3 +54,5 @@ the script and the Slack signature, and the blocked environment (exit 77). Live 
   own connectors, workflow and conversation; the rule of journey 16 is removed before the next one starts.
 - Built-in mock LLM rejected: its plans have no workflow that posts to a fixture and it cannot be scripted from
   outside the process.
+- The journeys use neutral workflow titles: a title with "write" or "daily" makes SubKit read "Run the workflow …" as a
+  new build. That is a separate product finding, reported with the build and not covered by these criteria.

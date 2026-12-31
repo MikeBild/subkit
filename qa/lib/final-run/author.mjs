@@ -1,8 +1,8 @@
 // The scripted chat model of the final-run journeys (UI-24). It stands in for a model that follows the guidance
 // SubKit sends: find the connectors, write the workflow into the draft, check it, try it out and ask to run it.
 // Every move is a pure function of the request the Engine sends. It uses only tools the Engine offers, takes the
-// connector ids from the Engine's own results, never confirms anything and repeats what the Engine answered, so
-// a journey reports SubKit's behaviour and not the script's.
+// connector ids from the Engine's own results, never confirms anything and closes a turn only with what the Engine
+// answered, so a journey reports SubKit's behaviour and not the script's.
 import { transcriptOf } from '../../cockpit/qa14516-web-watcher/author.mjs';
 
 const parse = value => {
@@ -72,7 +72,8 @@ export function refused(result) {
 }
 const connectorId = (calls, slug) => calls.filter(call => call.name === 'find_connector')
   .flatMap(call => objectsIn(call.result)).find(row => row.slug === slug && typeof row.id === 'string')?.id ?? null;
-/** The author's closing words: exactly what the Engine answered to run_workflow, never a claim of its own. */
+/** The author's closing words. For `final_run_card_follows` the Engine tells the model to say that the card
+ *  finishes the run; that status alone makes the author point to the card. Any other answer is quoted. */
 export function relay(result) {
   const row = objectsIn(result).find(entry => typeof entry.message === 'string' || typeof entry.status === 'string');
   if (row?.status === 'final_run_card_follows') return 'It has not run. The final-run card in this chat finishes it.';

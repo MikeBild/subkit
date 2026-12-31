@@ -24,8 +24,9 @@ The remaining UI-24 journeys can use it as it is:
 - `write-fixture.mjs`: a users API and a write target on two loopback origins. Every request is logged before it is
   answered. `prove()` sends one probe write; without it in the log, an empty log counts as `blocked`, never as a pass.
 - `provider.mjs` and `author.mjs`: the local unchecked model. The script finds the connectors, writes the workflow with
-  its goal into the draft, checks it, tries it out and asks to run it. It uses only offered tools, repeats what the
-  Engine answered and never confirms anything.
+  its goal into the draft, checks it, tries it out and asks to run it. It uses only offered tools and never confirms
+  anything. It points to the final-run card only when `run_workflow` answered `final_run_card_follows`; any other
+  answer it quotes.
 - `session.mjs`: the owner in the Cockpit, the owner's second key and an independent administrator for the read-back,
   workspace rules, and `startControl`, a confirmed workflow on the same cron as the journey's workflow.
 - `slack.mjs`: Slack's Web API on loopback and signed Events API requests, signed with the Engine's Slack test helper.

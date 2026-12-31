@@ -1,6 +1,6 @@
-// The write fixture of the final-run journeys (UI-24): one HTTP service on loopback that offers a users API to
-// read and one write target. It records every request before it answers, so its log is the independent witness
-// of a write. An empty log proves nothing on its own: `prove()` first sends one probe write from the harness,
+// The write fixture of the final-run journeys (UI-24): two HTTP services on loopback, a users API to read and one
+// write target. Each records every request before it answers, so its log is the independent witness
+// of a request. An empty log proves nothing on its own: `prove()` first sends one probe write from the harness,
 // and the verdict counts the empty window only when the log recorded exactly that probe.
 import { randomUUID } from 'node:crypto';
 import { startLoopbackService } from '../local-connectors.mjs';
