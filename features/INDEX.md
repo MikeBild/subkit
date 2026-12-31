@@ -113,3 +113,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14517 | Automate 2 cockpit journeys | Spec ready | features/QA-14517-automate-2-cockpit-journeys |
 | QA-14519 | Automate 1 http journeys | Spec ready | features/QA-14519-automate-1-http-journeys |
 | PROJ-13 | Set the signing secret of a webhook that a workflow trigger created | Spec ready | features/PROJ-13-set-the-signing-secret-of-a-webhook-that-a-workf |
+| QA-14520 | Automate 4 cli journeys | Spec ready | features/QA-14520-automate-4-cli-journeys |

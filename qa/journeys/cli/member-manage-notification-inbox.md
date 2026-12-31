@@ -2,15 +2,15 @@
 
 CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Benachrichtigungen pausieren und den Posteingang bearbeiten  
-**Who:** Workspace-Mitglied  
-**Given:** Isolierter Workspace. Inbox und Pausenzustand geprüft; Push und Desktop-Banner außerhalb des Tests.  
-**When:** Pause und Fortsetzung bedienen, neue und vorhandene Einträge lesen und Lesestatus prüfen.  
-**Read back through:** CLI und HTTP  
-**Status:** spec only, waiting for a harness
+**Goal:** Pause notifications and manage the inbox  
+**Who:** Workspace member  
+**Given:** Isolated workspace. Inbox and pause state are checked; push notifications and desktop banners are outside the test.  
+**When:** Pause and resume notifications, read new and existing entries and check the read status.  
+**Read back through:** CLI and HTTP  
+**Status:** automated · suite `launcher-qa14520-cli`
 
 **Then (acceptance criteria):**
 
-1. Einträge bleiben sichtbar, der Pausenstatus und die Lesemarkierungen sind unabhängig abrufbar.
+1. Entries stay visible; the pause state and the read markers can be retrieved independently.
 
-Harness: [`qa/exploratory/notifications/journey.py`](../../../qa/exploratory/notifications/journey.py)
+Harness: [`qa/cli/qa14520/cases.mjs`](../../../qa/cli/qa14520/cases.mjs)

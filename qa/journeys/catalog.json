@@ -7325,6 +7325,40 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14520-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14520/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "maintainer-route-future-events-after-active-subscription-retarget",
+        "member-manage-notification-inbox",
+        "on-call-replay-selected-failed-outbound-delivery"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14520-doctor-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14520-doctor/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-doctor-identifies-database-behind-live-engine-as-not-ready"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14507-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10209,39 +10243,41 @@
       "id": "maintainer-route-future-events-after-active-subscription-retarget",
       "surface": "cli",
       "persona": "Integration maintainer",
-      "goal": "Künftige Ereignisse einer aktiven Subscription an ein neues Ziel leiten",
-      "given": "Signierte v12.1.6 auf Managed Linux mit kontrollierten HTTP-Loopback-Empfängern und dokumentierter permissiver Einstellung der Wegwerf-Engine. Echte Workflow-Ereignisse und keine externen Dienste.",
-      "action": "Aktives Ziel im CLI wechseln und je ein Workflow-Ereignis vor und nach dem Wechsel unabhängig beobachten.",
-      "expected": "Die aktive Subscription sendet neue passende Ereignisse nur an ihr neues Ziel. Das unabhängige Abonnement und die gespeicherten Ziele früherer Zustellungen bleiben erhalten.",
-      "readback": "Das alte Ziel erhielt nur die erste Ausführung, das neue nur die zweite. Das unabhängige Ziel erhielt beide. HTTP zeigte dieselbe aktive Subscription mit unverändertem Filter und historischen Zielwerten.",
-      "channel": "CLI, HTTP und Empfängerjournal",
+      "goal": "Route future events of an active subscription to a new target",
+      "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
+      "action": "Change the active target in the CLI and independently observe one workflow event before and one after the change.",
+      "expected": "The active subscription sends new matching events only to its new target. The independent subscription and the stored targets of earlier deliveries remain unchanged.",
+      "readback": "Live run on main (launcher-qa14520-cli): the previous target got only the event before the change, the new target only the one after it, and the independent target both. After subscriptions patch --target-url the reader's HTTP GET showed the same active subscription with its filter and the new target. The HTTP delivery history kept the earlier rows of both subscriptions unchanged, the selected one with its previous target, and the CLI history matched it.",
+      "channel": "CLI, HTTP and receiver journal",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die aktive Subscription sendet neue passende Ereignisse nur an ihr neues Ziel. Das unabhängige Abonnement und die gespeicherten Ziele früherer Zustellungen bleiben erhalten."
-      ]
+        "The active subscription sends new matching events only to its new target. The independent subscription and the stored targets of earlier deliveries remain unchanged."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "member-manage-notification-inbox",
       "surface": "cli",
-      "persona": "Workspace-Mitglied",
-      "goal": "Benachrichtigungen pausieren und den Posteingang bearbeiten",
-      "given": "Isolierter Workspace. Inbox und Pausenzustand geprüft; Push und Desktop-Banner außerhalb des Tests.",
-      "action": "Pause und Fortsetzung bedienen, neue und vorhandene Einträge lesen und Lesestatus prüfen.",
-      "expected": "Einträge bleiben sichtbar, der Pausenstatus und die Lesemarkierungen sind unabhängig abrufbar.",
-      "readback": "GET bestätigte 600 Sekunden Pause und spätere Fortsetzung. Drei Einträge blieben sichtbar. Nach Bestätigung war die Anzahl ungelesener Einträge null. Ein separat als ungelesen markierter Eintrag erschien allein im CLI-Filter.",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace member",
+      "goal": "Pause notifications and manage the inbox",
+      "given": "Isolated workspace. Inbox and pause state are checked; push notifications and desktop banners are outside the test.",
+      "action": "Pause and resume notifications, read new and existing entries and check the read status.",
+      "expected": "Entries stay visible; the pause state and the read markers can be retrieved independently.",
+      "readback": "Live run on main (launcher-qa14520-cli): GET with a second key of the member confirmed a pause of 600 seconds and later its end. notifications inbox list showed the existing entry and the new one during the pause, and all three entries stayed visible. notifications inbox ack acknowledged 3 entries; HTTP then showed every entry read and an unread count of 0. An entry marked unread again appeared alone in the unread filter of a fresh CLI home and of HTTP.",
+      "channel": "CLI and HTTP",
       "source": {
-        "path": "qa/exploratory/notifications/journey.py",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Einträge bleiben sichtbar, der Pausenstatus und die Lesemarkierungen sind unabhängig abrufbar."
-      ]
+        "Entries stay visible; the pause state and the read markers can be retrieved independently."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "member-notification-cli-machine-readable",
@@ -10260,20 +10296,21 @@
       "id": "on-call-replay-selected-failed-outbound-delivery",
       "surface": "cli",
       "persona": "On-call operator",
-      "goal": "Eine fehlgeschlagene ausgehende Zustellung gezielt wiederholen",
-      "given": "Signierte v12.1.6 auf Managed Linux mit kontrollierten HTTP-Loopback-Empfängern und dokumentierter permissiver Einstellung der Wegwerf-Engine. Echte Workflow-Ereignisse und keine externen Dienste.",
-      "action": "Einen echten HTTP-503-Zustellversuch im CLI-Verlauf auswählen, Empfänger wiederherstellen und den Versuch einmal wiederholen.",
-      "expected": "Nach Wiederherstellung des Empfängers wiederholt der CLI-Befehl den gewählten Zustellversuch mit dem Originalereignis. Ein bereits erfolgreicher Versuch bleibt unverändert.",
-      "readback": "Der Empfänger protokollierte HTTP 503, 204 für ein anderes Ereignis und 204 für die explizite Wiederholung. Workflow-ID, Ausführungs-ID und Nutzdaten stimmten überein. Beide ursprünglichen History-Einträge blieben erhalten.",
-      "channel": "CLI, HTTP und Empfängerjournal",
+      "goal": "Replay a selected failed outbound delivery",
+      "given": "Signed Engine and CLI on Managed Linux with controlled HTTP loopback receivers and the documented permissive setting of the disposable Engine. Real workflow events and no external services.",
+      "action": "Select a real HTTP 503 delivery attempt in the CLI history, restore the receiver and replay the attempt once.",
+      "expected": "After the receiver is restored, the CLI command replays the selected delivery attempt with the original event. An attempt that already succeeded remains unchanged.",
+      "readback": "Live run on main (launcher-qa14520-cli): the receiver journal held 204 for the first event, 503 for the second, and 204 for one replay. The replay named the attempt selected in the CLI history and carried the same event type, workflow ID and execution ID. The reader's HTTP history gained one success for the selected event and kept both original attempts unchanged; the successful event was not sent again.",
+      "channel": "CLI, HTTP and receiver journal",
       "source": {
-        "path": "qa/exploratory/subscription-deliveries/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14520/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach Wiederherstellung des Empfängers wiederholt der CLI-Befehl den gewählten Zustellversuch mit dem Originalereignis. Ein bereits erfolgreicher Versuch bleibt unverändert."
-      ]
+        "After the receiver is restored, the CLI command replays the selected delivery attempt with the original event. An attempt that already succeeded remains unchanged."
+      ],
+      "suite": "launcher-qa14520-cli"
     },
     {
       "id": "operator-doctor-identifies-database-behind-live-engine-as-not-ready",
@@ -10283,16 +10320,17 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, previously working synthetic operator profile and independent public HTTP readiness.",
       "action": "Reopen doctor with a valid profile before, during and after stopping only PostgreSQL. Independently compare public health and readiness.",
       "expected": "Doctor identifies a live Engine with a failed database readiness check, advises DATABASE_URL and PostgreSQL, then reopens as reachable after recovery.",
-      "readback": "Signed retest observed {\"before\": {\"phase\": \"baseline\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 200, \"database\": \"pass\", \"failing\": []}, \"outage\": {\"phase\": \"database stopped\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 503, \"database\": \"fail\", \"failing\": [\"database\"]}, \"after\": {\"phase\": \"database restored\", \"health\": 200, \"healthState\": \"ok\", \"ready\": 200, \"database\": \"pass\", \"failing\": []}, \"cliBefore\": {\"phase\": \"baseline\", \"exit\": 0, \"overall\": \"warn\", \"reachable\": \"ok\", \"detail\": \"engine live=ok ready=ready version=13.1.2 database=pass schema=pass failing=none\", \"hint\": \"\", \"keySet\": true}, \"cliDuring\": {\"phase\": \"database stopped\", \"exit\": 2, \"overall\": \"blocked\", \"reach",
+      "readback": "Live run on main (launcher-qa14520-doctor-cli): public health stayed at 200 and the Engine process kept running throughout. With only PostgreSQL stopped, public readiness answered 503 with database fail, and doctor exited 2 with reachability blocked, live=ok, database=fail and the hint to check DATABASE_URL and PostgreSQL. Before the stop and after the restart readiness answered 200, and doctor exited 0 with reachability ok on the same saved profile.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-doctor-readiness/journey.mjs",
-        "line": 138
+        "path": "qa/cli/qa14520-doctor/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Doctor identifies a live Engine with a failed database readiness check, advises DATABASE_URL and PostgreSQL, then reopens as reachable after recovery."
-      ]
+      ],
+      "suite": "launcher-qa14520-doctor-cli"
     },
     {
       "id": "operator-keeps-pending-settings-when-unsupervised-restart-is-refused",
