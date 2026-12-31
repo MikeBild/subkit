@@ -320,6 +320,7 @@ describe.skipIf(process.platform === "win32")("start with existing data", () => 
   test("failed is reported only once both processes are gone, and a new start works", async () => {
     const { runtime, engine, statuses } = await setup('{"engine_version":"14.21.0","port":null}');
     await engine.start();
+    // allow-wall-clock: the crash window is measured from the real clock
     Object.assign(engine, { crashes: Array(5).fill(Date.now()) });
     process.kill(runtime.pid("engine"), "SIGKILL");
     await until(() => statuses.at(-1) === "failed");
