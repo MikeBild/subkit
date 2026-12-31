@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const base = env.QA_BASE;
@@ -59,7 +60,7 @@ async function signIn(key) {
 }
 try {
   const release = JSON.parse(env.QA_RELEASE);
-  assert.equal((await api('/health')).version, release.tag.replace(/^v/, ''));
+  assert.equal((await api('/health')).version, subjectEngineVersion(env));
   result.release = {tag: release.tag, productCommit: release.product_commit,
     engineSha256: env.QA_FIRST_ENGINE_SHA, cliSha256: env.QA_FIRST_CLI_SHA};
   result.stage = 'bootstrap and provision a regular member';

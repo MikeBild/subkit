@@ -5,6 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { writeEngineRequestProof } from '../engine-request-proof.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const release = JSON.parse(env.QA_RELEASE ?? '{}');
@@ -132,7 +133,7 @@ async function run(id, expected, work) {
 }
 
 try {
-  assert.equal((await call('/health')).version, (env.QA_RELEASE_TAG ?? release.tag ?? '').replace(/^v/, ''));
+  assert.equal((await call('/health')).version, subjectEngineVersion(env));
   const bootstrap = await call('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.SUBKIT_BOOTSTRAP_KEY, admin_email: 'handoff-admin@subkit-qa.example',
     tenant_name: 'Synthetic Composer QA', llm_provider: 'mock', llm_api_key: 'mock',
