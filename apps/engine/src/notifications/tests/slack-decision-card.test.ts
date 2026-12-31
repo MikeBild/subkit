@@ -185,7 +185,7 @@ describe("Slack decision card on notifications", () => {
       waitingEvent(task_run_id),
     );
     expect(result.delivered).toBe(1);
-    expect(adapter.sends[0]?.text).toContain("task_run.waiting");
+    expect(adapter.sends[0]?.text).toContain("wartet auf deine Freigabe");
     expect(actionIds(adapter.sends[0]?.card)).toContain(
       `sk_decide:approve:tool_approval:${approval_id}`,
     );

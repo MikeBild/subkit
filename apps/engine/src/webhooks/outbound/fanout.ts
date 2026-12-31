@@ -12,6 +12,7 @@ import type { RequestSource } from "../../execution/types.ts";
 import { assertTenantActive } from "../../identity/self-service.ts";
 import { logger } from "../../logging/index.ts";
 import type { NotificationEvent, NotificationSeverity } from "../../notifications/matcher.ts";
+import type { EnqueueRedelivery } from "../../notifications/redelivery.ts";
 import {
   type AdapterResolver,
   dispatchEvent as dispatchNotifications,
@@ -50,6 +51,45 @@ export function makeRegistryAdapterResolver(chatRegistry: ChatAdapterRegistry): 
       return chatRegistry.getFallback("sk_cli");
     }
     return adapter;
+  };
+}
+
+export const EVENT_FANOUT_QUEUE = "event.fanout" as const;
+
+export interface NotificationRedeliveryJob {
+  tenant_id: string;
+  notification_event_id: number;
+  rule_id: string;
+  attempt: number;
+}
+
+function redeliveryEnqueuer(
+  boss: PgBoss,
+  tenant_id: string,
+  notification_event_id: number,
+): EnqueueRedelivery {
+  return async ({ rule_id, attempt, delay_ms }) => {
+    const job: NotificationRedeliveryJob = { tenant_id, notification_event_id, rule_id, attempt };
+    const id = await boss.send(EVENT_FANOUT_QUEUE, job, {
+      retryLimit: 0,
+      startAfter: Math.max(1, Math.ceil(delay_ms / 1000)),
+    });
+    if (!id) throw new Error("notification could not be queued for a later delivery");
+  };
+}
+
+function notificationEvent(
+  tenant_id: string,
+  event_type: string,
+  payload: unknown,
+): NotificationEvent {
+  return {
+    tenant_id,
+    type: event_type,
+    payload: (payload ?? null) as Record<string, unknown> | null,
+    workflow_id: extractWorkflowId(payload),
+    severity: extractSeverity(event_type, payload),
+    request_source: extractRequestSource(payload),
   };
 }
 
@@ -166,22 +206,15 @@ export async function fanoutEvent(input: FanoutInput): Promise<FanoutStats> {
   let notifications_matched = 0;
   let notifications_delivered = 0;
   try {
-    const notifEvent: NotificationEvent = {
-      tenant_id,
-      type: event_type,
-      payload: (payload ?? null) as Record<string, unknown> | null,
-      workflow_id: extractWorkflowId(payload),
-      severity: extractSeverity(event_type, payload),
-      request_source: extractRequestSource(payload),
-    };
     const result = await dispatchNotifications(
       {
         db,
+        enqueueRedelivery: redeliveryEnqueuer(boss, tenant_id, event_row_id),
         ...(input.notificationAdapterResolver
           ? { resolveAdapter: input.notificationAdapterResolver }
           : {}),
       },
-      notifEvent,
+      notificationEvent(tenant_id, event_type, payload),
     );
     notifications_matched = result.matched;
     notifications_delivered = result.delivered;
@@ -236,4 +269,34 @@ export async function fanoutEventRow(
         : {}),
     }),
   );
+}
+
+export async function redeliverNotification(
+  db: Db,
+  boss: PgBoss,
+  job: NotificationRedeliveryJob,
+  opts: { notificationAdapterResolver?: AdapterResolver } = {},
+): Promise<number> {
+  const { tenant_id, notification_event_id, rule_id, attempt } = job;
+  const [row] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.tenant_id, tenant_id), eq(events.id, notification_event_id)))
+    .limit(1);
+  if (!row) return 0;
+  return await withTenantWork(tenant_id, async () => {
+    if (tenant_id !== SYSTEM_TENANT_ID) await assertTenantActive(tenant_id, db);
+    const result = await dispatchNotifications(
+      {
+        db,
+        redelivery: { rule_id, attempt },
+        enqueueRedelivery: redeliveryEnqueuer(boss, tenant_id, notification_event_id),
+        ...(opts.notificationAdapterResolver
+          ? { resolveAdapter: opts.notificationAdapterResolver }
+          : {}),
+      },
+      notificationEvent(tenant_id, row.type, row.payload),
+    );
+    return result.delivered;
+  });
 }

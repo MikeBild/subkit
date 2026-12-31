@@ -105,6 +105,12 @@ What you read below the choice:
 | “… cannot approve with the current role. Approval notifications stay with you until an administrator changes the role.” | Ask an administrator to give the person the role **Member** or **Administrator**, or name someone else. |
 | “Invitation prepared” | You are an administrator and named an unknown address. SubKit prepared an invitation and sent no email. Pass on the **Invitation link** yourself. It is shown only once. |
 
+### Notifications in chat channels
+
+A notification rule posts to a Slack or Telegram channel. The message says in the language of your workspace what happened, names the workflow, task or connector and, when SubKit knows it, the reason and a link. Results, error texts and answers never appear there, because other people may read the channel. Your own events keep their event name.
+
+If the channel is over its limit, briefly unavailable or refuses messages for a while, SubKit delivers the notification later, up to five more times with growing gaps. It drops a question or a result that was settled in the meantime. If SubKit cannot tell whether a message arrived, it does not send it again.
+
 ### Decide from Slack
 
 When a notification rule posts to a Slack channel, items that need a decision arrive as a card.

@@ -105,6 +105,12 @@ Was du unter der Auswahl liest:
 | „… darf mit der aktuellen Rolle nichts freigeben. Freigabe-Mitteilungen bleiben bei dir, bis ein Administrator die Rolle ändert.“ | Bitte einen Administrator, der Person die Rolle **Mitglied** oder **Administrator** zu geben, oder nenne jemand anderen. |
 | „Einladung vorbereitet“ | Du bist Administrator und hast eine unbekannte Adresse genannt. SubKit hat eine Einladung vorbereitet und keine E-Mail verschickt. Gib den **Einladungslink** selbst weiter. Er wird nur einmal angezeigt. |
 
+### Hinweise in Chat-Kanälen
+
+Eine Benachrichtigungsregel schreibt in einen Slack- oder Telegram-Kanal. Die Nachricht sagt in der Sprache deines Arbeitsbereichs, was passiert ist, und nennt den Workflow, die Aufgabe oder den Connector. Kennt SubKit den Grund und einen passenden Link, stehen auch sie darin. Ergebnisse, Fehlertexte und Antworten erscheinen dort nie, weil andere mitlesen können. Eigene Ereignisse behalten ihren Ereignisnamen.
+
+Hat der Kanal sein Limit erreicht, ist er kurz nicht erreichbar oder nimmt er gerade nichts an, liefert SubKit den Hinweis später nach, bis zu fünfmal mit wachsendem Abstand. Hat sich eine Frage oder ein Ergebnis inzwischen erledigt, entfällt der Hinweis. Kann SubKit nicht erkennen, ob eine Nachricht angekommen ist, schickt es sie nicht noch einmal.
+
 ### In Slack entscheiden
 
 Schickt eine Benachrichtigungsregel in einen Slack-Kanal, kommen Punkte, die eine Entscheidung brauchen, als Karte an.
