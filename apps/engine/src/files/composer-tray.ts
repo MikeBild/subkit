@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import type { Db, Executor } from "../db/client.ts";
+import type { Db, Executor } from "../db/index.ts";
 import {
   type ChatComposerAttachmentRow,
   chatComposerAttachments,
