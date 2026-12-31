@@ -41,6 +41,7 @@ following the UI-27 cli launcher (`qa/cli/ui27/`). The exploratory harness the c
 ## Decisions
 
 - HTTP instead of a Chromium page for the status readback: the channel is public HTTP and the status is plain JSON.
+- An Engine that ends itself cannot answer the second operator; the verdict reports that together with the CLI answer.
 - The `given` describes the shared session of the original observation. Its last sentence (restart after a supervised
   exit) belongs to the sibling journey; here the boot identity must not change, so nothing restarts the Engine.
 

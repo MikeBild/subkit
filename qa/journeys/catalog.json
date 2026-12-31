@@ -10318,7 +10318,7 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, separate synthetic operator identities. Chromium reopened the public HTTP status. The isolated launcher restarted the signed engine after its supervised exit.",
       "action": "Save a restart-required revision, request system restart with the signed CLI, and reopen status as a second operator.",
       "expected": "The unsupervised CLI restart is refused with not_supervised. The pending revision and boot identity remain unchanged.",
-      "readback": "Engine POST returned HTTP 409. The CLI exited 1 with not_supervised. The second operator saw the original boot identity and the same saved and active revision pointers with errors.ring_size still pending.",
+      "readback": "Live run on main (launcher-ui28-cli): the operator saved errors.ring_size 101 as revision 2, which waited for a restart. subkit system restart --wait --json sent one POST /v1/system/restart that answered HTTP 409 not_supervised, exited 1 and printed accepted false with that code. The second operator reopened the restart status over HTTP at once and again after five seconds: same boot id and start time, saved revision 2, active revision 1, errors.ring_size still pending with the saved value 101.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
         "path": "qa/cli/ui28/cases.mjs",
