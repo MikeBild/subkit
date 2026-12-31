@@ -68,7 +68,7 @@ const engineGate = line(/^\[\[ \$engine_version == /);
 const providerGate = (source: string) => [
   source.slice(
     source.indexOf("read -r release_tag release_version"),
-    source.indexOf('test "${QA_RELEASE_TAG:-$release_tag}"'),
+    source.indexOf('export QA_RELEASE_TAG="$release_tag"'),
   ),
   ...cliGate(source),
 ];
@@ -76,7 +76,7 @@ const healthGate = (source: string) =>
   line(/jq -e --arg version /)(source).map((text) => `cat "$QA_RUNTIME/health.json" | ${text}`);
 const clipperGate = (source: string) => [
   'release_json="$QA_RUNTIME/subject.json"; tag="$QA_RELEASE_TAG"; commit=fixture; unset QA_VERSION',
-  ...line(/^export .*QA_VERSION=/)(source),
+  ...line(/^version=|^export .*QA_VERSION=/)(source),
   'test "$QA_VERSION" = "$("$SUBKIT_CLI" --version)"',
 ];
 
@@ -279,5 +279,8 @@ test("bug #1645: no other harness derives the version from the subject tag", asy
     if (source.split("\n").some((text) => derived.test(text) && !fallback.test(text)))
       found.add(path);
   }
-  expect([...found].filter((path) => !PUBLISHED_ONLY.has(path)).sort()).toEqual([]);
+  expect(
+    [...found].filter((path) => !PUBLISHED_ONLY.has(path)).sort(),
+    "Compare with QA_VERSION: subjectEngineVersion() in qa/exploratory/subject-version.mjs, or qa/lib/cli-subject-version.sh",
+  ).toEqual([]);
 });

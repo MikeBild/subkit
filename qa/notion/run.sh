@@ -51,7 +51,7 @@ release = json.loads(sys.argv[1])
 tag = release.get("tag")
 if not isinstance(tag, str) or not tag.startswith("v"):
     raise SystemExit("resolved release is missing a version tag")
-print(tag, tag.removeprefix("v"))
+print(tag, release.get("version") or tag.removeprefix("v"))
 PY
 )
 test "${QA_RELEASE_TAG:-$release_tag}" = "$release_tag"

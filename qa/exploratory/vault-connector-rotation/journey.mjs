@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const out = env.QA_VAULT_OUTPUT;
@@ -84,7 +85,7 @@ async function read(workflow, generation) {
 
 try {
   assert.ok(fixtureA && fixtureB && fixtureA !== fixtureB);
-  assert.equal((await api('/health')).version, release.tag.replace(/^v/, ''));
+  assert.equal((await api('/health')).version, subjectEngineVersion(env));
   const boot = await api('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.QA_VAULT_BOOTSTRAP, admin_email: 'vault-operator@example.test',
     tenant_name: 'Synthetic Vault QA', llm_provider: 'mock', llm_api_key: 'mock',

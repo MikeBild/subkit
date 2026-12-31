@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const { QA_BASE: base, QA_RUNTIME: runtime, SUBKIT_BOOTSTRAP_KEY: bootstrap,
   QA_RELEASE_TAG: release, QA_CLI: cli, QA_INTAKE_WORKSPACE = 'primary' } = process.env;
@@ -10,7 +11,7 @@ const report = { schema_version: 1, release, workspace: QA_INTAKE_WORKSPACE,
   started_at: new Date().toISOString(), cases: [] };
 const version = spawnSync(cli, ['--version'], { encoding: 'utf8' });
 assert.equal(version.status, 0);
-assert.equal(version.stdout.trim(), release.slice(1));
+assert.equal(version.stdout.trim(), subjectEngineVersion(process.env));
 const digest = spawnSync('sha256sum', [cli], { encoding: 'utf8' });
 assert.equal(digest.status, 0);
 report.cli_version = version.stdout.trim();

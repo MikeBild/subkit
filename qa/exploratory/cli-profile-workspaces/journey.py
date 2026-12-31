@@ -17,6 +17,7 @@ CLI = RUNTIME / "subkit-linux-x64"
 EVIDENCE = RUNTIME / "evidence"
 SLUG = "shift-dispatch"
 TITLE = "Shift dispatch"
+ENGINE_VERSION = os.environ.get("QA_VERSION") or os.environ["QA_RELEASE_TAG"].removeprefix("v")
 report = {"release": os.environ["QA_RELEASE_TAG"], "goals": [], "cli": []}
 private_keys = []
 
@@ -41,7 +42,7 @@ def read_http(base, path, expected, key=None, body=None):
 def workspace(label):
     env = env_values(RUNTIME / f"{label}.env")
     base = "http://127.0.0.1:" + env["SUBKIT_HOST_PORT"]
-    assert read_http(base, "/ready", 200)["version"] == report["release"].removeprefix("v")
+    assert read_http(base, "/ready", 200)["version"] == ENGINE_VERSION
     boot = read_http(base, "/v1/bootstrap/complete", 200, body={
         "token": env["SUBKIT_BOOTSTRAP_KEY"], "admin_email": f"shift-{label}@example.test",
         "tenant_name": f"Synthetic shift {label}", "llm_provider": "mock", "llm_api_key": "mock",

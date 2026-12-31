@@ -50,7 +50,7 @@ bash qa/release.sh docker-compose.yml
 bash qa/release.sh subkit-linux-x64
 chmod +x "$QA_RUNTIME/subkit-linux-x64"
 export SUBKIT_CLI="$QA_RUNTIME/subkit-linux-x64"
-[[ $("$SUBKIT_CLI" --version) == "${QA_RELEASE_TAG#v}" ]]
+[[ $("$SUBKIT_CLI" --version) == "${QA_VERSION:-${QA_RELEASE_TAG#v}}" ]]
 stage=compose
 "${compose[@]}" up -d --wait --wait-timeout 180
 engine=$("${compose[@]}" ps -q engine)
@@ -60,7 +60,7 @@ expected=$(jq -r .engine_config_digest <<< "$QA_RELEASE")
 manifest=$(docker inspect --format '{{.Config.Image}}' "$engine")
 [[ $manifest == "$SUBKIT_IMAGE" ]]
 engine_version=$("${compose[@]}" exec -T engine /usr/local/bin/engine.bin --version)
-[[ $engine_version == *"${QA_RELEASE_TAG#v}"* ]]
+[[ $engine_version == *"${QA_VERSION:-${QA_RELEASE_TAG#v}}"* ]]
 jq -n --arg tag "$QA_RELEASE_TAG" --arg cli "$("$SUBKIT_CLI" --version)" --arg engine "$engine_version" \
   --arg image "$manifest" --arg config "$actual" --arg cli_sha256 "$(sha256sum "$SUBKIT_CLI" | cut -d' ' -f1)" \
   --arg product_revision "$(jq -r .product_commit <<< "$QA_RELEASE")" \
