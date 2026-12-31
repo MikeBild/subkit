@@ -48,9 +48,7 @@ elif ! compose_available; then
   blocked 'Object storage is unavailable: configure QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT and its bucket/credentials or provide a working Docker Compose environment.'
 fi
 # The Cockpit steps need a real Chromium.
-if ! node -e 'const {chromium}=require("playwright");const p=process.env.QA_CHROMIUM_EXECUTABLE||chromium.executablePath();require("fs").accessSync(p,require("fs").constants.X_OK)' >/dev/null 2>&1; then
-  blocked 'Chromium is unavailable: install the Playwright Chromium or set QA_CHROMIUM_EXECUTABLE.'
-fi
+qa_launcher_require_chromium
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 # The invitation journey joins the invited person with the signed Linux CLI.
