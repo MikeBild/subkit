@@ -1089,8 +1089,8 @@ const MESSAGES = {
     en: "The keys to your data are missing",
   },
   "workspace.err.secrets.body": {
-    de: "Deine Daten sind unverändert. Stell „device-vault.json“ aus einer Mac-Sicherung wieder her und versuch es noch einmal oder schick die Diagnose an den Support.",
-    en: "Your data is unchanged. Restore “device-vault.json” from a Mac backup and try again, or send the diagnostics to support.",
+    de: "Deine Daten sind unverändert. Stell „device-vault“ aus einer Mac-Sicherung wieder her und versuch es noch einmal oder schick die Diagnose an den Support.",
+    en: "Your data is unchanged. Restore “device-vault” from a Mac backup and try again, or send the diagnostics to support.",
   },
   "workspace.err.unreadable.title": {
     de: "SubKit kann eine eigene Datei nicht lesen",
