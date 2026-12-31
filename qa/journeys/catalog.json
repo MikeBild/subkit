@@ -8071,12 +8071,11 @@
         "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file."
       ],
-      "suite": "cli-workflow-boundaries",
-      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 4 of 9 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-force-retransmission-of-known-content",
@@ -12147,17 +12146,16 @@
       "given": "Managed Cloud signed Linux Engine, disposable Compose project and synthetic accounts.",
       "action": "Publish workspace branding and confirm a fresh signed-out login retains SubKit appearance while a signed-in member receives the workspace branding.",
       "expected": "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the fresh signed-out login kept the title \"SubKit Cockpit\", showed SubKit and no subtitle before and after branding revision 1 was saved (also in the login HTML over HTTP); a second administrator read the subtitle back over HTTP. The fresh signed-in member Cockpit showed the workspace name as browser title but not the subtitle.",
+      "readback": "Launcher run on main@836497b7600a (launcher-qa14505-cockpit): the fresh signed-out login kept the title \"SubKit Cockpit\", showed SubKit and no subtitle before and after branding was saved (also in the login HTML over HTTP); a second administrator read the subtitle back over HTTP, and the fresh signed-in member Cockpit displayed it.",
       "channel": "Cockpit Chromium and independent HTTP",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "A fresh unbranded login retains the SubKit title and does not show the workspace subtitle after customization, while a fresh signed-in Cockpit displays the subtitle."
       ],
-      "reason": "The signed-in browser Cockpit does not display the workspace subtitle. After PUT /v1/tenant/branding answered 200 and a second administrator read subtitle \"Synthetic branded entry QA14505\" back at revision 1, a fresh signed-in member session showed the workspace name as browser title but the subtitle nowhere on the page. The shell renders the WorkspaceSwitcher instead of BrandingWordmark (the only component that shows the subtitle) unless the Cockpit runs as an installed app (apps/cockpit/src/app/shell.tsx:82), so the documented \"optional subtitle below the name\" never reaches a browser session. The signed-out login part of the criterion holds.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
@@ -12168,17 +12166,16 @@
       "given": "Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.",
       "action": "Save a custom subtitle and palette, read persisted branding, then open a new browser session and inspect the accessibility tree.",
       "expected": "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): PUT /v1/tenant/branding with subtitle and palette indigo answered 200 and a second administrator read both back at revision 1. A fresh signed-in Cockpit session received the configured branding at revision 1, but its ARIA snapshot lists the workspace switcher, navigation, banner and chat and no \"powered by SubKit\" credit.",
+      "readback": "Launcher run on main@836497b7600a (launcher-qa14505-cockpit): PUT /v1/tenant/branding with subtitle and palette indigo answered 200 and a second administrator read both back. The ARIA snapshot of a fresh signed-in Cockpit session with that branding lists the subtitle and the paragraph \"powered by SubKit\" in the main navigation.",
       "channel": "HTTP save and readback, fresh signed-in Cockpit",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "A fresh signed-in Cockpit session exposes the powered by SubKit credit in its accessibility tree while custom branding is active."
       ],
-      "reason": "The accessible \"powered by SubKit\" credit is missing while custom branding is active. With subtitle and palette indigo saved (HTTP 200, read back by a second administrator at revision 1), a fresh signed-in Cockpit session receives that branding as configured at revision 1 from /v1/cockpit/bootstrap, but its accessibility tree contains no \"powered by SubKit\" node. BrandingAttribution (apps/cockpit/src/features/settings/ui/branding-mark.tsx) is not rendered anywhere in the shell; only the Settings editor preview contains the text. cockpit-branding.en.md promises that the attribution remains with your own branding.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
@@ -12313,17 +12310,16 @@
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Try to add an eleventh file, remove one of the ten existing entries, then try again.",
       "expected": "While the list is full, nothing changes partially; after the removal, the list accepts the new file.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full and the ten entries stayed unchanged, but the member's file inventory grew from 10 to 11. After removing capacity-01.txt in the Cockpit (DELETE 204) the retry answered 201 with that same new file, and HTTP and the reloaded Cockpit both listed ten files with capacity-11.txt first.",
+      "readback": "Launcher run on main@0160c521450a (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full with the ten entries and the file inventory unchanged; after removing capacity-01.txt in the Cockpit the retry was accepted, and the HTTP read-back and the Cockpit both showed ten files with capacity-11.txt first.",
       "channel": "Cockpit and public HTTP readback",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "While the list is full, nothing changes partially; after the removal, the list accepts the new file."
       ],
-      "reason": "A refused eleventh file still creates a file. POST /v1/chat/composer/attachments on a full composer answers 409 composer_full and leaves the ten entries unchanged, but the independent reader's GET /v1/files lists one more file than before (10 to 11); the retry after the removal returns that same file id. The stage operation stores the upload (storeUpload) before stageComposerFile checks the capacity and does not remove it on ComposerTrayFullError (apps/engine/src/api/operations/chat-composer.ts, stage handler), so a full composer changes the file inventory partially. Recovery after the removal works.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
@@ -39847,8 +39843,7 @@
       "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
       "readback": "The ask's texts through Accessibility name the app; the Engine's tool results to the model: the computer_snapshot of the app's window is done after Allow; local-allowances.json apps holds the bundle id with the team id codesign reports for the app; GET /v1/devices allowance_counts.app is one more than before the chat.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "known-failing",
-      "reason": "After Allow the step on the allowed app does not run. On the hosted macos-15 arm64 run 50792458198 (signed Desktop v14.18.6) the ask \"Allow SubKit to use “Google Chrome”?\" named the app and was answered with Allow; local-allowances.json recorded com.google.Chrome with team id EQHXZ8M8AV and GET /v1/devices allowance_counts.app went from 0 to 1. The computer_snapshot of the Chrome window w-65 that the ask had held then returned ok false, status failed, error_code helper_action_not_supported, “The app refused the action. Nothing was sent.”, and read no window: the Desktop's native helper refused to read the window of the app the person had just allowed.",
+      "status": "automated",
       "criteria": [
         "The ask names the app.",
         "After Allow the retried step runs.",

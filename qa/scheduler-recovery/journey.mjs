@@ -88,7 +88,7 @@ async function startEngine() {
       PATH: process.env.PATH, TZ: 'UTC', HOME: 'home', CONFIGURATION_DIRECTORY: 'config',
       STATE_DIRECTORY: 'state', NODE_ENV: 'production', ENGINE_LISTEN_HOST: '127.0.0.1',
       PORT: base.port, DATABASE_URL: process.env.QA_DATABASE_URL, MASTER_KEY: process.env.QA_MASTER_KEY,
-      SUBKIT_BOOTSTRAP_KEY: readFileSync('bootstrap-token', 'utf8'), LLM_PROVIDER: 'mock',
+      SUBKIT_BOOTSTRAP_KEY: readFileSync('bootstrap-token', 'utf8'), LLM_PROVIDER: 'mock', SUBKIT_ALLOW_MOCK: '1',
       OBJECT_STORAGE_ENDPOINT: process.env.QA_OBJECT_STORAGE_ENDPOINT, OBJECT_STORAGE_REGION: 'us-east-1',
       OBJECT_STORAGE_BUCKET: 'subkit', OBJECT_STORAGE_ACCESS_KEY_ID: 'subkit',
       OBJECT_STORAGE_SECRET_ACCESS_KEY: process.env.QA_OBJECT_STORAGE_SECRET_ACCESS_KEY, OBJECT_STORAGE_PATH_STYLE: 'true',

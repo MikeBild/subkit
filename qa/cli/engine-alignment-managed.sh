@@ -25,7 +25,7 @@ PY
 for tag in "$current" "$previous"; do
   folder="$QA_RUNTIME/$tag"
   mkdir -p "$folder"
-  GITHUB_OUTPUT="$folder/resolved" QA_RUNTIME="$folder" python3 qa/release.py resolve-native "$tag"
+  GITHUB_OUTPUT="$folder/resolved" QA_RUNTIME="$folder" python3 qa/release.py resolve-tag "$tag"
   cp "$folder/evidence/release.json" "$output/release-$tag.json"
   python3 - "$folder/evidence/release.json" <<'PY'
 import json

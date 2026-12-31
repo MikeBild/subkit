@@ -62,7 +62,7 @@ cli_digest=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["as
 printf '%s  %s\n' "$cli_digest" "$cli" | sha256sum -c -
 chmod 700 "$cli"
 bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
-"${compose[@]}" up -d --wait --wait-timeout 240
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 240
 export QA_BASE="http://$("${compose[@]}" port engine 3000)"
 export QA_ENGINE_BINARY_SHA=$("${compose[@]}" exec -T engine sha256sum /usr/local/bin/engine.bin | cut -d' ' -f1)
 test "$QA_ENGINE_BINARY_SHA" = "$digest"

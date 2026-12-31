@@ -97,7 +97,7 @@ YAML
   s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
   (
     . "$run_dir/$name.env"
-    exec env -i TZ=UTC PATH="$PATH" HOME="$workspace/home" CONFIGURATION_DIRECTORY="$workspace/config"       STATE_DIRECTORY="$workspace/state" NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port"       DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$db_port/subkit"       MASTER_KEY="$MASTER_KEY" SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" LLM_PROVIDER=mock       OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit       OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret"       OBJECT_STORAGE_PATH_STYLE=true "$engine"
+    exec env -i TZ=UTC PATH="$PATH" HOME="$workspace/home" CONFIGURATION_DIRECTORY="$workspace/config"       STATE_DIRECTORY="$workspace/state" NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port"       DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$db_port/subkit"       MASTER_KEY="$MASTER_KEY" SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1       OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit       OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret"       OBJECT_STORAGE_PATH_STYLE=true "$engine"
   ) >"$run_dir/$name-engine.private.log" 2>&1 &
   local pid=$!
   pids+=("$pid")

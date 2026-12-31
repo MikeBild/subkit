@@ -183,7 +183,15 @@ if [[ "$journey" == qa/knowledge-intake/journey.mjs || "$journey" == qa/knowledg
 # local provider selection and the default for every other journey.
 provider_env=("LLM_PROVIDER=$llm_provider")
 case "$journey" in
-  qa/catalog-discovery/journey.mjs|qa/workflow-authoring/journey.mjs|qa/exploratory/knowledge-pagination.py|qa/exploratory/workflow-history/cases.mjs) provider_env+=(SUBKIT_ALLOW_MOCK=1) ;;
+  qa/catalog-discovery/journey.mjs|qa/workflow-authoring/journey.mjs|qa/knowledge-intake/journey.mjs|qa/knowledge-search/journey.mjs|\
+  qa/mcp/business-reads.mjs|qa/mcp/signed-executable-smoke-fallback.mjs|qa/notification-delegate/invitation.mjs|qa/owner-invitation/journey.mjs|\
+  qa/usage-controls/journey.mjs|qa/usage-prices/journey.mjs|qa/usage-query/journey.mjs|qa/usage-series/journey.mjs|\
+  qa/exploratory/admin-settings/journey.mjs|qa/exploratory/categories/cases.mjs|qa/exploratory/cockpit-file-history/journey.mjs|\
+  qa/exploratory/cockpit-help/cases.mjs|qa/exploratory/cockpit-object-context/journey.mjs|qa/exploratory/conversation-workspace/history.mjs|\
+  qa/exploratory/conversation-workspace/journey.mjs|qa/exploratory/direct-skill-library/journey.mjs|qa/exploratory/intake-cli-recovery/journey.mjs|\
+  qa/exploratory/keyboard-cockpit/cases.mjs|qa/exploratory/knowledge-pagination.py|qa/exploratory/mcp-timeout/journey.mjs|\
+  qa/exploratory/solution-lifecycle/journey.mjs|qa/exploratory/workflow-history/cases.mjs|qa/exploratory/workspace-preferences/journey.mjs)
+    provider_env+=(SUBKIT_ALLOW_MOCK=1) ;;
 esac
 provider=qa/task-budget/provider.mjs
 if [[ "$journey" == qa/exploratory/first-time-settings/journey.mjs ]]; then provider=qa/task-personas/provider.mjs; fi

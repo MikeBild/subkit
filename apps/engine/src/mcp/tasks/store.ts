@@ -441,7 +441,7 @@ export async function listMcpTasks(
     .select()
     .from(mcpTasks)
     .where(eq(mcpTasks.tenant_id, tenant_id))
-    .orderBy(desc(mcpTasks.created_at))
+    .orderBy(desc(mcpTasks.created_at), desc(mcpTasks.id))
     .limit(limit)
     .offset(offset);
   return rows as McpTaskRow[];
