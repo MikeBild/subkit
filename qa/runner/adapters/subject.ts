@@ -209,9 +209,8 @@ export async function resolveReleaseSubject(
       GITHUB_OUTPUT: output,
     },
   );
-  const line = (await Bun.file(output).text())
-    .split("\n")
-    .find((entry) => entry.startsWith("release="));
+  const lines = (await Bun.file(output).text()).split("\n");
+  const line = lines.find((entry) => entry.startsWith("release="));
   if (!line) throw new Error(`Release ${tag} did not resolve`);
   const metadata = JSON.parse(line.slice("release=".length)) as ReleaseEvidence & {
     tag: string;
@@ -236,6 +235,7 @@ export async function resolveReleaseSubject(
     engineImage: metadata.engine_image,
     artifactSha256: engine.replace(/^sha256:/, ""),
     assetDigests: metadata.asset_digests,
+    shipsDesktop: lines.includes("desktop=true"),
     releaseId: metadata.release_id,
     publishedAt: metadata.published_at,
     releaseEvidence: {
