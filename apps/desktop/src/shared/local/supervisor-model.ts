@@ -169,7 +169,7 @@ export type UpgradePlan =
   | "downgrade_refused";
 
 export function upgradePlan(lastEngineVersion: string | null, appVersion: string): UpgradePlan {
-  if (lastEngineVersion === null) return "first_run";
+  if (lastEngineVersion === null || !parseVersion(lastEngineVersion)) return "backup_then_migrate";
   const order = compareVersions(appVersion, lastEngineVersion);
   if (order === 0) return "same_version";
   return order > 0 ? "backup_then_migrate" : "downgrade_refused";

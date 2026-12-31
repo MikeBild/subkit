@@ -56,6 +56,7 @@ export interface RunLoopParams {
   turn_abort_ctrl: AbortController;
   user_message_persisted?: boolean;
   next_suggestion_suppress?: boolean;
+  outage_retried?: boolean;
   elicitationBridge?: ElicitationBridge;
 }
 

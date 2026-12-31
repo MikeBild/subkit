@@ -192,14 +192,18 @@ const useOptionalProviderAttachments = () => useContext(ProviderAttachmentsConte
 
 export type PromptInputProviderProps = PropsWithChildren<{
   initialInput?: string;
+  input?: { value: string; onChange: (value: string) => void };
 }>;
 
 export const PromptInputProvider = ({
   initialInput: initialTextInput = "",
+  input,
   children,
 }: PromptInputProviderProps) => {
-  const [textInput, setTextInput] = useState(initialTextInput);
-  const clearInput = useCallback(() => setTextInput(""), []);
+  const [localInput, setLocalInput] = useState(initialTextInput);
+  const textInput = input?.value ?? localInput;
+  const setTextInput = input?.onChange ?? setLocalInput;
+  const clearInput = useCallback(() => setTextInput(""), [setTextInput]);
 
   const [attachmentFiles, setAttachmentFiles] = useState<(FileUIPart & { id: string })[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -295,7 +299,7 @@ export const PromptInputProvider = ({
         value: textInput,
       },
     }),
-    [textInput, clearInput, attachments, __registerFileInput],
+    [textInput, setTextInput, clearInput, attachments, __registerFileInput],
   );
 
   return (

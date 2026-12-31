@@ -59,6 +59,7 @@ export interface RunConversationTurnParams {
   };
   turn_abort_ctrl: AbortController;
   next_suggestion_suppress?: boolean;
+  outage_retried?: boolean;
   elicitationBridge?: ElicitationBridge;
   event?: RequestCredentialFormEvent;
   principal?: ResolvedPrincipal | null;
@@ -225,6 +226,7 @@ async function finishLoopTurn(
     ...(p.onEvent ? { onEvent: p.onEvent } : {}),
     ...(p.runtime_context ? { runtime_context: p.runtime_context } : {}),
     ...(askBeforeWriting ? { ask_before_writing: true } : {}),
+    ...(p.outage_retried ? { outage_retried: true } : {}),
     ...(p.next_suggestion_suppress !== undefined
       ? { next_suggestion_suppress: p.next_suggestion_suppress }
       : {}),

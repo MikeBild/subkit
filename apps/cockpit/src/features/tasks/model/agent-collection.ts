@@ -119,12 +119,10 @@ export function agentChain(
 }
 
 const RUN_FAILED: ReadonlySet<TaskRun["state"]> = new Set(["failed", "aborted"]);
-const RUN_DONE: ReadonlySet<TaskRun["state"]> = new Set(["completed", "result_ready"]);
 
 export function taskRunOutcome(state: TaskRun["state"]): Exclude<RunOutcome, "none"> | null {
   if (RUN_FAILED.has(state)) return "fail";
-  if (RUN_DONE.has(state)) return "success";
-  return null;
+  return state === "completed" ? "success" : null;
 }
 
 export function taskRunBars(

@@ -335,6 +335,28 @@ describe("compactConversation — a failed summary after an earlier one", () => 
 });
 
 describe("buildCompactionPrompt", () => {
+  test("a long tool input does not push the result and its ids out", () => {
+    const prompt = buildCompactionPrompt([
+      record({
+        id: "call-1",
+        role: "tool",
+        content: {
+          kind: "tool_call",
+          tool: "call_connector",
+          outcome: "ok",
+          input: { body: "x".repeat(9_000) },
+          output: { invoice_id: "inv_4711", rows: "y".repeat(9_000) },
+        },
+        created_at: "2026-01-01T00:00:00.000Z",
+      }),
+    ]);
+    const entry = prompt.split("\n").at(-1) ?? "";
+    expect(entry).toStartWith("tool_call call-1 call_connector [ok] output=");
+    expect(entry).toContain("inv_4711");
+    expect(entry).toContain('input={"body":"xxx');
+    expect(entry.length).toBeLessThanOrEqual(COMPACTION_MESSAGE_MAX_CHARS);
+  });
+
   test("drops the oldest entries first and stays at or under the input cap", () => {
     const filler = "x".repeat(3_000);
     const messages = Array.from({ length: 60 }, (_, i) =>

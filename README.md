@@ -494,6 +494,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Switch between chats without losing text, files or a waiting message | 14.21.0 |
+| Get chat notifications that name the task, the reason and a link, and arrive later when a limit held them back | 14.21.0 |
+| Let a task wait out a short outage of the AI provider and continue on its own | 14.21.0 |
 | Read in plain words what an approval allows before you decide | 14.20.0 |
 | See every approval rule in one table, with who confirmed each workflow and how often a rule asked in the last 7 days | 14.20.0 |
 | Prepare a change to the approval rules from an AI client or the command line; an administrator approves it in the browser | 14.20.0 |

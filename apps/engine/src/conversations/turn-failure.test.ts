@@ -6,6 +6,7 @@ import { LlmAccessMissing, LlmProviderError, LlmSpendLimitReached } from "../llm
 import { toLlmProviderError } from "../llm/provider-errors.ts";
 import {
   describeTurnFailure,
+  isTransientTurnFailure,
   LlmTimeoutError,
   providerFailureNotice,
   timeoutPhaseOf,
@@ -198,6 +199,32 @@ test("provider tool schema rejection is not reported as a network outage", () =>
   );
 });
 
+const callError = (statusCode: number | undefined, message: string) =>
+  new APICallError({
+    message,
+    url: "https://api.provider.test/v1",
+    requestBodyValues: {},
+    ...(statusCode ? { statusCode } : {}),
+  });
+
+describe("isTransientTurnFailure", () => {
+  test.each([
+    ["a 503", callError(503, "down"), true],
+    ["a typed 502", toLlmProviderError(callError(502, "bad gateway")), true],
+    ["an overloaded provider", new LlmProviderError("overloaded", "Overloaded"), true],
+    ["no connection", callError(undefined, "Cannot connect to API: ECONNRESET"), true],
+    ["a stalled answer", new LlmTimeoutError("chunk", 1_000), true],
+    ["the whole turn running out of time", new LlmTimeoutError("total", 1_000), false],
+    ["a refused request naming a number", callError(400, "at most 500 items"), false],
+    ["a missing model", callError(404, "model_not_found"), false],
+    ["a rejected key", callError(401, "invalid key"), false],
+    ["an answer cut at its limit", new LlmProviderError("other", "limit of 500 tokens"), false],
+    ["an internal error", new Error("timeout of something else"), false],
+  ])("%s", (_label, error, transient) => {
+    expect(isTransientTurnFailure(error)).toBe(transient);
+  });
+});
+
 describe("providerFailureNotice", () => {
   const missingModel = new APICallError({
     message: "The model `gpt-unknown` does not exist or you do not have access to it.",
@@ -233,6 +260,17 @@ describe("providerFailureNotice", () => {
     });
     expect(providerFailureNotice(refused, "de", null)).toContain("unterstützt diese Anfrage nicht");
     expect(providerFailureNotice(refused, "en", null)).toContain("does not support this request");
+  });
+
+  test("a request the provider refused is not reported as an outage", () => {
+    const refused = callError(422, "messages.3: unexpected role");
+    expect(describeTurnFailure(refused, now)).toMatchObject({
+      code: "llm_provider_unavailable",
+      kind: "request_refused",
+    });
+    expect(providerFailureNotice(refused, "en", null)).toContain("refused the request");
+    expect(providerFailureNotice(refused, "de", null)).toContain("hat die Anfrage abgelehnt");
+    expect(providerFailureNotice(callError(503, "down"), "en", null)).toContain("did not answer");
   });
 
   test("an unreachable provider points to the provider settings", () => {

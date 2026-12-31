@@ -25,6 +25,7 @@ import { useI18n } from "@/lib/i18n-context";
 import {
   type ApprovalBinding as ApprovalBindingModel,
   actionLine,
+  addedValue,
   askReasonKey,
   fullContent,
   LIVE_POLICY_KEY,
@@ -79,18 +80,7 @@ export function ApprovalBinding({
         />
       ) : null}
       {reason ? (
-        <p className="flex items-start gap-2 text-sm">
-          <MessageCircleQuestion
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          />
-          <span data-testid={`${testId}-ask-reason`}>{t(reason)}</span>
-          {binding.askDetail ? (
-            <ContextHelp label={t("chat.decision.details")} testId={`${testId}-ask-detail`}>
-              {t("common.engineWording", { text: binding.askDetail })}
-            </ContextHelp>
-          ) : null}
-        </p>
+        <AskReason reason={binding.askReason} detail={binding.askDetail} testId={testId} />
       ) : null}
       {request ? (
         <TechDetail
@@ -101,6 +91,38 @@ export function ApprovalBinding({
         />
       ) : null}
     </div>
+  );
+}
+
+export function AskReason({
+  reason,
+  detail,
+  testId,
+}: {
+  reason: string | null;
+  detail: string | null;
+  testId: string;
+}) {
+  const { t } = useI18n();
+  const key = askReasonKey(reason, detail);
+  if (!key) return null;
+  const added = addedValue(reason, detail);
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <MessageCircleQuestion
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <span className="min-w-0" data-testid={`${testId}-ask-reason`}>
+        {t(key)}
+        {added ? <code className="ml-1 font-mono break-all">{added}</code> : null}
+      </span>
+      {detail && !added && reason !== "always_ask" ? (
+        <ContextHelp label={t("chat.decision.details")} testId={`${testId}-ask-detail`}>
+          {t("common.engineWording", { text: detail })}
+        </ContextHelp>
+      ) : null}
+    </p>
   );
 }
 

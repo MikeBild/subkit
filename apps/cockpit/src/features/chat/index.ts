@@ -10,6 +10,7 @@ export { useCardState } from "./hooks/card-state";
 export { dropDraftSeed, selectionFromPath, setChatPath } from "./hooks/chat-path";
 export { useConversation, useConversationList } from "./hooks/conversation";
 export { useConversationModel } from "./hooks/conversation-model";
+export { createDraftStore } from "./hooks/drafts";
 export { HandoverPageContext } from "./hooks/handover-page";
 export { useLiveReveal, useLiveView } from "./hooks/live-view";
 export { useChatLookups } from "./hooks/lookups";
@@ -53,7 +54,6 @@ export {
   localizedTarget,
   NO_LIVE_REVIEWS,
   originLine,
-  type RestoreComposer,
   type StreamedDiff,
 } from "./model/labels";
 export { openQuestionOf } from "./model/open-question";

@@ -85,7 +85,7 @@ describe("notifications: fanout-event end-to-end", () => {
     const sent = adapter.sends[0];
     expect(sent?.workspace_id).toBe("W_FANOUT");
     expect(sent?.channel_id).toBe("C_ALERTS");
-    expect(sent?.text ?? "").toContain("execution.failed");
+    expect(sent?.text ?? "").toStartWith("A run failed");
 
     const deliveries = await ctx.db
       .select()

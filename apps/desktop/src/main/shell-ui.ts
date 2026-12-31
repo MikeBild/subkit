@@ -26,7 +26,7 @@ import {
   sourceName,
 } from "../shared/drop-model.ts";
 import { dictionary, type Locale, t } from "../shared/i18n.ts";
-import { enqueueNote, keepOwners, waitingFor } from "../shared/note-outbox.ts";
+import { dropOwners, enqueueNote, waitingFor } from "../shared/note-outbox.ts";
 import {
   type CaptureState,
   canSend,
@@ -337,8 +337,9 @@ export class ShellUi {
     return waitingFor(this.hooks.outbox.entries, this.hooks.owner()).length;
   }
 
-  keepNotesOf(owners: readonly string[]): void {
-    const saved = this.hooks.outbox.save((outbox) => keepOwners(outbox, owners));
+  discardNotesOf(owners: readonly string[]): void {
+    if (owners.length === 0) return;
+    const saved = this.hooks.outbox.save((outbox) => dropOwners(outbox, owners));
     if (!saved.ok) this.hooks.onError("capture.discard", saved.error);
   }
 

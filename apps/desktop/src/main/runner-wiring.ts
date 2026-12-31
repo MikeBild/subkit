@@ -164,8 +164,10 @@ export class RunnerWiring {
 
   private async enrolled(target: RunnerTarget): Promise<string | null> {
     const { allowances, vault } = this.options;
+    if (allowances.unreadable) return null;
     const known = allowances.runnerIdFor(target.origin);
-    if (known && vault.get(runnerKeyName(target.origin))) return known;
+    const usable = vault.opens(runnerKeyName(target.origin));
+    if (known && usable) return known;
     if (!vault.available()) return null;
     const pair = generateKeyPairSync("ed25519");
     const publicKey = pair.publicKey.export({ type: "spki", format: "pem" }).toString();

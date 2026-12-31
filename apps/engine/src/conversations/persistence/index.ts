@@ -23,6 +23,7 @@ import {
   recordFileLlmInlineBytes,
 } from "../../observability/instrumentation.ts";
 import { rememberRaw, truncateForLlm } from "../../tools/truncate.ts";
+import { storableJson } from "../../utils/index.ts";
 import { isProseQuestionElicitation, proseQuestionAnswer } from "../prose-question-answer.ts";
 import { scrubReferenceLabels } from "../references.ts";
 import { dropAssistantTail } from "../replay-tail.ts";
@@ -172,6 +173,8 @@ export async function appendMessage(
     const c = content as Record<string, unknown>;
     if (typeof c.text === "string") content = { ...c, text: scrubString(c.text) };
     content = scrubReferenceLabels(content);
+  } else {
+    content = storableJson(content);
   }
   const [row] = await fencedWrite(db, conversation_id, (tx) =>
     tx
@@ -216,7 +219,7 @@ export async function updateMessageContent(
     tx
       .update(conversationMessages)
       .set({
-        content: content as Record<string, unknown>,
+        content: storableJson(content) as Record<string, unknown>,
         ...(options.model !== undefined ? { model: options.model } : {}),
       })
       .where(eq(conversationMessages.id, message_id)),
@@ -276,7 +279,7 @@ export async function updateToolCallOutput(
   await fencedWrite(db, undefined, (tx) =>
     tx
       .update(conversationToolCalls)
-      .set({ output: output as Record<string, unknown>, outcome })
+      .set({ output: storableJson(output) as Record<string, unknown>, outcome })
       .where(eq(conversationToolCalls.id, tool_call_id)),
   );
 }

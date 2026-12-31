@@ -2,7 +2,7 @@ import { useInputHistory } from "@ui/hooks/use-input-history";
 import type { HistoryEntry } from "@ui/lib/input-history";
 import { IconButton } from "@ui/molecules/icon-button";
 import { FileText, Paperclip, SendHorizontal } from "lucide-react";
-import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ConversationReference } from "@/api/client";
 import { chatSeedFromUrl } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -27,7 +27,6 @@ import {
 } from "@/features/chat/model/mentions";
 import { DictationControl, insertTranscript } from "@/features/voice";
 import { useI18n } from "@/lib/i18n-context";
-import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import {
   attachmentName,
   attachmentSize,
@@ -37,7 +36,6 @@ import {
 } from "../api/attachments";
 import { dropSendFlag } from "../hooks/chat-path";
 import { useComposerHistory } from "../hooks/composer-history";
-import type { RestoreComposer } from "../model/labels";
 import { type ChatText, composerAnswerAccepted } from "../model/text";
 import type { TrayChip } from "../model/tray-model";
 import { MentionPicker, useMentionInput } from "./mention-picker";
@@ -57,7 +55,10 @@ export function ChatComposer({
   onOpenAttachment,
   onSend,
   onStop,
-  restoreRef,
+  references,
+  onReferences,
+  seeded: alreadySeeded = false,
+  onSeeded = () => {},
   answer,
   tray = [],
   onOpenTray = () => {},
@@ -78,7 +79,10 @@ export function ChatComposer({
   onOpenAttachment: (attachment: PendingAttachment) => void;
   onSend: (message: string, references: ConversationReference[]) => Promise<boolean>;
   onStop: () => void;
-  restoreRef: MutableRefObject<RestoreComposer | null>;
+  references: ConversationReference[];
+  onReferences: (references: ConversationReference[]) => void;
+  seeded?: boolean;
+  onSeeded?: () => void;
   answer: ChatText | null;
   tray?: readonly TrayChip[];
   onOpenTray?: (chip: TrayChip) => void;
@@ -95,8 +99,9 @@ export function ChatComposer({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
-  const [references, setReferences] = useState<ConversationReference[]>([]);
-  const seedReferences = useMemo(() => chatSeedFromUrl(window.location.search).references, []);
+  const [seedReferences] = useState(() =>
+    alreadySeeded ? [] : chatSeedFromUrl(window.location.search).references,
+  );
   const seeded = useSeedMentionReferences(seedReferences);
   const seededKey = useMemo(
     () => seeded.references.map((reference) => `${reference.type}:${reference.id}`).join(","),
@@ -119,21 +124,21 @@ export function ChatComposer({
   useEffect(() => {
     if (!seededKey || appliedSeed.current === seededKey) return;
     appliedSeed.current = seededKey;
-    setReferences((current) => dedupeReferences([...seeded.references, ...current]));
+    onReferences(dedupeReferences([...seeded.references, ...references]));
     const tokens = seeded.references.map(mentionTokenText).join(" ");
     const text = controller.textInput.value;
     setInput(text ? `${tokens} ${text}` : tokens);
     setSeedSettled(true);
-  }, [controller.textInput.value, seeded.references, seededKey, setInput]);
-  useEffect(() => {
-    restoreRef.current = (text, restored) => {
-      setInput(text);
-      setReferences(restored);
-    };
-    return () => {
-      restoreRef.current = null;
-    };
-  }, [restoreRef, setInput]);
+    onSeeded();
+  }, [
+    controller.textInput.value,
+    onReferences,
+    onSeeded,
+    references,
+    seeded.references,
+    seededKey,
+    setInput,
+  ]);
   const submit = async (text: string) => {
     if (seedPending) return;
     const trimmed = text.trim();
@@ -147,9 +152,10 @@ export function ChatComposer({
     const remembered = answer === null && keepHistory;
     if (remembered) history.remember(trimmed);
     controller.textInput.clear();
-    setReferences([]);
-    if (!(await onSend(trimmed, picked))) throw new Error("request handed back");
-    if (remembered) history.keep(trimmed);
+    onReferences([]);
+    void onSend(trimmed, picked).then((sent) => {
+      if (sent && remembered) history.keep(trimmed);
+    });
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -169,7 +175,7 @@ export function ChatComposer({
     setValue: controller.textInput.setInput,
     textareaRef,
     references,
-    setReferences,
+    setReferences: onReferences,
     candidates,
     loading: isLoading,
     onQueryChange: setQuery,
@@ -208,7 +214,6 @@ export function ChatComposer({
       textarea?.setSelectionRange(next.caret, next.caret);
     });
   };
-  useDirtyGuard(controller.textInput.value.trim().length > 0 || attachments.length > 0);
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea || textarea.disabled) return;

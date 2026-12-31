@@ -129,6 +129,7 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
     },
     source: "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
   },
+  openaiLong("gpt-6.3-astra", 8, 40, 0.4, [16, 0.8, 60]),
   openaiLong("gpt-6.2-astra", 8, 40, 0.4, [16, 0.8, 60]),
   openaiLong("gpt-6.2-sol", 2, 10, 0.1, [4, 0.2, 15]),
   openaiLong("gpt-6-astra", 10, 50, 1, [20, 2, 75]),

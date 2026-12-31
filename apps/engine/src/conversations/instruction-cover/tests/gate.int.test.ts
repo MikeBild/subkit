@@ -306,6 +306,47 @@ describe("the person's words at the gate, against stored messages", () => {
     expect(entries).toEqual([]);
   });
 
+  test("a workspace rule that asks is named as the reason, and other details are kept", async () => {
+    const conversation_id = await conversationWith([REQUEST]);
+    const tool_call_id = await toolCall(conversation_id);
+    const record = {
+      ran_without_asking: false,
+      rule: null,
+      bound_action: {
+        verb: "send",
+        effect_class: "ordinary",
+        target: null,
+        account: null,
+        recipients: [],
+        content_summary: null,
+        content: null,
+      },
+      because: null,
+      rule_id: null,
+      ask_reason: "content_not_given" as const,
+      ask_detail: "adds a link",
+    };
+    const recorded = (resolved_rule: "workspace_external_rule" | "write_gate") =>
+      recordPersonCover({
+        db: tdb.db,
+        tenant_id,
+        conversation_id,
+        tool_call_id,
+        tool: "call_connector",
+        actor_id: user_id,
+        cover: { instruction_covered: false, rule_covered: false, record },
+        resolved_rule,
+        proceeded: false,
+      });
+    expect(await recorded("workspace_external_rule")).toMatchObject({
+      ask_reason: "workspace_external_rule",
+    });
+    expect(await recorded("write_gate")).toMatchObject({
+      ask_reason: "content_not_given",
+      ask_detail: "adds a link",
+    });
+  });
+
   test("a covered plan that the policy still stopped is recorded as asked", async () => {
     const conversation_id = await conversationWith([REQUEST]);
     const cover = await resolvePersonCover(input(conversation_id));

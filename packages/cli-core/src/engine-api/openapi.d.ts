@@ -45428,6 +45428,10 @@ export interface components {
                             command_id: string | null;
                             binding_hash: string | null;
                         };
+                        /** @description Why the local step asks instead of running, as a stable code. */
+                        ask_reason?: string;
+                        /** @description What exactly the reason refers to, for example the class that always asks. */
+                        ask_detail?: string;
                         /**
                          * Format: uuid
                          * @description Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing.

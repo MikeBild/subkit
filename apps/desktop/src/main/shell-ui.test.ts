@@ -171,7 +171,7 @@ describe("bug #1621: a note waits only for the sign-in that captured it", () => 
     expect(ui.waiting()).toBe(0);
     await ui.flushQueued();
     expect(posted).toEqual([]);
-    ui.keepNotesOf(["owner-b"]);
+    ui.discardNotesOf(["owner-a"]);
     expect(outbox.entries).toEqual([]);
   });
 });
@@ -442,7 +442,7 @@ describe("bug #1621: a late completion stays with its sign-in", () => {
     online = true;
     const resolve = held();
     const flushing = ui.flushQueued();
-    ui.keepNotesOf([]);
+    ui.discardNotesOf(["owner-a"]);
     owner = "owner-b";
     resolve("A-item");
     await flushing;

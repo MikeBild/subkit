@@ -46,6 +46,18 @@ function isEntry(value: unknown): value is DeviceVaultEntry {
   );
 }
 
+export function isDeviceVault(raw: unknown): boolean {
+  const document = Object(raw) as Record<string, unknown>;
+  const { items } = document;
+  return (
+    document.schema === DEVICE_VAULT_SCHEMA &&
+    typeof items === "object" &&
+    items !== null &&
+    !Array.isArray(items) &&
+    Object.values(items).every(isEntry)
+  );
+}
+
 export function parseDeviceVault(raw: unknown): DeviceVaultDocument {
   const document = Object(raw) as Record<string, unknown>;
   if (document.schema !== DEVICE_VAULT_SCHEMA || Array.isArray(document.items)) {

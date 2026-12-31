@@ -89,6 +89,12 @@ describe("failures get a remedy", () => {
       "database",
     );
     expect(classifyLocalFailure("downgrade_refused")).toBe("version");
+    expect(classifyLocalFailure("local_keychain_unavailable: x")).toBe("keychain");
+    expect(classifyLocalFailure("local_keychain_refused: x")).toBe("keychain");
+    expect(classifyLocalFailure("local_secrets_missing: x")).toBe("secrets");
+    expect(classifyLocalFailure("local_file_unreadable: device-vault.json (EACCES)")).toBe(
+      "unreadable",
+    );
   });
 });
 

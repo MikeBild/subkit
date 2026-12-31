@@ -50,6 +50,8 @@ export interface ResumeSummary {
       kind?: string;
       diffs?: ConfirmDiff[];
       device?: LocalConfirmation;
+      ask_reason?: string;
+      ask_detail?: string;
       payment_id?: string;
     };
     summary: string;
@@ -459,6 +461,8 @@ export function pendingPrompt(
     kind?: string;
     diffs?: ConfirmDiff[];
     device?: LocalConfirmation;
+    ask_reason?: string;
+    ask_detail?: string;
     handover?: HandoverCard;
     payment_id?: string;
   };
@@ -506,6 +510,8 @@ export function pendingPrompt(
       ...(confirmKind ? { kind: confirmKind } : {}),
       ...(diffs ? { diffs } : {}),
       ...(device ? { device } : {}),
+      ...(device && typeof value.ask_reason === "string" ? { ask_reason: value.ask_reason } : {}),
+      ...(device && typeof value.ask_detail === "string" ? { ask_detail: value.ask_detail } : {}),
       ...(handover ? { kind: HANDOVER_CARD_KIND, handover } : {}),
       ...(paymentId ? { payment_id: paymentId } : {}),
     },

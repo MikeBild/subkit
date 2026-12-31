@@ -184,7 +184,8 @@ describe("postgres settings", () => {
 describe("updates and backups", () => {
   test("backs up before a newer engine migrates and refuses a downgrade", () => {
     expect(compareVersions("11.10.0", "11.9.3")).toBe(1);
-    expect(upgradePlan(null, "11.3.0")).toBe("first_run");
+    expect(upgradePlan(null, "11.3.0")).toBe("backup_then_migrate");
+    expect(upgradePlan("unknown", "11.3.0")).toBe("backup_then_migrate");
     expect(upgradePlan("11.3.0", "11.3.0")).toBe("same_version");
     expect(upgradePlan("11.3.0", "11.4.0")).toBe("backup_then_migrate");
     expect(upgradePlan("11.4.0", "11.3.0")).toBe("downgrade_refused");

@@ -28,6 +28,8 @@ export interface TaskRunToolCall {
   id: string;
   tool: string;
   outcome: string | null;
+  status?: number | null;
+  connector?: string | null;
 }
 
 export interface TaskRunProgressStep {
@@ -43,8 +45,21 @@ export function taskPlaybookProgressMarks(playbook: TaskPlaybookProgress): strin
   ];
 }
 
-export function taskRunToolCallActs(call: Pick<TaskRunToolCall, "tool" | "outcome">): boolean {
-  if (call.outcome !== "ok") return false;
+function accessRefused(status: number | null | undefined): boolean {
+  return status === 401 || status === 403 || status === 429 || (status ?? 0) >= 500;
+}
+
+export function taskRunConnectorAccessFailed(calls: readonly TaskRunToolCall[]): boolean {
+  const last = new Map<string, number>();
+  for (const call of calls)
+    if (call.connector && typeof call.status === "number") last.set(call.connector, call.status);
+  return [...last.values()].some(accessRefused);
+}
+
+export function taskRunToolCallActs(
+  call: Pick<TaskRunToolCall, "tool" | "outcome" | "status">,
+): boolean {
+  if (call.outcome !== "ok" || accessRefused(call.status)) return false;
   return call.tool.startsWith("wf_") || TASK_RUN_ACTING_TOOLS.includes(call.tool);
 }
 

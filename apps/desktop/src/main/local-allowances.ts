@@ -20,6 +20,7 @@ import {
   type FolderStatus,
   folderStatus,
   type LocalFilesState,
+  LocalFilesStateSchema,
   type LocalFolder,
   type LocalSite,
   mayTouch,
@@ -32,7 +33,7 @@ import {
   snapshotOf,
   wireAllowances,
 } from "../shared/local/files-allowances.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { JsonFile } from "./store.ts";
 import { volumeIdOf } from "./volume-id.ts";
 import type { WorkspaceApi } from "./workspace-api.ts";
 
@@ -97,17 +98,27 @@ export interface LocalAllowancesOptions {
 
 export class LocalAllowances {
   private state: LocalFilesState = parseLocalFiles(null);
+  private readonly file: JsonFile;
 
-  constructor(private readonly options: LocalAllowancesOptions) {}
+  constructor(private readonly options: LocalAllowancesOptions) {
+    this.file = new JsonFile(
+      options.path,
+      (value) => LocalFilesStateSchema.safeParse(value).success,
+    );
+  }
+
+  get unreadable(): boolean {
+    return this.file.unreadable !== null;
+  }
 
   load(): void {
-    this.state = parseLocalFiles(readJson(this.options.path));
+    this.state = parseLocalFiles(this.file.read());
   }
 
   private save(next: LocalFilesState): void {
     this.state = next;
     try {
-      writeJsonAtomic(this.options.path, next);
+      this.file.write(next);
     } catch (error) {
       this.options.onError(error);
     }
