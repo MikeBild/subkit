@@ -33,7 +33,7 @@
 | [browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers](browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers.md) | Suppress delivery when the selected feed is missing and send exactly one digest after the feed is restored. | spec only |
 | [browserless-shift-coordinator-receives-one-digest-after-delayed-render](browserless-shift-coordinator-receives-one-digest-after-delayed-render.md) | Read two matching delayed shift rows with normalized times and deliver one digest to the intended receiver. | spec only |
 | [chat-branch-from-earlier-turn-preserves-original-and-file](chat-branch-from-earlier-turn-preserves-original-and-file.md) | Früheres Gespräch mit Anhang abzweigen und Original erhalten | automated |
-| [chat-composer-capacity-recovery-preserves-queue](chat-composer-capacity-recovery-preserves-queue.md) | Use a full file queue again after removing an entry | known failing |
+| [chat-composer-capacity-recovery-preserves-queue](chat-composer-capacity-recovery-preserves-queue.md) | Use a full file queue again after removing an entry | automated |
 | [chat-composer-claim-only-selected-files](chat-composer-claim-only-selected-files.md) | Take only the wanted files into the conversation | automated |
 | [chat-composer-discover-staged-file-on-focus](chat-composer-discover-staged-file-on-focus.md) | See a newly staged file when the chat gets the focus again | automated |
 | [chat-composer-keeps-private-handoff-with-its-owner](chat-composer-keeps-private-handoff-with-its-owner.md) | Keep a waiting chat attachment private and claim it yourself | automated |

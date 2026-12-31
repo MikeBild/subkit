@@ -12297,17 +12297,16 @@
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Try to add an eleventh file, remove one of the ten existing entries, then try again.",
       "expected": "While the list is full, nothing changes partially; after the removal, the list accepts the new file.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full and the ten entries stayed unchanged, but the member's file inventory grew from 10 to 11. After removing capacity-01.txt in the Cockpit (DELETE 204) the retry answered 201 with that same new file, and HTTP and the reloaded Cockpit both listed ten files with capacity-11.txt first.",
+      "readback": "Launcher run on main@0160c521450a (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full with the ten entries and the file inventory unchanged; after removing capacity-01.txt in the Cockpit the retry was accepted, and the HTTP read-back and the Cockpit both showed ten files with capacity-11.txt first.",
       "channel": "Cockpit and public HTTP readback",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "While the list is full, nothing changes partially; after the removal, the list accepts the new file."
       ],
-      "reason": "A refused eleventh file still creates a file. POST /v1/chat/composer/attachments on a full composer answers 409 composer_full and leaves the ten entries unchanged, but the independent reader's GET /v1/files lists one more file than before (10 to 11); the retry after the removal returns that same file id. The stage operation stores the upload (storeUpload) before stageComposerFile checks the capacity and does not remove it on ComposerTrayFullError (apps/engine/src/api/operations/chat-composer.ts, stage handler), so a full composer changes the file inventory partially. Recovery after the removal works.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
