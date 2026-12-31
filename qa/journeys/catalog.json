@@ -7237,6 +7237,22 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-ui28-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui28/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-keeps-pending-settings-when-unsupervised-restart-is-refused"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14498-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10305,13 +10321,14 @@
       "readback": "Engine POST returned HTTP 409. The CLI exited 1 with not_supervised. The second operator saw the original boot identity and the same saved and active revision pointers with errors.ring_size still pending.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-restart-requests/journey.mjs",
-        "line": null
+        "path": "qa/cli/ui28/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The unsupervised CLI restart is refused with not_supervised. The pending revision and boot identity remain unchanged."
-      ]
+      ],
+      "suite": "launcher-ui28-cli"
     },
     {
       "id": "operator-live-log-follows-explicit-start-time",
