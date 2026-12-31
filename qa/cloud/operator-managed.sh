@@ -89,6 +89,8 @@ start() {
     local mode=server input=/dev/null operator_dir="$QA_RUNTIME/$label"
     local bootstrap password master pid database=subkit
     local -a storage=(OBJECT_STORAGE_BACKEND=filesystem OBJECT_STORAGE_ROOT="$operator_dir/files")
+    # Only the server bootstraps with the mock; the local workspace is set up by its launch secret.
+    local -a mock=()
     bootstrap=$(sed -n 's/^SUBKIT_BOOTSTRAP_KEY=//p' "$QA_RUNTIME/$label.env")
     password=$(sed -n 's/^SUBKIT_DB_PASSWORD=//p' "$QA_RUNTIME/$label.env")
     master=$(sed -n 's/^MASTER_KEY=//p' "$QA_RUNTIME/$label.env")
@@ -120,6 +122,7 @@ start() {
       mkfifo -m 600 "$input"
       exec 9<>"$input"
     else
+      mock=(SUBKIT_ALLOW_MOCK=1)
       local access=subkit s3_secret
       if [[ -n "${QA_MOVE_PG_ROOT:-}" ]]; then
         source qa/desktop/oidc-object-store/probe.sh
@@ -157,7 +160,7 @@ YAML
       exec env -i PATH="$PATH" HOME="$operator_dir/home" CONFIGURATION_DIRECTORY="$operator_dir/config" STATE_DIRECTORY="$operator_dir/state" \
         NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE="$mode" SUBKIT_LOCAL_PORT="$port" \
         DATABASE_URL="postgres://subkit:$password@127.0.0.1:$db_port/$database" MASTER_KEY="$master" \
-        SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
+        SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock "${mock[@]}" \
         "${storage[@]}" "$binary"
     ) <"$input" 9>&- >"$QA_RUNTIME/$label.engine.log" 2>&1 &
     pid=$!
@@ -208,7 +211,7 @@ YAML
       exec env -i PATH="$PATH" HOME="$operator_dir/home" CONFIGURATION_DIRECTORY="$operator_dir/config" STATE_DIRECTORY="$operator_dir/state" \
         NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
         DATABASE_URL="postgres://subkit:$password@127.0.0.1:$db_port/subkit" \
-        MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
+        MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1 \
         OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
         OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
         "$QA_RUNTIME/engine_linux_x64"

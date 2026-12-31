@@ -55,7 +55,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-"${compose[@]}" up -d --wait --wait-timeout 240
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 240
 export QA_BASE="http://$("${compose[@]}" port engine 3000)"
 export QA_RECEIVER="http://$("${compose[@]}" port fixture 8081)/state"
 export QA_ENGINE_ID=$(docker inspect --format '{{.Image}}' "$("${compose[@]}" ps -q engine)")
