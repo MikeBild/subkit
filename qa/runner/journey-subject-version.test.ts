@@ -14,14 +14,31 @@ const commit = "2936391fee47".padEnd(40, "0");
 const token = "ab".repeat(32);
 
 const journeys = [
-  "connector-oauth/journey.mjs",
-  "cockpit-help/cases.mjs",
-  "execution-stats/journey.mjs",
-  "file-data-management/journey.mjs",
-  "chat-composer-handoff/cases.mjs",
-  "credential-rollback/journey.mjs",
-  "first-run-provider/journey.mjs",
-  "first-run-provider/fallback.mjs",
+  "exploratory/connector-oauth/journey.mjs",
+  "exploratory/cockpit-help/cases.mjs",
+  "exploratory/execution-stats/journey.mjs",
+  "exploratory/file-data-management/journey.mjs",
+  "exploratory/chat-composer-handoff/cases.mjs",
+  "exploratory/credential-rollback/journey.mjs",
+  "exploratory/first-run-provider/journey.mjs",
+  "exploratory/first-run-provider/fallback.mjs",
+  "exploratory/categories/cases.mjs",
+  "exploratory/chat-consent/journey.mjs",
+  "exploratory/cockpit-object-context/journey.mjs",
+  "exploratory/connectors/cases.mjs",
+  "exploratory/google-calendar-workflow/journey.mjs",
+  "exploratory/installed-cockpit-positive/journey.mjs",
+  "exploratory/keyboard-cockpit/cases.mjs",
+  "exploratory/skill-candidate-decisions/bulk.mjs",
+  "exploratory/skill-candidate-decisions/pagination.mjs",
+  "exploratory/subscription-deliveries/journey.mjs",
+  "exploratory/vault-connector-rotation/journey.mjs",
+  "exploratory/workflow-history/cases.mjs",
+  "finance/operating/journey.mjs",
+  // These compare with PIN.version from qa/release-pin.mjs.
+  "exploratory/skill-candidate-decisions/journey.mjs",
+  "exploratory/task-owner-lifecycle/journey.mjs",
+  "exploratory/workspace-rename/journey.mjs",
 ];
 
 const scratch: string[] = [];
@@ -35,7 +52,7 @@ async function checkout(journey: string, root: string) {
   for (const path of [
     "lib",
     "release-pin.mjs",
-    `exploratory/${dirname(journey)}`,
+    dirname(journey),
     ...shared.map((name) => `exploratory/${name}`),
   ]) {
     await cp(join(qa, path), join(root, "qa", path), { recursive: true });
@@ -75,6 +92,7 @@ async function requestsOf(journey: string, kind: Subject["kind"], engineVersion:
   await checkout(journey, root);
   const selected = await subjectEnv(kind, root);
   await writeFile(join(root, "engine.log"), `subkit init --token ${token}\n`);
+  await writeFile(join(root, "playwright.mjs"), "export const chromium = {};\n");
   const paths: string[] = [];
   const engine = Bun.serve({
     hostname: "127.0.0.1",
@@ -82,20 +100,23 @@ async function requestsOf(journey: string, kind: Subject["kind"], engineVersion:
     fetch(request) {
       const { pathname } = new URL(request.url);
       paths.push(pathname);
-      return pathname === "/health"
-        ? Response.json({ version: engineVersion })
-        : Response.json({ code: "stub" }, { status: 503 });
+      if (pathname === "/health") return Response.json({ version: engineVersion });
+      if (pathname === "/ready") return Response.json({ status: "ready" });
+      return Response.json({ code: "stub" }, { status: 503 });
     },
   });
   try {
-    const child = Bun.spawn(["node", join(root, "qa/exploratory", journey)], {
+    const child = Bun.spawn(["node", join(root, "qa", journey)], {
       cwd: root,
       env: {
         ...selected,
         PATH: process.env.PATH ?? "",
         HOME: root,
         QA_BASE: `http://127.0.0.1:${engine.port}`,
+        QA_RUNTIME: root,
         QA_RESULTS: root,
+        QA_USAGE_OUTPUT: root,
+        QA_PLAYWRIGHT_MODULE: join(root, "playwright.mjs"),
         QA_FIRST_OUTPUT: root,
         QA_VAULT_OUTPUT: root,
         QA_FIRST_CLI_HOME: root,
@@ -110,7 +131,7 @@ async function requestsOf(journey: string, kind: Subject["kind"], engineVersion:
   } finally {
     await engine.stop(true);
   }
-  return paths;
+  return paths.filter((path) => path !== "/ready");
 }
 
 describe("bug #1645: the /health version check of the exploratory journeys", () => {
