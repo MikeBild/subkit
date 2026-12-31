@@ -120,6 +120,7 @@ const webhookInbound = {
   verifier: "github",
   active: true,
   origin: "crud",
+  secret_missing: false,
   created_at: TS,
   updated_at: TS,
 } satisfies Schemas["WebhookInbound"];
@@ -347,6 +348,60 @@ describe("subkit hooks create against the contract", () => {
       verifier: "github",
       secret: "s3cret",
     } satisfies Schemas["CreateWebhookInboundBody"]);
+  });
+});
+
+describe("subkit hooks set-secret against the contract", () => {
+  const setSecret = async (secret: string) => {
+    const secretFile = join(tmpDir, "secret.txt");
+    writeFileSync(secretFile, secret);
+    await runCommand(hooksCommand, {
+      rawArgs: ["set-secret", webhookInbound.id, "--secret-file", secretFile],
+    });
+  };
+
+  test("AC-2, AC-4: puts the secret read from the file and prints the hook without it", async () => {
+    reply = webhookInbound;
+    await setSecret("s3cret-of-the-sender\n");
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `PUT /v1/webhooks/inbound/${webhookInbound.id}/secret`,
+    ]);
+    expect(calls[0]?.body).toEqual({
+      secret: "s3cret-of-the-sender",
+    } satisfies Schemas["SetWebhookInboundSecretBody"]);
+    expect(JSON.parse(stdout)).toEqual(webhookInbound);
+    expect(stdout).not.toContain("s3cret-of-the-sender");
+  });
+
+  test("AC-7: an empty file is refused before a request leaves", async () => {
+    let stderr = "";
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      stderr += String(chunk);
+      return true;
+    }) as typeof process.stderr.write;
+    const exit = process.exit;
+    process.exit = ((code?: number) => {
+      throw new Error(`exit ${code}`);
+    }) as typeof process.exit;
+    try {
+      await setSecret(" \n").catch(() => undefined);
+    } finally {
+      process.exit = exit;
+    }
+    expect(stderr).toContain("--secret-file is empty");
+    expect(calls).toEqual([]);
+    process.exitCode = 0;
+  });
+
+  test("AC-1: list and get show a missing secret", async () => {
+    reply = { items: [{ ...webhookInbound, secret_missing: true }] };
+    await runCommand(hooksCommand, { rawArgs: ["list"] });
+    expect(stdout).toContain("secret_missing");
+    expect(stdout).toContain("true");
+    stdout = "";
+    reply = { ...webhookInbound, secret_missing: true };
+    await runCommand(hooksCommand, { rawArgs: ["get", webhookInbound.id] });
+    expect(JSON.parse(stdout)).toMatchObject({ secret_missing: true });
   });
 });
 
