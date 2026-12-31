@@ -63,7 +63,7 @@ done
 npm_config_cache="$runtime/npm-cache" npm ci --prefix qa --no-audit --no-fund >/dev/null
 rm -rf -- "$runtime/npm-cache"
 TIMEFORMAT='elapsed_s=%R user_cpu_s=%U system_cpu_s=%S'
-{ time "${compose[@]}" up --detach --wait --wait-timeout 420 > "$runtime/compose.raw" 2>&1; } 2> "$runtime/evidence/start-time.txt"
+{ time SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up --detach --wait --wait-timeout 420 > "$runtime/compose.raw" 2>&1; } 2> "$runtime/evidence/start-time.txt"
 rm "$runtime/compose.raw"
 engine=$("${compose[@]}" ps -q engine)
 {

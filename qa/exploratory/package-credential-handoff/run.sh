@@ -141,7 +141,7 @@ YAML
   env -i TZ=UTC PATH="$PATH" HOME="$dir/home" CONFIGURATION_DIRECTORY="$dir/config" STATE_DIRECTORY="$dir/state" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$pass@127.0.0.1:$database/$database_name" \
-    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$key" LLM_PROVIDER=mock \
+    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$key" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1 \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET="$bucket" \
     OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$binary" >"$dir/engine.private.log" 2>&1 &

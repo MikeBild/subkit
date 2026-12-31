@@ -69,7 +69,7 @@ start_engine() {
   chmod u+x "$assets/$1/engine_linux_x64"
   env -i TZ=UTC PATH="$PATH" HOME="$scratch/home" STATE_DIRECTORY="$scratch/state" CONFIGURATION_DIRECTORY="$scratch/config" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
-    DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$QA_FIRST_BOOTSTRAP" \
+    DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$QA_FIRST_BOOTSTRAP" SUBKIT_ALLOW_MOCK=1 \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$storage" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
     OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$assets/$1/engine_linux_x64" >"$scratch/engine.private" 2>&1 &

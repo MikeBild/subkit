@@ -49,7 +49,7 @@ export QA_BASE=http://127.0.0.1:$SUBKIT_HOST_PORT
 export SUBKIT_BOOTSTRAP_KEY="$(openssl rand -hex 32)"
 export SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 export MASTER_KEY="$(openssl rand -hex 32)"
-"${compose[@]}" up -d --wait --wait-timeout 180 >"$runtime/compose.log" 2>&1
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180 >"$runtime/compose.log" 2>&1
 engine=$("${compose[@]}" ps -q engine)
 docker inspect --format '{{.Config.Image}} {{.Image}}' "$engine" >"$QA_EVIDENCE/running-engine.txt"
 docker exec "$engine" sha256sum /usr/local/bin/engine.bin >>"$QA_EVIDENCE/running-engine.txt"

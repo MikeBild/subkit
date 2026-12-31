@@ -59,7 +59,7 @@ SUBKIT_BOOTSTRAP_KEY="$(openssl rand -hex 32)"
     "$(openssl rand -hex 24)" "$(openssl rand -hex 32)"
 } >"$env_file"
 trap cleanup EXIT
-"${compose[@]}" up -d --wait >"$QA_RUNTIME/compose.log" 2>&1
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait >"$QA_RUNTIME/compose.log" 2>&1
 image="$(docker inspect "$("${compose[@]}" ps -q engine)" --format '{{.Image}}')"
 test "$(docker network inspect "${project}_default" --format '{{.Internal}}')" = true
 test "$image" = "$(jq -r .engine_config_digest "$evidence/release.json")"
