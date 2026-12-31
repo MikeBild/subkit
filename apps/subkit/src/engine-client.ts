@@ -84,6 +84,7 @@ export type {
   FileStatusWire,
   FileVersionWire,
   FileWire,
+  UploadedFileWire,
 } from "./engine-client/files.ts";
 export {
   FILE_LINK_RESOURCE_TYPES,

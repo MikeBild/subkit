@@ -283,7 +283,7 @@ export type FinalizeOutcome =
   | { kind: "object_missing" }
   | { kind: "sha256_mismatch" }
   | { kind: "update_failed" }
-  | { kind: "finalized"; row: FileRow; scan_timed_out: boolean };
+  | { kind: "finalized"; row: FileRow; dedup: boolean; scan_timed_out: boolean };
 
 async function digestObject(key: string): Promise<{ sha256: string; size: number }> {
   const it = await getObjectStore().openRead(key);
@@ -383,11 +383,10 @@ export async function finalizeFile(
     return { kind: "sha256_mismatch" };
   }
 
-  const sibling = await findFileByContent(db, tenant_id, digest.sha256);
-  if (sibling && sibling.id !== row.id) {
+  const existing = await findFileByContent(db, tenant_id, digest.sha256);
+  if (existing && existing.id !== row.id) {
+    const sibling = await reuseCanonical(db, tenant_id, existing);
     await removeStoredFile(db, row.tenant_id, row.id, eq(files.status, row.status));
-    recordFileDedupHit();
-    await recordFilesDedupSeen(db, tenant_id);
     await auditAwait(
       {
         ...auditedBy(actor),
@@ -416,7 +415,7 @@ export async function finalizeFile(
       outcome: "success",
       duration_ms: Date.now() - input.started_at,
     });
-    return { kind: "finalized", row: sibling, scan_timed_out: false };
+    return { kind: "finalized", row: sibling, dedup: true, scan_timed_out: false };
   }
 
   const scan = await scanWithTimeout(await getObjectStore().openRead(key), {
@@ -487,5 +486,10 @@ export async function finalizeFile(
           : "scan_infected",
     duration_ms: Date.now() - input.started_at,
   });
-  return { kind: "finalized", row: updated, scan_timed_out: scan.verdict === "timeout" };
+  return {
+    kind: "finalized",
+    row: updated,
+    dedup: false,
+    scan_timed_out: scan.verdict === "timeout",
+  };
 }

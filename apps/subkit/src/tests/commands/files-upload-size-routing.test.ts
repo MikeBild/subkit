@@ -371,7 +371,7 @@ describe("bug #1774: sk files upload --no-dedup names an existing file as such",
     ) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const path = new URL(request.url).pathname;
-      if (path === "/v1/files/inline") return reply(row, known ? 200 : 201);
+      if (path === "/v1/files/inline") return reply({ ...row, dedup: known }, known ? 200 : 201);
       if (path === "/v1/files/batch-create") {
         const slot = { id: SLOT, upload_url: `/v1/files/${SLOT}/upload` };
         return reply({ files: [{ ...slot, headers: {}, expires_in: 3600, dedup: false }] }, 201);
@@ -434,9 +434,9 @@ describe("bug #1774: sk files upload --no-dedup names an existing file as such",
   });
 
   test("the help text promises a transfer, not a second file", () => {
-    const { dedup } = (filesCommand.subCommands as Record<string, CommandDef>).upload
-      ?.args as Record<string, { description: string; negativeDescription?: string }>;
-    for (const text of [dedup?.description, dedup?.negativeDescription]) {
+    const { upload: command } = filesCommand.subCommands as Record<string, CommandDef>;
+    const args = command?.args as Record<string, Record<string, unknown>> | undefined;
+    for (const text of [args?.dedup?.description, args?.dedup?.negativeDescription]) {
       expect(text).not.toContain("forces an upload");
       expect(text).toContain("existing file");
     }

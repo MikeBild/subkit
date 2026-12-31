@@ -377,6 +377,21 @@ describe("files HTTP integration", () => {
     expect(await activeIdsWithContent(content)).toEqual([first.file.id]);
   });
 
+  test("bug #1774: an inline upload tells a new file from an existing one", async () => {
+    const body = {
+      filename: "inline-delivery.txt",
+      content_base64: Buffer.from("inline-retransmission").toString("base64"),
+    };
+    const first = await post("/v1/files/inline", srv.apiKey, body);
+    expect(first.status).toBe(201);
+    const file = (await first.json()) as { id: string };
+    expect(file).toMatchObject({ dedup: false });
+
+    const again = await post("/v1/files/inline", srv.apiKey, body);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ id: file.id, dedup: true });
+  });
+
   test("bug #1774: finalize of deleted content answers a file that exists again", async () => {
     const content = "forced-retransmission-of-deleted-content";
     const first = await forceUpload(content, "deleted-delivery.txt");

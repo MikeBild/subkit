@@ -48867,6 +48867,22 @@
           "conversation_id"
         ]
       },
+      "UploadedFile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/File"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "dedup": {
+                "type": "boolean",
+                "description": "True when a file with this content already existed: the transferred bytes were verified and discarded, and this is the existing file. A separate upload id is gone. False when the upload became a new file."
+              }
+            }
+          }
+        ]
+      },
       "File": {
         "type": "object",
         "properties": {
@@ -93297,7 +93313,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/File"
+                  "$ref": "#/components/schemas/UploadedFile"
                 }
               }
             }
@@ -93307,7 +93323,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/File"
+                  "$ref": "#/components/schemas/UploadedFile"
                 }
               }
             }
@@ -93413,7 +93429,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/File"
+                  "$ref": "#/components/schemas/UploadedFile"
                 }
               }
             }
