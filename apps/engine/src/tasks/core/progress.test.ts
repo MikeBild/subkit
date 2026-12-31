@@ -4,6 +4,7 @@ import {
   TASK_RUN_ACTING_TOOLS,
   taskPlaybookProgressMarks,
   taskRunCallMarks,
+  taskRunConnectorAccessFailed,
   taskRunProgress,
   taskRunToolCallActs,
 } from "./progress.ts";
@@ -37,6 +38,30 @@ describe("taskPlaybookProgressMarks", () => {
     });
     expect(mark).toBe(`result:${workflowJsonDigest("x".repeat(5_000))}`);
     expect(mark).toHaveLength("result:".length + 64);
+  });
+});
+
+describe("taskRunConnectorAccessFailed", () => {
+  const call = (connector_id: string, status: number) => ({
+    id: `${connector_id}-${status}`,
+    tool: "call_connector",
+    outcome: "ok",
+    status,
+    connector_id,
+  });
+  test.each([
+    ["no call", [], false],
+    ["the last answer was a refusal", [call("a", 200), call("a", 401)], true],
+    ["a later call got through", [call("a", 503), call("a", 200)], false],
+    ["another connector stayed broken", [call("a", 500), call("b", 200)], true],
+    ["a throttled call", [call("a", 429)], true],
+    ["a missing record is an answer", [call("a", 404)], false],
+  ])("%s", (_label, calls, failed) => {
+    expect(taskRunConnectorAccessFailed(calls)).toBe(failed);
+  });
+
+  test("a refused call is no progress", () => {
+    expect(taskRunCallMarks([call("a", 403), call("b", 200)])).toEqual(["call:b-200"]);
   });
 });
 

@@ -4,6 +4,7 @@ import {
   conversationElicitations,
   conversationMessages,
   conversations,
+  conversationToolCalls,
   conversationTurns,
   roles,
   tasks,
@@ -214,6 +215,56 @@ describe("task.run-turn maps what happens in a turn to the run", () => {
       state: "failed",
       failure_code: "turn_failed",
     });
+  }, 180_000);
+
+  test("a short provider outage sleeps with growing gaps and gives up after five more tries", async () => {
+    const { w, run } = await freshRun();
+    const outage = {
+      runTurn: async () => {
+        throw new LlmProviderError("other", "bad gateway", { upstream_status: 502 });
+      },
+    };
+    const gaps: number[] = [];
+    for (let round = 0; round < 5; round++) {
+      const before = Date.now(); // allow-wall-clock: the wait is scheduled from the real clock
+      expect(await workQueuedTurn(outage)).toBe(true);
+      const slept = await runRow(w, run.id);
+      expect(slept).toMatchObject({ state: "sleeping", sleep_reason: "provider_throttled" });
+      gaps.push(Math.round(((slept.next_check_at?.getTime() ?? 0) - before) / 60_000));
+      expect(
+        await advanceTaskRun(db, {
+          tenant_id: w.tenant_id,
+          task_run_id: run.id,
+          now: new Date((slept.next_check_at?.getTime() ?? 0) + 1),
+        }),
+      ).toBe("resumed");
+    }
+    expect(gaps).toEqual([1, 5, 15, 30, 60]);
+    expect(await workQueuedTurn(outage)).toBe(true);
+    expect(await runRow(w, run.id)).toMatchObject({ state: "failed", failure_code: "turn_failed" });
+  }, 180_000);
+
+  test("an outage after a write is not continued on its own, after a read it is", async () => {
+    for (const [method, state] of [
+      ["POST", "failed"],
+      ["GET", "sleeping"],
+    ] as const) {
+      const { w, run } = await freshRun();
+      await workQueuedTurn({
+        runTurn: async () => {
+          await db.insert(conversationToolCalls).values({
+            tenant_id: w.tenant_id,
+            conversation_id: run.conversation_id,
+            tool: "call_connector",
+            input: { connector_id: "crm", method },
+            output: { status: 200, metadata: { connector_id: "crm", driver: "http" } },
+            outcome: "ok",
+          });
+          throw new LlmProviderError("other", "bad gateway", { upstream_status: 502 });
+        },
+      });
+      expect((await runRow(w, run.id)).state).toBe(state);
+    }
   }, 180_000);
 
   test("an orphaned turn waits for the person, and an older turn delivered again is not counted", async () => {

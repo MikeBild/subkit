@@ -5,6 +5,7 @@ import {
   appendUserMessage,
   describeTurnFailure,
   isExpectedCancellation,
+  isTransientTurnFailure,
   MODEL_RELAYED_ANSWER,
   runConversationTurn,
   TASK_RUN_CONTINUATION_ORIGIN,
@@ -298,12 +299,21 @@ async function driveTurn(
       } else {
         const described = describeTurnFailure(error);
         failure = driver.taskRunTurnFailure(described, deps.now());
+        if (turn_id && !failure.retry_at && isTransientTurnFailure(error))
+          failure.retry_at = await driver
+            .transientTurnRetryAt(
+              db,
+              { tenant_id: data.tenant_id, conversation_id, turn_id },
+              described,
+              deps.now(),
+            )
+            .catch(() => null);
         if (described.code === "llm_spend_limit_reached")
           await driver.recordBudgetWait(db, {
             ...scope,
             projected_tokens: driver.refusedTurnTokens(error),
           });
-        if (!MAPPED_TURN_FAILURES.has(described.code))
+        if (!failure.retry_at && !MAPPED_TURN_FAILURES.has(described.code))
           await recordConversationTurnFailure(db, data.tenant_id, conversation_id, described);
         logger.warn({
           module: "queue",

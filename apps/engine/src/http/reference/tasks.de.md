@@ -168,7 +168,7 @@ Ein Run wartet in diesen Fällen auf dich:
 - Seine Unterhaltung wurde abgebrochen, und der Run wollte dort eine Rückfrage stellen. SubKit stellt die Rückfrage nicht und öffnet die Unterhaltung nicht wieder. Der Run wartet mit dem Grund `conversation_abandoned`. Als Besitzerin der Aufgabe wählst du **In neuer Unterhaltung fortsetzen**: SubKit öffnet für dich eine neue Unterhaltung, übernimmt den Plan mit seinen Notizen und Ergebnissen, und der Run arbeitet dort weiter und kann seine Rückfrage erneut stellen. Schritte, die Belege aus der alten Unterhaltung brauchten, sammeln sie neu. Oder wähle **Run abbrechen**. So fortsetzen kann nur die Besitzerin der Aufgabe, angemeldet im Cockpit im Browser.
 - Das monatliche KI-Budget ist erreicht, oder der Arbeitsbereich hat gerade keinen KI-Anbieter. In diesen beiden Fällen musst du im Run nichts tun: Er arbeitet von selbst weiter, sobald das Budget es wieder erlaubt oder ein Anbieter eingerichtet ist.
 
-Ein Run schläft, wenn er sich selbst eine nächste Prüfung gesetzt hat, wenn der KI-Anbieter SubKit bremst oder solange die Aufgabe pausiert ist. Eine nächste Prüfung liegt höchstens 31 Tage voraus und nie hinter der Frist des Runs.
+Ein Run schläft, wenn er sich selbst eine nächste Prüfung gesetzt hat, wenn der KI-Anbieter SubKit bremst oder kurz ausfällt oder solange die Aufgabe pausiert ist. Bei einem Ausfall versucht es der Run bis zu fünfmal mit wachsendem Abstand erneut. Hat die abgebrochene Runde schon etwas geändert oder verschickt, endet der Run stattdessen, damit nichts doppelt geschieht. Eine nächste Prüfung liegt höchstens 31 Tage voraus und nie hinter der Frist des Runs.
 
 Zum Eingreifen öffnest du den Run im Reiter **Runs** und wählst **Unterhaltung öffnen**. Über der Unterhaltung steht eine Zeile: die Aufgabe, der Zustand, **Jetzt**, **Nächste Prüfung** und die Aktion **Abbrechen**. Schreib dort wie in jedem Chat.
 
@@ -197,6 +197,7 @@ SubKit fragt dich nur wieder, wenn sich etwas geändert hat, das du entschieden 
 
 - **Du änderst die Aufgabe.** Ändern sich Ziel, Kriterium, Plan, Anbindungen, Umgebung, Zeitplan, eine Grenze oder wem die Aufgabe gehört, ist das eine neue Einrichtung. Deren erstes Ergebnis wartet wieder auf dich.
 - **Du schickst ein Ergebnis zurück.** Nach **Nacharbeiten** wartet das überarbeitete Ergebnis auf dich, ebenso jedes spätere, bis du wieder eines bestätigst.
+- **Ein Connector hat den Zugriff verweigert oder war gestört.** Antwortete ein Connector zuletzt mit 401, 403, 429 oder einem Serverfehler ab 500, prüfst du das Ergebnis selbst.
 - **Der erste Run ist noch offen.** Solange du kein Ergebnis der Einrichtung bestätigt hast, wartet jeder Run auf dich. Bestätigst du eines, schließt SubKit auch die anderen offenen Ergebnisse derselben Einrichtung ab.
 
 Ein Ergebnis, das SubKit von selbst abgeschlossen hat, zählt nie als Bestätigung für spätere Runs. Jede Kette führt zurück zu einem Ergebnis, das ein Mensch bestätigt hat.

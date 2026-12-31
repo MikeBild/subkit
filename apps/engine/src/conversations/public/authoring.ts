@@ -71,9 +71,11 @@ export const importConnectorFromSpecTool = {
     return tool.importConnectorFromSpecTool.execute(ctx as never, rawArgs);
   },
 };
+export { toolCallOnlyReads } from "../tools/read-only-call.ts";
 export type { TurnFailure } from "../turn-failure.ts";
 export {
   describeTurnFailure,
+  isTransientTurnFailure,
   timeoutPhaseOf,
   turnFailureFramePayload,
   workerExpiredTurnFailure,

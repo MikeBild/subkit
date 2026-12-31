@@ -15,6 +15,10 @@ export const PROVIDER_FAILURE_NOTICES = {
     de: "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet, deshalb kam keine Antwort. Verbinde unter Einstellungen → KI & Modelle einen Anbieter und sende deine Nachricht dann erneut.",
     en: "This workspace has no AI access yet, so no answer was produced. Connect a provider under Settings → AI & models, then send your message again.",
   },
+  refused: {
+    de: "Der KI-Anbieter hat die Anfrage abgelehnt, deshalb kam keine Antwort. Wähle unter Einstellungen → KI & Modelle ein anderes Modell oder beginne eine neue Unterhaltung.",
+    en: "The AI provider refused the request, so no answer was produced. Choose another model under Settings → AI & models, or start a new conversation.",
+  },
   provider: {
     de: "Der KI-Anbieter hat nicht geantwortet, deshalb kam keine Antwort. Prüfe Anbieter und Modell unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
     en: "The AI provider did not answer, so no answer was produced. Check the provider and model under Settings → AI & models, then send your message again.",

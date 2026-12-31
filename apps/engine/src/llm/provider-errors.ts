@@ -50,6 +50,10 @@ const NETWORK_PATTERNS = [
   "timeout",
   "econnrefused",
   "etimedout",
+  "econnreset",
+  "connection was closed",
+  "cannot connect to api",
+  "fetch failed",
   "rate limit",
   "temporarily unavailable",
   "internal server error",
@@ -146,6 +150,38 @@ export function classifyProviderError(err: unknown): SubkitProviderErrorKind {
   if (statusCode !== null && (statusCode >= 500 || statusCode === 503)) return "network_5xx";
   if (NETWORK_PATTERNS.some((pattern) => message.includes(pattern))) return "network_5xx";
   return "other";
+}
+
+const UNREACHABLE_PATTERNS = [
+  "overloaded",
+  "service unavailable",
+  "temporarily unavailable",
+  "internal server error",
+  "timeout",
+  "econnrefused",
+  "etimedout",
+  "econnreset",
+  "connection was closed",
+  "cannot connect to api",
+  "fetch failed",
+] as const;
+
+function upstreamStatusOf(err: unknown): number | null {
+  const stated = err instanceof LlmProviderError ? err.details?.upstream_status : undefined;
+  return typeof stated === "number" ? stated : statusOf(err);
+}
+
+export function isTransientProviderError(err: unknown): boolean {
+  const status = upstreamStatusOf(err);
+  if (status !== null) return status >= 500 || status === 408;
+  if (err instanceof LlmProviderError && err.kind === "overloaded") return true;
+  const { message } = readErrorParts(err);
+  return UNREACHABLE_PATTERNS.some((pattern) => message.includes(pattern));
+}
+
+export function isRefusedProviderRequest(err: unknown): boolean {
+  const status = upstreamStatusOf(err);
+  return status !== null && status >= 400 && status < 500 && status !== 408;
 }
 
 export function isModelNotFoundError(err: unknown): boolean {
