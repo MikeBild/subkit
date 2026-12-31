@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installSubject, resolveReleaseSubject } from "./adapters/subject";
-import { validateSubject } from "./core/subject";
+import { pinFile, type Subject, validateSubject } from "./core/subject";
 
 const tag = "v1.2.3";
 const common = {
@@ -63,3 +63,23 @@ Path(os.environ["GITHUB_OUTPUT"]).write_text('release=${JSON.stringify(release)}
     },
   );
 }
+
+// Bug #1786: Linux metadata names no Desktop files, the pin still says whether the release ships them.
+test.each([true, false])("a Linux subject keeps the pin's Desktop flag: %p", async (published) => {
+  const root = await mkdtemp(join(tmpdir(), "qa-release-"));
+  try {
+    await mkdir(join(root, "qa"), { recursive: true });
+    await writeFile(
+      join(root, "qa/release.py"),
+      `import os
+from pathlib import Path
+Path(os.environ["GITHUB_OUTPUT"]).write_text('release=${JSON.stringify(linux)}\\ndesktop=${published}\\n')
+`,
+    );
+    const prepared = await resolveReleaseSubject(root, tag, root);
+    const handedOver = JSON.parse(JSON.stringify(prepared)) as Subject;
+    expect(pinFile(handedOver).desktop).toBe(published);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

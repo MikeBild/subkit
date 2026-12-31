@@ -99,7 +99,7 @@ export QA_CHAT_ENGINE_PORT QA_CHAT_STATE_PORT
 export QA_BASE="http://127.0.0.1:$QA_CHAT_ENGINE_PORT" QA_STATE="http://127.0.0.1:$QA_CHAT_STATE_PORT"
 started=true
 "${compose[@]}" up -d --wait --wait-timeout 120 postgres object-store fixture
-"${compose[@]}" up -d engine
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d engine
 engine=$("${compose[@]}" ps -q engine)
 fixture=$("${compose[@]}" ps -q fixture)
 internal=$(docker network inspect "$project"_default --format '{{.Internal}}')

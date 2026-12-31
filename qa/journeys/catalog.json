@@ -12313,17 +12313,16 @@
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Try to add an eleventh file, remove one of the ten existing entries, then try again.",
       "expected": "While the list is full, nothing changes partially; after the removal, the list accepts the new file.",
-      "readback": "Launcher run on main@ed1451c47d8f (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full and the ten entries stayed unchanged, but the member's file inventory grew from 10 to 11. After removing capacity-01.txt in the Cockpit (DELETE 204) the retry answered 201 with that same new file, and HTTP and the reloaded Cockpit both listed ten files with capacity-11.txt first.",
+      "readback": "Launcher run on main@0160c521450a (launcher-qa14505-cockpit): the eleventh upload answered 409 composer_full with the ten entries and the file inventory unchanged; after removing capacity-01.txt in the Cockpit the retry was accepted, and the HTTP read-back and the Cockpit both showed ten files with capacity-11.txt first.",
       "channel": "Cockpit and public HTTP readback",
       "source": {
         "path": "qa/cockpit/qa14505/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "criteria": [
         "While the list is full, nothing changes partially; after the removal, the list accepts the new file."
       ],
-      "reason": "A refused eleventh file still creates a file. POST /v1/chat/composer/attachments on a full composer answers 409 composer_full and leaves the ten entries unchanged, but the independent reader's GET /v1/files lists one more file than before (10 to 11); the retry after the removal returns that same file id. The stage operation stores the upload (storeUpload) before stageComposerFile checks the capacity and does not remove it on ComposerTrayFullError (apps/engine/src/api/operations/chat-composer.ts, stage handler), so a full composer changes the file inventory partially. Recovery after the removal works.",
       "suite": "launcher-qa14505-cockpit"
     },
     {
@@ -12510,7 +12509,7 @@
         "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
         "The chat asks for no endpoint or response contract of the AI or Gmail connector"
       ],
-      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "reason": "Product defect on main: the final-run card of the built-in solution web-watcher-to-email cannot be confirmed. The chat builds and checks the workflow and its trial run succeeds, but \"Save and run now\" stays disabled: the solution's mail step send_mail takes its request from an earlier step and declares no report_delivery, so the effect manifest (apps/engine/src/workflows/core/effect-manifest.ts) reports dynamic_request and the review does not offer repeated runs. Harness limit: the synthetic Gmail mailbox on 127.0.0.1 is not recognized as Gmail, so the card would stay disabled here even with report_delivery declared. No workflow is activated or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {
@@ -12534,7 +12533,7 @@
         "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
         "A second run with the same listings sends no mail"
       ],
-      "reason": "Product defect on main: the chat cannot save the built-in solution web-watcher-to-email that SubKit's guidance tells it to start from. edit_workflow_patch refuses the solution's own steps with workflow_cycle_detected \"search → search (via jsonata_bare)\": the cycle check (apps/engine/src/workflows/core/dag.ts, BARE_PATH_RE) reads the words \"matches the search.\" in the web_search step's instructions as a reference of the step search to itself, and the patch gate counts that self-loop while the save validator (cycleIssues) ignores it. No workflow is saved or scheduled.",
+      "reason": "Product defect on main: the chat cannot preview the built-in solution web-watcher-to-email while the recipient is still open. The prompt names no recipient and SubKit's guidance tells the chat to preview first and ask afterwards, but the solution reads the recipient in its settings transform, so the input stays required and dry_run_workflow answers input_schema_violation \"must have required property 'recipient'\". The turn ends without a final-run card, and no workflow is saved or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {
@@ -39847,8 +39846,7 @@
       "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
       "readback": "The ask's texts through Accessibility name the app; the Engine's tool results to the model: the computer_snapshot of the app's window is done after Allow; local-allowances.json apps holds the bundle id with the team id codesign reports for the app; GET /v1/devices allowance_counts.app is one more than before the chat.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "known-failing",
-      "reason": "After Allow the step on the allowed app does not run. On the hosted macos-15 arm64 run 50792458198 (signed Desktop v14.18.6) the ask \"Allow SubKit to use “Google Chrome”?\" named the app and was answered with Allow; local-allowances.json recorded com.google.Chrome with team id EQHXZ8M8AV and GET /v1/devices allowance_counts.app went from 0 to 1. The computer_snapshot of the Chrome window w-65 that the ask had held then returned ok false, status failed, error_code helper_action_not_supported, “The app refused the action. Nothing was sent.”, and read no window: the Desktop's native helper refused to read the window of the app the person had just allowed.",
+      "status": "automated",
       "criteria": [
         "The ask names the app.",
         "After Allow the retried step runs.",

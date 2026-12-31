@@ -189,4 +189,34 @@ describe("transform language parse-file", () => {
     expect(result.status).toBe("failed");
     expect(result.error?.code).toBe("parse_file_source_missing");
   });
+
+  test("bug #1771: a parse step declared before its source step still runs after it", async () => {
+    const doc = await upload("late.csv", "text/csv", new TextEncoder().encode("id,total\n1,10\n"));
+    const { workflow_id } = await createWorkflowRow(ctx, {
+      name: "parse before download",
+      steps: [
+        {
+          id: "read",
+          kind: "transform",
+          language: "parse-file",
+          file: { source: "download.data", format: "csv" },
+        },
+        {
+          id: "download",
+          kind: "transform",
+          language: "javascript",
+          expression: "return input.input.doc;",
+        },
+      ],
+    });
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id },
+      input: { doc },
+    });
+    expect(result.error).toBeFalsy();
+    expect(result.status).toBe("succeeded");
+    expect(result.output).toMatchObject({ rows: [{ id: "1", total: "10" }], row_count: 1 });
+  });
 });

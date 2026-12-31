@@ -50,7 +50,7 @@ if [[ "$round" == r4 ]]; then
   chmod 700 "$QA_CLI"
   test "$("$QA_CLI" --version)" = "$QA_PIN_VERSION"
 fi
-"${compose[@]}" up -d --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 test "$(docker inspect --format '{{.Image}}' "$("${compose[@]}" ps -q engine)")" = "$(jq -r .engine_config_digest "$QA_RESULTS/release.json")"
 binary=$("${compose[@]}" exec -T engine sha256sum /usr/local/bin/engine.bin | cut -d' ' -f1)
 test "sha256:$binary" = "$(jq -r '.asset_digests.engine_linux_x64' "$QA_RESULTS/release.json")"

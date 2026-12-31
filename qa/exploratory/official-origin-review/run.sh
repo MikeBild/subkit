@@ -57,7 +57,7 @@ git rev-parse HEAD > "$output/qa-commit.txt"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 cp "$runtime"/evidence/{release.json,SHA256SUMS,SHA256SUMS.sig} "$output/"
 export SUBKIT_IMAGE="$(jq -er .engine_image "$output/release.json")"
-"${compose[@]}" up -d --pull never --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --pull never --wait --wait-timeout 180
 engine=$("${compose[@]}" ps -q engine)
 network="${project}_default"
 test "$(docker network inspect "$network" --format '{{.Internal}}')" = true

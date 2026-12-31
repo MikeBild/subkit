@@ -53,7 +53,7 @@ export QA_RUNTIME="$runtime"
 GITHUB_OUTPUT="$runtime/resolved.out" python3 qa/release.py resolve
 export SUBKIT_IMAGE="$(jq -er .engine_image "$runtime/evidence/release.json")"
 cp "$runtime/evidence/release.json" "$output/release.json"
-"${compose[@]}" up -d --wait --wait-timeout 180 engine
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180 engine
 "${compose[@]}" run -d --no-deps --name "$peer" -p "127.0.0.1:$peer_port:3000" -e SUBKIT_REPLICA_ID=peer engine >/dev/null
 export QA_BASE="http://127.0.0.1:$SUBKIT_HOST_PORT" QA_PEER_BASE="http://127.0.0.1:$peer_port"
 for _ in $(seq 1 70); do

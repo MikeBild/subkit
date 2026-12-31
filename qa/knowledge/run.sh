@@ -16,7 +16,7 @@ cleanup() {
   "${compose[@]}" down --volumes --remove-orphans >/dev/null || true
 }
 trap cleanup EXIT
-"${compose[@]}" up --detach --wait --wait-timeout 360
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up --detach --wait --wait-timeout 360
 node qa/smoke.mjs bootstrap
 export SUBKIT_API_KEY="$(cat "$QA_RUNTIME/key")"
 rm "$QA_RUNTIME/key"

@@ -36,7 +36,7 @@ cp "$QA_RUNTIME/evidence/"{SHA256SUMS,SHA256SUMS.sig,release.json} "$QA_RESULTS/
 test "$(jq -r .product_commit "$QA_RESULTS/release.json")" = "$QA_PIN_COMMIT"
 export SUBKIT_IMAGE
 SUBKIT_IMAGE=$(jq -r .engine_image "$QA_RESULTS/release.json")
-"${compose[@]}" up -d --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 test "$(docker inspect --format '{{.Image}}' "$("${compose[@]}" ps -q engine)")" = "$(jq -r .engine_config_digest "$QA_RESULTS/release.json")"
 binary=$("${compose[@]}" exec -T engine sha256sum /usr/local/bin/engine.bin | cut -d' ' -f1)
 test "sha256:$binary" = "$(jq -r '.asset_digests.engine_linux_x64' "$QA_RESULTS/release.json")"

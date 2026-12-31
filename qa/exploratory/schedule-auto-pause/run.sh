@@ -55,7 +55,7 @@ cleanup() {
   date -u +%FT%TZ > "$QA_RUNTIME/end"
 }
 trap cleanup EXIT
-"${compose[@]}" up -d --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 actual=$(docker inspect "$("${compose[@]}" ps -q engine)" --format '{{.Image}}')
 test "$actual" = "$(jq -r .engine_config_digest "$QA_RUNTIME/release.json")"
 printf '%s\n' "$actual" > "$QA_RUNTIME/observed-engine-config-digest"

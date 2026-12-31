@@ -1,12 +1,14 @@
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
-import type { Db, Executor } from "../db/client.ts";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import type { Db, Executor } from "../db/index.ts";
 import {
   type ChatComposerAttachmentRow,
   chatComposerAttachments,
   files,
 } from "../db/schema/index.ts";
+import { retryTransient } from "../db/transient.ts";
 import { composerExpiry, liveEntries, trayAdmission } from "./composer-tray-model.ts";
 import type { FileRow } from "./resolver.ts";
+import { slugifyFilename } from "./slug.ts";
 
 export interface TrayOwner {
   tenant_id: string;
@@ -16,6 +18,10 @@ export interface TrayOwner {
 export interface TrayItem {
   entry: ChatComposerAttachmentRow;
   file: FileRow;
+}
+
+export interface StagedFile extends TrayItem {
+  added: boolean;
 }
 
 export class ComposerTrayFullError extends Error {
@@ -38,37 +44,48 @@ async function dropExpired(tx: Executor, owner: TrayOwner, now: Date): Promise<v
     .where(and(ownedBy(owner), lte(chatComposerAttachments.expires_at, now)));
 }
 
+async function lockTray(tx: Executor, owner: TrayOwner): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`composer-tray:${owner.tenant_id}:${owner.user_id}`}, 0))`,
+  );
+}
+
 export async function stageComposerFile(
   db: Db,
   owner: TrayOwner,
-  staged: { file_id: string; slug: string },
+  provide: (tx: Db) => Promise<FileRow>,
   now: Date,
-): Promise<ChatComposerAttachmentRow> {
-  return db.transaction(async (tx) => {
-    await dropExpired(tx, owner, now);
-    const current = await tx
-      .select()
-      .from(chatComposerAttachments)
-      .where(ownedBy(owner))
-      .for("update");
-    const admission = trayAdmission(liveEntries(current, now), staged.file_id);
-    if (admission === "full") throw new ComposerTrayFullError();
-    const expires_at = composerExpiry(now);
-    const [row] = await tx
-      .insert(chatComposerAttachments)
-      .values({ ...owner, file_id: staged.file_id, slug: staged.slug, expires_at })
-      .onConflictDoUpdate({
-        target: [
-          chatComposerAttachments.tenant_id,
-          chatComposerAttachments.user_id,
-          chatComposerAttachments.file_id,
-        ],
-        set: { expires_at, slug: staged.slug },
-      })
-      .returning();
-    if (!row) throw new Error("composer tray row was not written");
-    return row;
-  });
+): Promise<StagedFile> {
+  return retryTransient(() =>
+    db.transaction(async (tx) => {
+      await lockTray(tx, owner);
+      const file = await provide(tx as unknown as Db);
+      await dropExpired(tx, owner, now);
+      const current = await tx
+        .select()
+        .from(chatComposerAttachments)
+        .where(ownedBy(owner))
+        .for("update");
+      const admission = trayAdmission(liveEntries(current, now), file.id);
+      if (admission === "full") throw new ComposerTrayFullError();
+      const slug = file.slug ?? slugifyFilename(file.filename);
+      const expires_at = composerExpiry(now);
+      const [entry] = await tx
+        .insert(chatComposerAttachments)
+        .values({ ...owner, file_id: file.id, slug, expires_at })
+        .onConflictDoUpdate({
+          target: [
+            chatComposerAttachments.tenant_id,
+            chatComposerAttachments.user_id,
+            chatComposerAttachments.file_id,
+          ],
+          set: { expires_at, slug },
+        })
+        .returning();
+      if (!entry) throw new Error("composer tray row was not written");
+      return { entry, file, added: admission === "add" };
+    }),
+  );
 }
 
 export async function listComposerTray(
@@ -77,6 +94,7 @@ export async function listComposerTray(
   now: Date,
   options: { lock?: boolean } = {},
 ): Promise<TrayItem[]> {
+  if (options.lock) await lockTray(db, owner);
   const query = db
     .select({ entry: chatComposerAttachments, file: files })
     .from(chatComposerAttachments)

@@ -22,6 +22,10 @@ EVIDENCE = RUNTIME / "evidence"
 CLI_AND_COMPOSE = ("docker-compose.yml", "subkit-linux-x64", "subkit-darwin-arm64")
 DESKTOP = ("subkit-desktop-mac-arm64.dmg", "latest-mac.yml")
 MANIFESTS = ("SHA256SUMS", "SHA256SUMS-desktop")
+DESKTOP_MANIFEST = ("SHA256SUMS-desktop", "SHA256SUMS-desktop.sig")
+# Seconds between looks at a running Desktop upload, 5 minutes in total. v14.20.0 needed
+# 2 min 15 s from the Desktop manifest to the Mac archive.
+DESKTOP_DELAYS = (5, 10, 15, 30, 60, 60, 60, 60)
 
 
 def selects_engine(compose, version):
@@ -228,10 +232,28 @@ def release_assets(metadata):
     return assets, asset_sizes
 
 
-def check_entries(metadata, manifest, entries, verified, assets, asset_sizes):
+def next_desktop_assets(metadata, delays, problem):
+    """Read the assets again after the next delay; end with the problem when none is left."""
+    delay = next(delays, None)
+    if delay is None:
+        raise ValueError(problem)
+    time.sleep(delay)
+    return release_assets(metadata)
+
+
+def await_desktop_manifest(metadata, delays, assets, asset_sizes):
+    """A release may ship without a Desktop build (v13.0.2), so only a started upload is worth a wait."""
+    while missing := [name for name in DESKTOP_MANIFEST if assets.get(name) is None]:
+        problem = f"{metadata['tag']} ships no signed Desktop build, missing {missing[0]}"
+        if not any(name.startswith("subkit-desktop-") or name in DESKTOP_MANIFEST for name in assets):
+            raise ValueError(problem)
+        assets, asset_sizes = next_desktop_assets(metadata, delays, problem)
+    return assets, asset_sizes
+
+
+def check_entries(metadata, manifest, entries, verified, assets, asset_sizes, delays):
     # The desktop job uploads signed manifests alongside binaries, then updater
     # metadata. Only missing desktop digests can be pending publication.
-    delays = iter((1, 2, 4, 8))
     while True:
         for name, digest in verified.items():
             if assets.get(name) != digest:
@@ -244,11 +266,8 @@ def check_entries(metadata, manifest, entries, verified, assets, asset_sizes):
                 raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
         if not missing:
             return assets, asset_sizes
-        delay = next(delays, None)
-        if delay is None:
-            raise ValueError(f"Desktop publication incomplete, missing GitHub digest for {missing[0]}")
-        time.sleep(delay)
-        assets, asset_sizes = release_assets(metadata)
+        assets, asset_sizes = next_desktop_assets(
+            metadata, delays, f"Desktop publication incomplete, missing GitHub digest for {missing[0]}")
 
 
 def resolve(metadata, *, native_only=False):
@@ -259,14 +278,13 @@ def resolve(metadata, *, native_only=False):
         raise ValueError("Release tag does not map to a supported SubKit version")
     assets, asset_sizes = release_assets(metadata)
     verified = {}
-    # A release may ship without a Desktop build (v13.0.2). Its Desktop manifest is then
-    # absent; only native (Desktop) resolution requires it.
-    has_desktop = "SHA256SUMS-desktop" in assets and "SHA256SUMS-desktop.sig" in assets
-    if native_only and not has_desktop:
-        raise ValueError(f"{tag} ships no signed Desktop build")
-    for manifest, required in zip(MANIFESTS, (CLI_AND_COMPOSE, DESKTOP)):
-        if manifest == "SHA256SUMS-desktop" and not has_desktop:
-            continue
+    # The Desktop files upload minutes after the Linux files. Only native (Desktop)
+    # resolution waits for them and checks them.
+    delays = iter(DESKTOP_DELAYS)
+    if native_only:
+        assets, asset_sizes = await_desktop_manifest(metadata, delays, assets, asset_sizes)
+    has_desktop = all(name in assets for name in DESKTOP_MANIFEST)
+    for manifest, required in zip(MANIFESTS if native_only else MANIFESTS[:1], (CLI_AND_COMPOSE, DESKTOP)):
         for name in (manifest, manifest + ".sig"):
             download(tag, name, assets.get(name), EVIDENCE / name)
             verified[name] = assets[name]
@@ -283,12 +301,12 @@ def resolve(metadata, *, native_only=False):
         for name in required:
             if name not in entries:
                 raise ValueError(f"{name} missing from signed {manifest}")
-        assets, asset_sizes = check_entries(metadata, manifest, entries, verified, assets, asset_sizes)
+        assets, asset_sizes = check_entries(metadata, manifest, entries, verified, assets, asset_sizes, delays)
         verified.update(entries)
 
-    for name in ("docker-compose.yml", "latest-mac.yml") if has_desktop else ("docker-compose.yml",):
+    for name in ("docker-compose.yml", "latest-mac.yml") if native_only else ("docker-compose.yml",):
         download(tag, name, verified[name], EVIDENCE / name)
-    if has_desktop:
+    if native_only:
         updater = (EVIDENCE / "latest-mac.yml").read_text()
         if not re.search(r"(?m)^version: " + re.escape(version) + r"$", updater):
             raise ValueError("Desktop updater version differs from release tag")
@@ -311,6 +329,8 @@ def resolve(metadata, *, native_only=False):
     record(metadata)
     with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
         stream.write(f"release={json.dumps(metadata, separators=(',', ':'))}\n")
+        # Not part of the metadata: it can change while the Desktop files upload.
+        stream.write(f"desktop={'true' if has_desktop else 'false'}\n")
 
 
 def resolve_latest():
