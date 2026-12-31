@@ -12,7 +12,7 @@ import { registerExecutionRunHandler } from "../../../queue/handlers/execution-r
 import { waitFor } from "../../../test-helpers/determinism/wait.ts";
 import { WorkflowDefSchema } from "../../../workflows/types.ts";
 import { markSeenIfNew } from "../dedup.ts";
-import { bindFromWorkflow, handleInbound, rotateInboundSecret } from "../service.ts";
+import { bindFromWorkflow, handleInbound, setInboundSecret } from "../service.ts";
 import { createInboundCtx, type InboundTestCtx } from "./setup.ts";
 
 const SECRET = "test-only-stripe-trigger-signing-key";
@@ -135,7 +135,10 @@ beforeAll(async () => {
     ctx.db,
   );
   inboundId = bound.row.id;
-  await rotateInboundSecret(ctx.tenantId, inboundId, SECRET, ctx.db);
+  await setInboundSecret(
+    { tenant_id: ctx.tenantId, inbound_id: inboundId, secret: SECRET, actor: null },
+    ctx.db,
+  );
 
   await registerExecutionRunHandler({ boss: ctx.boss, db: ctx.db });
 });

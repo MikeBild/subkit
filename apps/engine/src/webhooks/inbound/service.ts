@@ -1,4 +1,11 @@
-import { type InboundOrigin, type InboundRow, type InboundVerifierName, serialize } from "./row.ts";
+import {
+  type InboundOrigin,
+  type InboundRow,
+  type InboundVerifierName,
+  inboundSecretAad,
+  secretColumns,
+  serialize,
+} from "./row.ts";
 
 export type { InboundOrigin, InboundRow, InboundVerifierName } from "./row.ts";
 
@@ -25,6 +32,7 @@ import type { WebhookTrigger } from "../../workflows/types.ts";
 import { admitWebhookExecution, webhookReplayMatches } from "./admission.ts";
 import { holdInboundAdmission } from "./admission-state.ts";
 import { isHoldableRefusal } from "./core/held-delivery.ts";
+import { isEmptySigningSecret, undecryptableSecretHint } from "./core/signing-secret.ts";
 import { markSeenIfNew, wasSeen } from "./dedup.ts";
 import { holdSignedDelivery } from "./held-deliveries.ts";
 import { verifyGitHub } from "./verifiers/github.ts";
@@ -32,14 +40,6 @@ import { HmacVerifierConfig, verifyHmac } from "./verifiers/hmac.ts";
 import { verifyStandard } from "./verifiers/standard-webhooks.ts";
 import { verifyStripe } from "./verifiers/stripe.ts";
 import type { VerifierFn, VerifierResult } from "./verifiers/types.ts";
-
-function aadFor(tenant_id: string, id: string): string {
-  return `webhook-inbound:${tenant_id}:${id}`;
-}
-
-function toBuf(u: Uint8Array): Buffer {
-  return Buffer.from(u);
-}
 
 const VERIFIERS: Record<InboundVerifierName, VerifierFn> = {
   standard: verifyStandard,
@@ -109,7 +109,6 @@ export async function createInbound(input: CreateInboundInput, db: Executor): Pr
 
 async function insertInbound(input: CreateInboundInput, db: Executor): Promise<InboundRow> {
   return await withTenantScope(db, input.tenant_id, async (tx) => {
-    const placeholder = encryptSecret("__placeholder__");
     const inserted = await tx
       .insert(webhooksInbound)
       .values({
@@ -118,22 +117,17 @@ async function insertInbound(input: CreateInboundInput, db: Executor): Promise<I
         workflow_id: input.workflow_id,
         verifier: input.verifier,
         native_verifier_config: input.native_verifier_config ?? null,
-        secret_ciphertext: toBuf(placeholder.ciphertext),
-        secret_iv: toBuf(placeholder.iv),
-        secret_auth_tag: toBuf(placeholder.auth_tag),
+        ...secretColumns(encryptSecret("__placeholder__")),
         active: input.active ?? true,
         origin: "crud",
       })
       .returning();
     const row = inserted[0];
     assertInsertRow(row, "webhooks_inbound");
-    const payload = encryptSecret(input.secret, aadFor(input.tenant_id, row.id));
     const updated = await tx
       .update(webhooksInbound)
       .set({
-        secret_ciphertext: toBuf(payload.ciphertext),
-        secret_iv: toBuf(payload.iv),
-        secret_auth_tag: toBuf(payload.auth_tag),
+        ...secretColumns(encryptSecret(input.secret, inboundSecretAad(input.tenant_id, row.id))),
         updated_at: new Date(),
       })
       .where(eq(webhooksInbound.id, row.id))
@@ -386,7 +380,6 @@ export async function bindFromWorkflow(
     }
 
     const placeholderSecret = randomBytes(32).toString("hex");
-    const placeholder = encryptSecret(placeholderSecret);
     const { slug, written: row } = await claimInboundSlug(
       tx,
       desiredSlug,
@@ -401,9 +394,8 @@ export async function bindFromWorkflow(
             workflow_id: input.workflow_id,
             verifier,
             native_verifier_config: nativeConfig,
-            secret_ciphertext: toBuf(placeholder.ciphertext),
-            secret_iv: toBuf(placeholder.iv),
-            secret_auth_tag: toBuf(placeholder.auth_tag),
+            ...secretColumns(encryptSecret(placeholderSecret)),
+            secret_placeholder: true,
             active: true,
             origin: "trigger",
           })
@@ -412,13 +404,12 @@ export async function bindFromWorkflow(
         return inserted[0] ?? null;
       },
     );
-    const aadBound = encryptSecret(placeholderSecret, aadFor(input.tenant_id, row.id));
     const finalRows = await tx
       .update(webhooksInbound)
       .set({
-        secret_ciphertext: toBuf(aadBound.ciphertext),
-        secret_iv: toBuf(aadBound.iv),
-        secret_auth_tag: toBuf(aadBound.auth_tag),
+        ...secretColumns(
+          encryptSecret(placeholderSecret, inboundSecretAad(input.tenant_id, row.id)),
+        ),
         updated_at: new Date(),
       })
       .where(eq(webhooksInbound.id, row.id))
@@ -448,26 +439,41 @@ export async function bindFromWorkflow(
   });
 }
 
-export async function rotateInboundSecret(
-  tenant_id: string,
-  inbound_id: string,
-  secret: string,
-  db: Executor,
-): Promise<boolean> {
-  const payload = encryptSecret(secret, aadFor(tenant_id, inbound_id));
-  const result = await withTenantScope(db, tenant_id, (tx) =>
-    tx
+interface SetInboundSecretInput {
+  tenant_id: string;
+  inbound_id: string;
+  secret: string;
+  actor: Actor | null;
+}
+
+export async function setInboundSecret(input: SetInboundSecretInput, db: Executor) {
+  const { tenant_id, inbound_id, secret, actor } = input;
+  if (isEmptySigningSecret(secret)) return { status: "empty" } as const;
+  return await withTenantScope(db, tenant_id, async (tx) => {
+    const [row] = await tx
       .update(webhooksInbound)
       .set({
-        secret_ciphertext: toBuf(payload.ciphertext),
-        secret_iv: toBuf(payload.iv),
-        secret_auth_tag: toBuf(payload.auth_tag),
+        ...secretColumns(encryptSecret(secret, inboundSecretAad(tenant_id, inbound_id))),
+        secret_placeholder: false,
         updated_at: new Date(),
       })
-      .where(and(eq(webhooksInbound.tenant_id, tenant_id), eq(webhooksInbound.id, inbound_id))),
-  );
-  const rowCount = (result as { rowCount?: number }).rowCount;
-  return rowCount === undefined ? true : rowCount > 0;
+      .where(and(eq(webhooksInbound.tenant_id, tenant_id), eq(webhooksInbound.id, inbound_id)))
+      .returning();
+    if (!row) return { status: "not_found" } as const;
+    await auditAwait(
+      {
+        tenant_id,
+        ...(actor ? auditActor(actor) : resolveActor({ tenant_id, actor_id: null })),
+        action: AuditAction.WEBHOOK_INBOUND_SECRET_SET,
+        resource_type: "webhook_inbound",
+        resource_id: row.id,
+        result: "success",
+        metadata: { slug: row.slug, workflow_id: row.workflow_id, verifier: row.verifier },
+      },
+      tx,
+    );
+    return { status: "set", row: serialize(row) } as const;
+  });
 }
 
 export async function unbindFromWorkflow(
@@ -637,19 +643,17 @@ export async function handleInbound(
           iv: row.secret_iv,
           auth_tag: row.secret_auth_tag,
         },
-        aadFor(row.tenant_id, row.id),
+        inboundSecretAad(row.tenant_id, row.id),
       );
     } catch (err) {
-      const hint =
-        "the stored signing secret for this binding cannot be decrypted — rotate it " +
-        "(rotateInboundSecret / re-save the workflow trigger) or, if the sender does not " +
-        'sign requests, set the trigger to verify:"none"';
+      const hint = undecryptableSecretHint(row.id);
       logger.warn({
         module: "webhooks",
         action: "inbound.secret_undecryptable",
         inbound_id: row.id,
         tenant_id: row.tenant_id,
         slug: row.slug,
+        hint,
         error: err instanceof Error ? err.message : String(err),
       });
       audit(

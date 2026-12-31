@@ -13090,6 +13090,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "slug": {
                   "type": "string"
                 },
@@ -13113,6 +13117,10 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "secret_missing": {
+                  "type": "boolean",
+                  "description": "True while a hook that checks signatures still has the random secret it was created with: nobody knows it, so every signed delivery is refused with 401. Set the sender's secret with `PUT /v1/webhooks/inbound/{id}/secret`. False when the secret was set, when the hook accepts unsigned calls, and when the engine cannot tell."
                 },
                 "hmac": {
                   "type": [
@@ -13166,12 +13174,14 @@
                 }
               },
               "required": [
+                "id",
                 "slug",
                 "path",
                 "url",
                 "verifier",
                 "signed",
                 "signing_headers",
+                "secret_missing",
                 "hmac",
                 "state",
                 "environment"
@@ -53913,6 +53923,10 @@
               "trigger"
             ]
           },
+          "secret_missing": {
+            "type": "boolean",
+            "description": "True while a hook that checks signatures still has the random secret it was created with: nobody knows it, so every signed delivery is refused with 401. Set the sender's secret with `PUT /v1/webhooks/inbound/{id}/secret`. False when the secret was set, when the hook accepts unsigned calls, and when the engine cannot tell."
+          },
           "created_at": {
             "type": "string"
           },
@@ -53928,6 +53942,7 @@
           "verifier",
           "active",
           "origin",
+          "secret_missing",
           "created_at",
           "updated_at"
         ]
@@ -53969,6 +53984,18 @@
           "slug",
           "workflow_id",
           "verifier",
+          "secret"
+        ]
+      },
+      "SetWebhookInboundSecretBody": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The signing secret of the sender, stored encrypted exactly as sent. Write-only: no response, log line or audit entry contains it."
+          }
+        },
+        "required": [
           "secret"
         ]
       },
@@ -95907,6 +95934,83 @@
                   "required": [
                     "deleted"
                   ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhooks/inbound/{id}/secret": {
+      "put": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Set the signing secret of an inbound webhook binding",
+        "description": "Replaces the stored signing secret at once: the next delivery must be signed with the new one, a delivery signed with the previous one is refused with 401. The address, the event filter and held deliveries stay as they are. Requires `inbound_hook:write`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWebhookInboundSecretBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookInbound"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The secret is empty or missing; the stored secret is unchanged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks `inbound_hook:write`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
