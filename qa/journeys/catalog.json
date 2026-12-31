@@ -39295,7 +39295,7 @@
         "path": "qa/cockpit/qa14521/journey.mjs",
         "line": null
       },
-      "status": "automated",
+      "status": "known-failing",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -39303,6 +39303,7 @@
         "The chat answer points to the open final-run card and opens no second card",
         "The schedule shows the workflow as waiting for its first confirmation"
       ],
+      "reason": "Product defect on main: the schedule of an unconfirmed workflow is not shown outside its final-run card. The card says \"Then runs on its own\" with the daily time, but the workflow page says \"Trigger: Manual\", \"No schedule\" and \"This workflow doesn’t start on a schedule, only manually or by webhook\", and GET /v1/workflows/{id} answers effective_trigger request/active and schedule null, because both read only the live version and the schedule is in the saved draft. Nothing says that the schedule waits for the first confirmation. The other two criteria hold: no execution exists and the chat points to the one open card.",
       "suite": "launcher-qa14521-final-run"
     },
     {
@@ -39339,7 +39340,7 @@
         "path": "qa/cockpit/qa14521/journey.mjs",
         "line": null
       },
-      "status": "automated",
+      "status": "known-failing",
       "tier": "regression",
       "severity": "critical",
       "criteria": [
@@ -39350,6 +39351,7 @@
         "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason",
         "After the decline the fixture log is empty and the audit records the decline"
       ],
+      "reason": "Two product defects on main; no path writes. (1) MCP run_workflow for the saved, unconfirmed workflow answers tool_failed \"Too small: expected array to have >=1 items\" instead of saying that a confirmation is required: the direct call tries out its own empty draft (new-workflow, 0 steps), not the saved one. (2) A Slack message never reaches the chat model: the turn fails with \"The operator's AI access is not available: explicit tenant and authenticated context do not match\", because the queued Slack job runs in the Engine's boot context. SubKit posts \"...\" and the reaction x, so the Slack path cannot be exercised to its end.",
       "suite": "launcher-qa14521-final-run"
     },
     {
