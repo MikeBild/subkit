@@ -16,6 +16,8 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cloud"))
 from doctor_observation import baseline_observation
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from subject_version import subject_identity
 
 runtime = Path(os.environ["QA_RUNTIME"])
 base = os.environ["QA_BASE"]
@@ -26,8 +28,7 @@ canary = "wf_live_qa_support_canary_invalid_v1216"
 assert secret != canary
 evidence = runtime / "evidence"
 evidence.mkdir(exist_ok=True)
-release = os.environ["QA_RELEASE_TAG"]
-engine_version = os.environ.get("QA_VERSION") or release.removeprefix("v")
+release, engine_version = subject_identity(os.environ)
 record = {"release": release, "persona": "support engineer", "goals": [], "commands": []}
 raw_presence = {"issued_key": False, "invalid_canary": False}
 

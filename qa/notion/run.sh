@@ -45,15 +45,7 @@ cd "$root"
 export QA_RUNTIME="$runtime"
 : "${QA_RELEASE:?runner must supply resolved release metadata}"
 QA_RELEASE="$QA_RELEASE" GITHUB_OUTPUT="$runtime/resolved.out" python3 qa/release.py resolve
-read -r release_tag release_version < <(python3 - "$QA_RELEASE" <<'PY'
-import json, sys
-release = json.loads(sys.argv[1])
-tag = release.get("tag")
-if not isinstance(tag, str) or not tag.startswith("v"):
-    raise SystemExit("resolved release is missing a version tag")
-print(tag, release.get("version") or tag.removeprefix("v"))
-PY
-)
+read -r release_tag release_version < <(QA_RELEASE="$QA_RELEASE" python3 qa/lib/subject_version.py --with-tag)
 test "${QA_RELEASE_TAG:-$release_tag}" = "$release_tag"
 export QA_RELEASE_TAG="$release_tag"
 binary="$runtime/engine_linux_x64"

@@ -185,7 +185,7 @@ YAML
     done
     curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
     curl --noproxy '*' -fsS "$QA_BASE/health" |
-      jq -e --arg version "${QA_VERSION:-${QA_RELEASE_TAG#v}}" 'select(.version==$version)|{version}' > "$output/health-$label.json"
+      jq -e --arg version "$(python3 qa/lib/subject_version.py)" 'select(.version==$version)|{version}' > "$output/health-$label.json"
     return
   fi
   if [[ -n "$s3_port" ]]; then

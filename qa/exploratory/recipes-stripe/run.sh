@@ -57,6 +57,7 @@ provenance=$(python3 qa/lib/release_provenance.py "$QA_RUNTIME/release-output" 2
   fail "release provenance of $QA_RELEASE_TAG differs from the runner subject: ${provenance##*$'\n'}"
 # A main subject is tagged v<version>-main.<sha>; its CLI and engine print the plain version.
 version=$(jq -er .version <<< "$QA_RELEASE") || fail "the subject names no version"
+python3 qa/lib/subject_version.py >/dev/null || fail "the subject tag $QA_RELEASE_TAG does not name version $version"
 export SUBKIT_IMAGE=$(jq -r .engine_image <<< "$QA_RELEASE")
 export SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
 export SUBKIT_DB_PASSWORD=$(openssl rand -hex 24)

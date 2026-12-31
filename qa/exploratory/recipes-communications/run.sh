@@ -26,6 +26,7 @@ if [[ -z ${QA_RELEASE:-} ]]; then
   QA_RELEASE=$(sed -n 's/^release=//p' "$GITHUB_OUTPUT")
 fi
 [[ $(jq -er .tag <<< "$QA_RELEASE") == "$QA_RELEASE_TAG" ]]
+python3 qa/lib/subject_version.py >/dev/null
 printf '%s\n' "$QA_RELEASE" > "$QA_RUNTIME/release.json"
 python3 qa/release.py download docker-compose.yml
 if [[ -n "${QA_COMMS_CLI_CACHE:-}" ]]; then

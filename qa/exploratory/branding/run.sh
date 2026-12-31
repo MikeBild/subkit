@@ -16,6 +16,7 @@ if [[ -z ${QA_RELEASE:-} ]]; then
   export QA_RELEASE=$(sed -n 's/^release=//p' "$run_dir/release-output")
 fi
 [[ $(jq -er .tag <<< "$QA_RELEASE") == "$QA_RELEASE_TAG" ]]
+python3 qa/lib/subject_version.py >/dev/null
 printf '%s\n' "$QA_RELEASE" >"$run_dir/evidence/release.json"
 export SUBKIT_IMAGE=$(jq -er .engine_image <<< "$QA_RELEASE")
 declare -a pids=()

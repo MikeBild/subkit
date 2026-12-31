@@ -44,7 +44,7 @@ exec sleep 60
       join(dir, "SHA256SUMS.sig"),
     ]);
     const release = JSON.stringify({
-      tag: "v1.0.0-main.test",
+      tag: "v1.0.0-main.aaaaaaaaaaaa",
       version: "1.0.0",
       product_commit: "a".repeat(40),
     });
@@ -65,7 +65,7 @@ exec sleep 60
           PATH: `${dir}:${process.env.PATH}`,
           GITHUB_ACTIONS: "false",
           QA_RELEASE: release,
-          QA_RELEASE_TAG: "v1.0.0-main.test",
+          QA_RELEASE_TAG: "v1.0.0-main.aaaaaaaaaaaa",
           QA_CANDIDATE_RELEASE_CACHE: dir,
           QA_FIRST_ENGINE_CACHE: join(dir, "engine_linux_x64"),
           QA_FIRST_CLI_CACHE: join(dir, "subkit-linux-x64"),
