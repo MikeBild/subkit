@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { logger } from "../logging/index.ts";
+import { textHead } from "../utils/index.ts";
 import { summarizeScopeShape } from "../workflows/scope-shape.ts";
 
 const MAX_JSON_CHARS = 8000;
@@ -378,7 +379,7 @@ function boundLeaves(
   if (typeof plain === "string") {
     if ((key !== undefined && PERSISTED_IDENTITY_KEYS.has(key)) || plain.length <= limits.chars)
       return plain;
-    return `${plain.slice(0, limits.chars)}… [omitted: ${plain.length - limits.chars} chars — get_raw_result(ref="${rawRef}")]`;
+    return `${textHead(plain, limits.chars)}… [omitted: ${plain.length - limits.chars} chars — get_raw_result(ref="${rawRef}")]`;
   }
   if (plain === null || typeof plain !== "object") return plain;
   if (Array.isArray(plain)) {
@@ -460,7 +461,7 @@ interface SampledOutput {
 function sampleNode(value: unknown, maxItems: number): unknown {
   if (typeof value === "string") {
     return value.length > SAMPLE_STRING_HEAD_CHARS
-      ? `${value.slice(0, SAMPLE_STRING_HEAD_CHARS)}… [${value.length - SAMPLE_STRING_HEAD_CHARS} more chars]`
+      ? `${textHead(value, SAMPLE_STRING_HEAD_CHARS)}… [${value.length - SAMPLE_STRING_HEAD_CHARS} more chars]`
       : value;
   }
   if (Array.isArray(value)) {
