@@ -10,7 +10,7 @@ export {
 } from "./control-chars.ts";
 export type { SafeRegex } from "./safe-regex.ts";
 export { isSafeRegex, SAFE_REGEX_REMEDY, safeRegex, UnsafeRegexError } from "./safe-regex.ts";
-export { storableJson, storableText, textHead } from "./storable-json.ts";
+export { storableJson, storableText } from "./storable-json.ts";
 export { TtlCache } from "./ttl-cache.ts";
 export { isRecord } from "./type-guards.ts";
 export { isUuid, UUID_RE } from "./uuid.ts";

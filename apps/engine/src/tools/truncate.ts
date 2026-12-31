@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { textHead } from "@shared/clip-graphemes.ts";
 import { logger } from "../logging/index.ts";
-import { textHead } from "../utils/index.ts";
 import { summarizeScopeShape } from "../workflows/scope-shape.ts";
 
 const MAX_JSON_CHARS = 8000;

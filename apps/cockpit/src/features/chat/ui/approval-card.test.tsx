@@ -282,9 +282,7 @@ test("a device step names the device, what it uses and its single target", () =>
 
 test("a device step says why it asks, without internal codes", () => {
   const rule = { ...onDevice, deviceAsk: { reason: "workspace_external_rule", detail: null } };
-  expect(render(rule, "de")).toContain(
-    "Eine Regel deines Arbeitsbereichs verlangt für diese Aktion eine Freigabe.",
-  );
+  expect(render(rule, "de")).toContain(translate("de", "chat.policy.ask.workspaceRule"));
   const sending = render(
     { ...onDevice, deviceAsk: { reason: "always_ask", detail: "sending" } },
     "en",

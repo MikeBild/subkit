@@ -1,3 +1,4 @@
+export { NOTIFICATION_COPY, type NotificationCopy } from "../i18n/notification-messages.ts";
 export {
   SLACK_DECISION_COPY,
   type SlackDecisionCopy,

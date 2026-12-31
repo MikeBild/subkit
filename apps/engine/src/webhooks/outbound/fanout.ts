@@ -12,10 +12,10 @@ import type { RequestSource } from "../../execution/types.ts";
 import { assertTenantActive } from "../../identity/self-service.ts";
 import { logger } from "../../logging/index.ts";
 import type { NotificationEvent, NotificationSeverity } from "../../notifications/matcher.ts";
-import type { EnqueueRedelivery } from "../../notifications/redelivery.ts";
 import {
   type AdapterResolver,
   dispatchEvent as dispatchNotifications,
+  type EnqueueRedelivery,
 } from "../../notifications/service.ts";
 import { matchEventPattern } from "../events/catalog.ts";
 import {

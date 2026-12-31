@@ -1,4 +1,4 @@
-import { textHead } from "../../utils/storable-json.ts";
+import { textHead } from "@shared/clip-graphemes.ts";
 import {
   MAX_EXPIRY_DAYS,
   MAX_NOTE_ABSTRACT_CHARS,

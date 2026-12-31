@@ -307,7 +307,17 @@ async function driveTurn(
               described,
               deps.now(),
             )
-            .catch(() => null);
+            .catch((retryError: unknown) => {
+              logger.warn({
+                module: "queue",
+                action: "task_run_turn.retry_not_planned",
+                msg: "the retry after a provider outage could not be planned; the run ends",
+                tenant_id: data.tenant_id,
+                task_run_id: data.task_run_id,
+                error: retryError instanceof Error ? retryError.message : String(retryError),
+              });
+              return null;
+            });
         if (described.code === "llm_spend_limit_reached")
           await driver.recordBudgetWait(db, {
             ...scope,

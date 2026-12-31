@@ -1,10 +1,9 @@
 import { clipGraphemes } from "@shared/clip-graphemes.ts";
-import { and, eq } from "drizzle-orm";
-import { absoluteLink, safeCockpitPath, tenantLanguage } from "../chat/index.ts";
-import { slackDecisionCopy } from "../chat/public/decision-copy.ts";
-import type { Db } from "../db/client.ts";
-import { tasks, workflows } from "../db/schema/index.ts";
-import { NOTIFICATION_COPY, type NotificationCopy } from "./i18n/messages.ts";
+import {
+  NOTIFICATION_COPY,
+  type NotificationCopy,
+  slackDecisionCopy,
+} from "../chat/public/decision-copy.ts";
 import type { NotificationEvent } from "./matcher.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -25,30 +24,6 @@ function field(source: unknown, key: string): string | null {
 function plainName(name: string | null): string | null {
   const plain = name?.replace(/[<>\s]+/g, " ").trim();
   return plain ? clipGraphemes(plain, NAME_MAX) : null;
-}
-
-async function subjectName(db: Db, event: NotificationEvent): Promise<string | null> {
-  const { payload, tenant_id } = event;
-  const stated = field(payload, "workflow_name") ?? field(payload, "task_name");
-  if (stated) return stated;
-  const task_id = field(payload, "task_id");
-  if (event.type.startsWith("task_run.") && task_id && UUID.test(task_id)) {
-    const [task] = await db
-      .select({ name: tasks.name })
-      .from(tasks)
-      .where(and(eq(tasks.tenant_id, tenant_id), eq(tasks.id, task_id)))
-      .limit(1);
-    return task?.name ?? null;
-  }
-  if (event.type.startsWith("connector.")) return field(payload, "connector_slug");
-  const workflow_id = event.workflow_id ?? field(payload, "workflow_id");
-  if (!workflow_id || !UUID.test(workflow_id)) return event.workflow_slug ?? null;
-  const [workflow] = await db
-    .select({ name: workflows.name })
-    .from(workflows)
-    .where(and(eq(workflows.tenant_id, tenant_id), eq(workflows.id, workflow_id)))
-    .limit(1);
-  return workflow?.name ?? null;
 }
 
 function failureCode(payload: NotificationEvent["payload"], copy: NotificationCopy): string | null {
@@ -119,9 +94,7 @@ function describe(
   }
 }
 
-function cockpitPath(event: NotificationEvent): string | null {
-  const remedy = safeCockpitPath(field(event.payload?.remedy, "href"));
-  if (remedy) return remedy;
+export function subjectPath(event: NotificationEvent): string | null {
   for (const [key, page] of [
     ["task_id", "tasks"],
     ["execution_id", "runs"],
@@ -134,15 +107,15 @@ function cockpitPath(event: NotificationEvent): string | null {
   return null;
 }
 
-export async function notificationText(
-  db: Db,
+export function remedyPath(event: NotificationEvent): string | null {
+  return field(event.payload?.remedy, "href");
+}
+
+export function notificationText(
   event: NotificationEvent,
-  publicBaseUrl: string,
-): Promise<string | null> {
-  const locale = await tenantLanguage(db, event.tenant_id);
-  const message = describe(event, plainName(await subjectName(db, event)), locale);
+  p: { name: string | null; locale: "de" | "en"; link: string | null },
+): string | null {
+  const message = describe(event, plainName(p.name), p.locale);
   if (!message) return null;
-  return [message.title, message.reason, absoluteLink(publicBaseUrl, cockpitPath(event))]
-    .filter(Boolean)
-    .join("\n");
+  return [message.title, message.reason, p.link].filter(Boolean).join("\n");
 }

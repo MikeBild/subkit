@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
+import { NOTIFICATION_COPY } from "../../chat/public/decision-copy.ts";
 import { events, taskRuns, tasks, tenants, users, workflows } from "../../db/schema/index.ts";
 import {
   notificationChannels,
@@ -222,7 +223,10 @@ describe("the notification text", () => {
     await ctx.db.update(tenants).set({ language: "de" }).where(eq(tenants.id, ctx.tenant_id));
     await emit("task_run.failed", { task_id, failure_code: "deadline_exceeded" });
     const text = adapter.sends[0]?.text ?? "";
-    expect(text).toContain("Die Aufgabe „Wochenbericht“ ist fehlgeschlagen\nDer Run hat länger");
+    const copy = NOTIFICATION_COPY.de;
+    expect(text).toContain(
+      `${copy.taskFailed("Wochenbericht")}\n${copy.taskFailure.deadline_exceeded}`,
+    );
     expect(text).not.toContain("private goal");
   });
 

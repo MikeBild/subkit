@@ -8,7 +8,9 @@ import {
   toolApprovals,
   users,
   withTenantScope,
+  workflows,
 } from "../../../db/index.ts";
+import { isUuid } from "../../../utils/index.ts";
 
 export interface HeldTaskRun {
   task_id: string;
@@ -110,4 +112,59 @@ export async function tenantLanguage(db: Executor, tenant_id: string): Promise<"
     .where(eq(tenants.id, tenant_id))
     .limit(1);
   return row?.language === "de" ? "de" : "en";
+}
+
+interface SubjectEvent {
+  readonly tenant_id: string;
+  readonly type: string;
+  readonly workflow_id?: string | null;
+  readonly workflow_slug?: string | null;
+  readonly payload?: Record<string, unknown> | null;
+}
+
+const TASK_RUN_STATES: Readonly<Record<string, string>> = {
+  "task_run.waiting": "waiting",
+  "task_run.result_ready": "result_ready",
+};
+
+function stated(event: SubjectEvent, key: string): string | null {
+  const value = event.payload?.[key];
+  return typeof value === "string" && value ? value : null;
+}
+
+export async function subjectName(db: Executor, event: SubjectEvent): Promise<string | null> {
+  const { tenant_id } = event;
+  const named = stated(event, "workflow_name") ?? stated(event, "task_name");
+  if (named) return named;
+  const task_id = stated(event, "task_id");
+  if (event.type.startsWith("task_run.") && task_id && isUuid(task_id)) {
+    const [task] = await db
+      .select({ name: tasks.name })
+      .from(tasks)
+      .where(and(eq(tasks.tenant_id, tenant_id), eq(tasks.id, task_id)))
+      .limit(1);
+    return task?.name ?? null;
+  }
+  if (event.type.startsWith("connector.")) return stated(event, "connector_slug");
+  const workflow_id = event.workflow_id ?? stated(event, "workflow_id");
+  if (!workflow_id || !isUuid(workflow_id)) return event.workflow_slug ?? null;
+  const [workflow] = await db
+    .select({ name: workflows.name })
+    .from(workflows)
+    .where(and(eq(workflows.tenant_id, tenant_id), eq(workflows.id, workflow_id)))
+    .limit(1);
+  return workflow?.name ?? null;
+}
+
+export async function stillConcerns(db: Executor, event: SubjectEvent): Promise<boolean> {
+  const state = TASK_RUN_STATES[event.type];
+  const task_run_id = stated(event, "task_run_id");
+  if (!state || !task_run_id) return true;
+  const [run] = await db
+    .select({ state: taskRuns.state, waiting_reason: taskRuns.waiting_reason })
+    .from(taskRuns)
+    .where(and(eq(taskRuns.tenant_id, event.tenant_id), eq(taskRuns.id, task_run_id)))
+    .limit(1);
+  if (run?.state !== state) return false;
+  return state !== "waiting" || run.waiting_reason === event.payload?.waiting_reason;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { textHead } from "@shared/clip-graphemes.ts";
 import fc from "fast-check";
-import { storableJson, storableText, textHead } from "./storable-json.ts";
+import { storableJson, storableText } from "./storable-json.ts";
 
 const HIGH = "😀".slice(0, 1);
 const LOW = "😀".slice(1);
@@ -15,7 +16,7 @@ describe("storableJson", () => {
   });
 
   test("returns the same object when nothing has to change", () => {
-    const value = { at: new Date(0), list: [{ text: "grün 😀" }], gone: undefined };
+    const value = { at: new Date(0), list: [{ text: "café 😀" }], gone: undefined };
     expect(storableJson(value)).toBe(value);
   });
 

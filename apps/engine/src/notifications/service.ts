@@ -3,7 +3,13 @@ import { and, eq } from "drizzle-orm";
 import { audit } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ChannelGateway as ChatAdapter } from "../chat/gateway.ts";
-import { tenantLanguage } from "../chat/index.ts";
+import {
+  absoluteLink,
+  safeCockpitPath,
+  stillConcerns,
+  subjectName,
+  tenantLanguage,
+} from "../chat/index.ts";
 import { deliver as chatDeliver } from "../chat/outbound.ts";
 import type { ChatDelivery, OutboundSendResult } from "../chat/types.ts";
 import { getConfig } from "../config/index.ts";
@@ -24,14 +30,9 @@ import {
   normalizeSeverity,
   severityMeets,
 } from "./matcher.ts";
-import { notificationText } from "./message.ts";
+import { notificationText, remedyPath, subjectPath } from "./message.ts";
 import { tryAcquire } from "./rate-limit.ts";
-import {
-  type EnqueueRedelivery,
-  nextRedelivery,
-  refusedByRateLimit,
-  stillConcerns,
-} from "./redelivery.ts";
+import { type EnqueueRedelivery, nextRedelivery, refusedByRateLimit } from "./redelivery.ts";
 import { LATE_RUN_CARD_EVENTS, slackDecisionBlocks } from "./slack-decision-card.ts";
 
 export interface NotificationAdapter {
@@ -104,6 +105,8 @@ async function ensureChannel(
   return row;
 }
 
+export type { EnqueueRedelivery };
+
 function configuredBaseUrl(): string {
   try {
     return getConfig().server.public_base_url ?? "";
@@ -118,7 +121,12 @@ async function buildText(
   severity: NotificationSeverity,
 ): Promise<string> {
   try {
-    const text = await notificationText(db, event, configuredBaseUrl());
+    const path = safeCockpitPath(remedyPath(event)) ?? subjectPath(event);
+    const text = notificationText(event, {
+      name: await subjectName(db, event),
+      locale: await tenantLanguage(db, event.tenant_id),
+      link: absoluteLink(configuredBaseUrl(), path),
+    });
     if (text) return text;
   } catch (err) {
     logger.warn({
