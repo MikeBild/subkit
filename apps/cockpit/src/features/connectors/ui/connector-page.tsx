@@ -655,7 +655,7 @@ export function ConnectorPage({
                   variant="link"
                   size="sm"
                   pending={applyDockerHost.isPending}
-                  className="h-auto min-h-10 max-w-full whitespace-normal text-left"
+                  className="h-auto min-h-10 whitespace-normal text-left"
                   onClick={() => applyDockerHost.mutate(dockerAlternative)}
                   data-testid="connector-use-docker-host"
                 >
