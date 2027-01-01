@@ -134,8 +134,10 @@ try {
     const attention=await api('/v1/attention',200,{key:operatorKey});
     const inAttention=attention.items.some(item=>item.id==='workflow:'+fixture.id);
     record('attention-scope',{manualRunListed:inAttention});
-    await author.goto(base+'/cockpit');
-    const row=author.getByTestId('overview-recent-'+original.id);
+    await author.getByTestId('nav-workflows').click();
+    await author.getByText('Dispatch job resolver',{exact:true}).first().click();
+    const row=author.getByTestId('workflow-detail').getByRole('list',{name:'Recent runs'}).getByRole('listitem')
+      .filter({hasText:'Failed'}).getByRole('button').first();
     await row.waitFor();
     await screenshot(author,'recent-failed-run');
     await row.click();

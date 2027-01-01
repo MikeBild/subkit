@@ -142,7 +142,7 @@ try{
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   const skip=test('setup-skip');
-  await skip.or(test('nav-usage')).first().waitFor();
+  await skip.or(test('nav-settings')).first().waitFor();
   if(await skip.isVisible()) await skip.click();
   const workflow=await noCacheWorkflow(finance,beta);
   const failed=await send(beta,'Packing exception review','QA-FAIL-KEY');

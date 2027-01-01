@@ -86,16 +86,20 @@ async function bytes(path) {
   return { status: res.status, sha256: sha(data), text: data };
 }
 
+// The Files screen offers one filter per category and keeps the choice in the address.
+const category = (page, name) => page.getByTestId('knowledge-files').getByRole('group', { name: 'Filters' })
+  .getByRole('button', { name: new RegExp('^' + name + ' \\d+$') });
+
 async function reclassify(page, row) {
   const moved = await file('Dispatch-moving.txt', 'route directions', 'dispatch');
   const retained = await file('Dispatch-retained.txt', 'warehouse checklist', 'dispatch');
   const sibling = await file('Archive-sibling.txt', 'history index', 'archive');
   await showFiles(page);
-  await page.getByTestId('kn-category-dispatch').click();
+  await category(page, 'Dispatch').click();
   await page.getByText(moved.filename, { exact: true }).waitFor();
   await page.getByText(retained.filename, { exact: true }).waitFor();
+  await page.waitForURL(url => url.searchParams.get('filter') === 'category-dispatch');
   const bookmark = page.url();
-  assert.equal(new URL(bookmark).searchParams.get('category'), 'dispatch');
   row.before = { path: new URL(bookmark).pathname + new URL(bookmark).search, moved, retained, sibling };
   await shot(page, 'classification-before');
   const siblingBefore = await get(root + sibling.id);
@@ -105,7 +109,7 @@ async function reclassify(page, row) {
   assert.equal(await page.getByText(moved.filename, { exact: true }).count(), 0);
   assert.equal(await page.getByText(sibling.filename, { exact: true }).count(), 0);
   await shot(page, 'classification-reopened');
-  await page.getByTestId('kn-category-archive').click();
+  await category(page, 'Archive').click();
   await page.getByText(moved.filename, { exact: true }).waitFor();
   await page.getByText(sibling.filename, { exact: true }).waitFor();
   row.after = { moved: await get(root + moved.id), retained: await get(root + retained.id),
@@ -143,7 +147,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   }
   writeFileSync(output + '/' + archive, readFileSync(archive));
   await showFiles(page);
-  await page.getByTestId('kn-category-handoff').click();
+  await category(page, 'Handoff').click();
   await page.getByText(selected.filename, { exact: true }).waitFor();
   await page.getByText(companion.filename, { exact: true }).waitFor();
   await shot(page, 'handoff-file-category');

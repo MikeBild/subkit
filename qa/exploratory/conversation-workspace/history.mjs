@@ -87,7 +87,9 @@ async function send(page,key,prompt,turn,attachment=false) {
   const saved=await poll(async()=>transcript(await detail(key,id)),
     messages=>messages.filter(m=>m.role==='user').length>=turn && messages.filter(m=>m.role==='assistant'&&m.text).length>=turn,
     'saved turn');
-  assert.equal(saved.filter(m=>m.role==='user').at(-1).text,attachment ? prompt + '\n\n[file]' : prompt);
+  // The saved turn names its attachment by file ID.
+  const attached=attachment ? '\n\n[file:' + (await attachments(key,id))[0].id + ']' : '';
+  assert.equal(saved.filter(m=>m.role==='user').at(-1).text,prompt+attached);
   return {id,saved};
 }
 

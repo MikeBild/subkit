@@ -22,5 +22,5 @@ for a,b in [(hit,hit),(hit,partial),(partial,partial),(silent,silent),(hit,missi
     execFileSync("python3", ["-B", "-c", script], { cwd: "qa/cloud", encoding: "utf8" })
       .trim()
       .split("\n"),
-  ).toEqual(["passed", "inconclusive", "inconclusive", "failed", "inconclusive"]);
+  ).toEqual(["passed", "inconclusive", "failed", "failed", "inconclusive"]);
 });

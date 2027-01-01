@@ -15,8 +15,9 @@ def observed(suite, report):
         complete = len(expanded) == 2 and boundary.get("searches", {}).get("BoundarySource2000", {}).get("visible")
         complete = complete and all(row["direct_page_2000"]["names"] == ["BoundarySource2001"]
                                     and row["searches"]["BoundarySource2000"]["visible"] for row in expanded)
+        # A notice about the limit does not find the source: without paging it stays out of reach.
         failed = complete and all(not row["searches"]["BoundarySource2001"]["visible"]
-                                  and not row["pagination_controls"] and not row["partial_result_messages"] for row in expanded)
+                                  and not row["pagination_controls"] for row in expanded)
         passed = complete and all(row["searches"]["BoundarySource2001"]["visible"] for row in expanded)
         return [result("source-2001-independent-page-and-cockpit", attempts, passed, failed)]
     if suite == "held-airtable-graph":

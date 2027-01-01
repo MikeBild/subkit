@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {openTaskControls} from '../lib/cockpit-screens.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const base = new URL(process.env.QA_BASE);
@@ -117,7 +118,7 @@ async function task(page,label,hasResult,options={}) {
   const path='/v1/tasks/'+created.id;
   assert.equal((await api(path,planner.key)).data.max_turns,1);
   await page.goto(base.origin+'/cockpit/tasks/'+created.id);
-  await test(page,'detail-tasks').waitFor();
+  await openTaskControls(page);
   return path;
 }
 async function goal(id,work) {

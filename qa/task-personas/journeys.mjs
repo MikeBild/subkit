@@ -1,4 +1,5 @@
 import { createAgentFromChat, localAgentProvider } from '../lib/create-agent-from-chat.mjs';
+import { openTaskControls } from '../lib/cockpit-screens.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -159,13 +160,7 @@ async function create(page, id, row, workflowName, taskGoal = goal, workflowId) 
 async function openTask(page, task) {
   await test(page, 'nav-tasks').click();
   await page.getByText(task.name ?? task.text,{exact:true}).filter({visible:true}).first().click();
-  const summary = test(page, 'agent-detail');
-  const workspace = test(page, 'detail-tasks');
-  await summary.or(workspace).first().waitFor();
-  if (await summary.isVisible()) {
-    await test(page, 'agent-edit').click();
-    await workspace.waitFor();
-  }
+  await openTaskControls(page);
 }
 async function edit(page) {
   await test(page, 'task-menu').click();
@@ -190,7 +185,7 @@ async function runCase(id, fn) {
     await fn(row, fresh);
     row.status = 'passed';
   } catch (error) {
-    row.error = String(error.message).split('\n')[0].replace(/[a-f0-9-]{36}/g, '<id>').slice(0,260);
+    row.error = String(error.message).split('\n').slice(0,5).join(' ').replace(/[a-f0-9-]{36}/g, '<id>').slice(0,260);
     const visible = contexts.flatMap(context => context.pages()).at(-1);
     if (id.startsWith('held-')) {
       row.locatorClue=String(error.message).split('Call log:')[1]?.trim().split('\n')[0].slice(0,180);
@@ -349,8 +344,15 @@ try {
       let run;
       for(let i=0;i<60;i++){
         run=await runRead(start.data.id);
-        if(['result_ready','failed','aborted'].includes(run.state)) break;
+        if(['result_ready','completed','failed','aborted'].includes(run.state)) break;
         await new Promise(resolve=>setTimeout(resolve,750));
+      }
+      // A confirmed result also completes the next run of an unchanged task.
+      if(run.state==='completed') {
+        assert.equal(run.result_basis_run_id,row.runs[0]?.id);
+        row.runs.push({label,id:run.id,conversationId:run.conversation_id,state:run.state,basis:run.result_basis_run_id,
+          readback:await resultRead(run.conversation_id)});
+        continue;
       }
       assert.equal(run.state,'result_ready');
       await openTask(approver,task);
@@ -387,10 +389,12 @@ try {
       if(await menu.isVisible()) await menu.click();
       await shot(owner,'conversion-'+match.label+'-run');
       await test(owner,'task-run-continue').click();
-      await owner.waitForURL(url=>url.pathname==='/cockpit/chat/new');
+      // The hand-off opens a new request or the conversation of the selected run.
+      await owner.waitForURL(url=>['/cockpit/chat/new','/cockpit/chat/'+match.conversationId].includes(url.pathname));
       const composer=test(owner,'chat-composer-input');
       await composer.waitFor();
       row.handoff.push({label:match.label,prompt:await composer.inputValue(),
+        sourceConversation:new URL(owner.url()).pathname==='/cockpit/chat/'+match.conversationId,
         route:new URL(owner.url()).pathname,queryKeys:[...new URL(owner.url()).searchParams.keys()]});
       await owner.screenshot({path:'evidence/conversion-'+match.label+'-prefill.png',
         mask:[owner.locator('input[name=api_key]'),owner.getByText(/@example\.test/).filter({visible:true})]});
@@ -400,6 +404,11 @@ try {
     row.writesBeforeSend=[...writes];
     assert.equal(row.noWorkflowChangeBeforeSend,true);
     assert.deepEqual(row.writesBeforeSend,[]);
+    const chosen=row.handoff.at(-1);
+    if(chosen.sourceConversation) {
+      assert.equal(chosen.prompt,'');
+      await test(owner,'chat-composer-input').fill('Build a workflow that carries out the same steps as this run.');
+    }
     await test(owner,'chat-composer-submit').click();
     await owner.waitForURL(url=>/^\/cockpit\/chat\/[a-f0-9-]{36}$/.test(url.pathname));
     const chatId=new URL(owner.url()).pathname.split('/').at(-1);
@@ -416,11 +425,17 @@ try {
       const reopened=await runRead(run.id);
       assert.equal(reopened.state,run.state);
       assert.equal(reopened.conversation_id,run.conversationId);
-      assert.deepEqual(await resultRead(run.conversationId),run.readback);
+      // A request sent in the source conversation adds to it; the result itself stays.
+      assert.deepEqual((await resultRead(run.conversationId)).slice(0,run.readback.length),run.readback);
     }
     row.sourceUnchanged=true;
-    const indistinguishable=row.handoff[0].prompt===row.handoff[1].prompt &&
-      row.handoff.every(entry=>entry.queryKeys.join(',')==='prompt');
+    if(chosen.sourceConversation) {
+      assert.equal(chatId,row.runs.find(run=>run.label===chosen.label).conversationId);
+      const saved=await resultRead(chatId);
+      assert.ok(saved.some(text=>text.includes('QA_BATCH_'+chosen.label)));
+      assert.ok(row.runs.every(run=>run.label===chosen.label||!saved.some(text=>text.includes('QA_BATCH_'+run.label))));
+    }
+    const indistinguishable=row.handoff[0].route===row.handoff[1].route && row.handoff[0].prompt===row.handoff[1].prompt;
     if (indistinguishable) row.status='failed';
     assert.equal(indistinguishable,false,
       'Both completed runs of the same task handed off the same request and discarded the selected run');
@@ -495,9 +510,18 @@ try {
       await handoff.waitFor();
       await shot(operator, 'handoff-' + label + '-menu');
       await handoff.click();
-      await operator.waitForURL(url => url.pathname === '/cockpit/chat/new');
+      await operator.waitForURL(url => /^\/cockpit\/chat\/(new|[a-f0-9-]{36})$/.test(url.pathname));
       const composer = test(operator, 'chat-composer-input');
       await composer.waitFor();
+      if (new URL(operator.url()).pathname !== '/cockpit/chat/new') {
+        // Documented in tasks.en.md: the request to build the workflow is already written in the conversation.
+        observed.prompt = await composer.inputValue();
+        await shot(operator, 'handoff-' + label + '-opened');
+        row.status = 'failed';
+        row.actual = 'Continue as a workflow opened the conversation of the run with ' +
+          (observed.prompt ? 'another text than the workflow request' : 'an empty message field') + ' instead of an editable workflow request';
+        assert.fail(row.actual);
+      }
       const taskTitle = 'Build a workflow from the task “' + before.task.name + '”';
       const major = Number(/^v(\d+)\./.exec(report.release)?.[1]);
       assert.ok(Number.isInteger(major), 'release must have a major version');
@@ -730,10 +754,8 @@ try {
     assert.equal(pending.waiting_reason,'approval');
     await openTask(reviewerPage,task);
     row.stage='open-review-and-decide';
-    const answer=reviewerPage.getByRole('link',{name:'Answer',exact:true}).or(reviewerPage.getByRole('button',{name:'Answer',exact:true})).first();
-    await answer.waitFor();
-    const [popup]=await Promise.all([reviewerPage.waitForEvent('popup',{timeout:3000}).catch(()=>null),answer.click()]);
-    const decisionPage=popup??reviewerPage;
+    // The task page carries the held step with its two answers.
+    const decisionPage=reviewerPage;
     const button=decisionPage.getByRole('button',{name:decision==='permit'?/^(Allow once|Run once)$/:/^Decline$/}).filter({visible:true}).first();
     await button.waitFor();
     await shot(decisionPage,row.id+'-pending');

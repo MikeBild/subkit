@@ -139,7 +139,10 @@ try {
   await settings();
   const toggle = owner.getByTestId('settings-rules-ask-first-switch');
   results.initialAsk = { member:await ask(memberKey), counterpart:await ask(key) };
-  assert.equal(results.initialAsk.member,false);
+  // A new workspace asks by default; the person turns the rule off and on again as a choice of their own.
+  assert.equal(results.initialAsk.member,true);
+  await toggle.click();
+  await until(()=>ask(memberKey), v=>v===false);
   await toggle.click();
   await until(()=>ask(memberKey), v=>v===true);
   await shot(owner,'always-ask');
@@ -237,7 +240,7 @@ try {
 } catch (error) {
   results.status='incomplete';
   const safe = secrets.filter(Boolean).reduce((message,secret)=>message.replaceAll(secret,'[redacted]'),String(error.message));
-  results.diagnostic={stage, summary:safe.split('\n')[0], location:error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0]};
+  results.diagnostic={stage, summary:safe.split('\n').slice(0,6).join(' '), location:error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0]};
   if (owner) await shot(owner,'incomplete').catch(()=>{});
   process.exitCode=1;
 } finally {

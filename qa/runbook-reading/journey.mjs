@@ -158,7 +158,7 @@ try{
   await outcome('runbook-copy-exact-markdown','The Markdown view and clipboard copy match the independently read original source bytes and preserve Unicode, heading order and code fences.',async actual=>{
     await open(source);
     await doc().getByRole('button',{name:'Markdown',exact:true}).click();
-    const raw=doc().locator('pre[aria-label="Markdown"]');
+    const raw=doc().getByRole('region',{name:'Markdown',exact:true});
     const shown=await raw.textContent();
     await doc().getByRole('button',{name:'Copy Markdown',exact:true}).click();
     const copied=await page.evaluate(()=>navigator.clipboard.readText());

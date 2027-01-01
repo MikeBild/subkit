@@ -93,5 +93,6 @@ def describe(row, label, stop):
         step, error = stop["stopped_at"], stop["error"]
     else:
         step = step_of(own) or label
+    step = step.removeprefix("at ")
     place = step if step.startswith(("before ", "after ")) else f"at {step}"
     return f"Stopped {place}: {error}"

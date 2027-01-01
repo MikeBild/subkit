@@ -131,9 +131,17 @@ try {
   await screenshot(page,'author-original');
   const created=await action(page,'POST',skills,()=>page.getByTestId('kn-save').click());
   const path=skills+'/'+created.id;
-  assert.equal(created.status,'active');
+  // A new Skill is a draft until a person reviews it and turns it on.
+  assert.equal(created.status,'draft');
   assert.equal(created.body,original);
   await page.waitForURL(url=>url.pathname==='/cockpit/skills/'+created.id);
+  const turnOn=async()=>{
+    await page.getByTestId('kn-skills-activate').click();
+    return action(page,'POST',path+'/publish',()=>page.getByTestId('skill-review-publish').click());
+  };
+  const activated=await turnOn();
+  assert.equal(activated.status,'active');
+  assert.equal(activated.body,original);
   const independent=async suffix=>(await request(path+(suffix??''),{expected:200,key:reader})).json;
   const brief=(label,current,absent)=>{
     const result=cli(reader,'agent','briefing','--domains',domain);
@@ -144,7 +152,7 @@ try {
   stage='qualify-skill-for-domain-briefing';
   // The direct editor lacks domain tags. Use the released metadata API for this setup field.
   const tagged=(await request(path,{method:'PATCH',key:curator,expected:200,body:{
-    expected_version:created.version,tags:['domain:'+domain],
+    expected_version:activated.version,tags:['domain:'+domain],
   }})).json;
   assert.equal(tagged.body,original);
   note(stage,{surface:'released HTTP metadata setup',skill:facts(tagged)});
