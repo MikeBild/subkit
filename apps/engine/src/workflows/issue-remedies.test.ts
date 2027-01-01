@@ -258,3 +258,9 @@ test("a missing limit is first sent to the one-click proposal, and only then aut
   expect(paging?.instruction).toContain("**Set limits**");
   expect(paging?.instruction).toContain("pagination.max_pages");
 });
+
+test("AC-7: an unbounded MCP call is sent to the tool that reads the descriptor", () => {
+  const remedy = remedyFor("dynamic_request", "mcp");
+  expect(remedy).toContain("inspect_mcp_connector");
+  expect(remedy).toContain("boundary_descriptor");
+});

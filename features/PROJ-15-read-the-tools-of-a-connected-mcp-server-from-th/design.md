@@ -10,10 +10,11 @@ Reused
 
 New / changed
 - `api/operations/connector-mcp-page.ts` (new, pure): selects one tool or one bounded page and shortens long content.
+- `api/operations/connector-mcp-tool.ts` (new): input schema, refusals with their next step, marking for MCP clients.
 - `api/operations/connector-mcp.ts`: `tool` binding `inspect_mcp_connector`.
 - `conversations/tools/engine-api/connectors.ts`: registers the tool, declares `external_output: "mcp"`.
 - `mcp/capabilities/tool-meta.ts`: the tool reaches an external system (`openWorldHint`).
-- `workflows/issue-remedies.ts`, connector guidance, MCP tool catalog, MCP client chapter, Cockpit tool label.
+- `workflows/issue-remedies.ts`, connector guidance, MCP tool catalog, MCP client chapter.
 
 ## Types and functions (pure core)
 
@@ -42,7 +43,7 @@ A shown tool carries `shortened: ["description", "input_schema", …]` when some
 - `mcp/tests/inspect-mcp-connector.mcp.test.ts`: AC-1 equality with HTTP, AC-3 paging, AC-4 codes equal to HTTP, AC-5 permission and foreign workspace, AC-6 frame, no credentials.
 - `execution/tests/mcp-authority-review.integration.test.ts`: AC-2, a descriptor from the tool passes the review unchanged.
 - `conversations/tools/sdk-wrap/model-output.test.ts`: AC-6 in the chat.
-- `workflows` remedy and skill seed tests: AC-7.
+- `workflows/issue-remedies.test.ts` and `skills/seeds/tests/connector-creation-guidance-dialogue.test.ts`: AC-7.
 
 ## Decisions
 - Argument `connector_id`, like `test_connector`, not `id`.
@@ -50,3 +51,4 @@ A shown tool carries `shortened: ["description", "input_schema", …]` when some
 - A refused permission answers `policy_denied` over MCP and `permission_denied` in the chat, as for every tool there; the decision is the same `can` check as over HTTP.
 - Rejected: marking all external tools in the MCP adapter. It would change the answers of other tools.
 - HTTP answers stay byte for byte the same.
+- No own Cockpit label for the chat step; it shows the generic name of the tool. The spec does not ask for one.

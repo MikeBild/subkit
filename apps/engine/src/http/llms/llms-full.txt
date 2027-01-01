@@ -1132,7 +1132,7 @@ A run that a client starts has the same limits as every run: it uses only what i
 
 The other direction: an MCP server your team already uses becomes a connector in SubKit. Workflows and the chat then call its tools.
 Each tool asks before it runs, unless the operator has enabled it individually. Only someone allowed to change the connector can do that; a normal edit of the connector does not change this list.
-`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
+`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. In the chat or from your AI client, ask for the tools of the connector; SubKit reads them with `inspect_mcp_connector`. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
 
 If the connection breaks after a connector tool started a change, SubKit does not send that write a second time automatically. The run reports that the outcome may be unclear. Check the target before you retry it yourself.
 

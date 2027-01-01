@@ -226,7 +226,7 @@ Ein Run, den ein Client startet, hat dieselben Grenzen wie jeder Run: Er nutzt n
 
 Der umgekehrte Weg: Ein MCP-Server, den dein Team schon nutzt, wird in SubKit ein Connector. Workflows und der Chat rufen dann seine Tools auf.
 Jedes Tool fragt vor dem Run nach, es sei denn, der Betreiber hat es einzeln freigeschaltet. Das darf nur, wer den Connector ändern darf; eine normale Bearbeitung des Connectors ändert diese Liste nicht.
-`subkit connectors mcp-inspect <id>` zeigt, welche Tools der Server wirklich anbietet. Verlangt der Server OAuth-Zugangsdaten, folge „OAuth-Zugangsdaten für externe MCP-Server“.
+`subkit connectors mcp-inspect <id>` zeigt, welche Tools der Server wirklich anbietet. Im Chat oder in deinem KI-Client fragst du nach den Tools des Konnektors; SubKit liest sie mit `inspect_mcp_connector`. Verlangt der Server OAuth-Zugangsdaten, folge „OAuth-Zugangsdaten für externe MCP-Server“.
 
 Bricht die Verbindung ab, nachdem ein Connector-Tool eine Änderung gestartet hat, sendet SubKit diesen Schreibvorgang nicht automatisch ein zweites Mal. Der Run zeigt, dass sein Ergebnis unklar sein kann. Prüfe das Ziel, bevor du selbst erneut startest.
 
