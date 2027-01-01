@@ -83,7 +83,7 @@ expected=$(bash qa/lib/subject-engine-image.sh) || fail "the subject engine imag
 manifest=$(docker inspect --format '{{.Config.Image}}' "$engine")
 [[ $manifest == "$SUBKIT_IMAGE" ]] || fail "running engine image name $manifest differs from $SUBKIT_IMAGE"
 engine_version=$("${compose[@]}" exec -T engine /usr/local/bin/engine.bin --version)
-[[ $engine_version == *"$version"* ]] || fail "engine version '$engine_version' does not report the subject version $version"
+[[ $engine_version == "$version" ]] || fail "engine version '$engine_version' does not report the subject version $version"
 jq -n --arg cli "$("$SUBKIT_CLI" --version)" --arg engine "$engine_version" \
   --arg image "$manifest" --arg config "$actual" --arg cli_sha256 "$(sha256sum "$SUBKIT_CLI" | cut -d' ' -f1)" \
   --arg product_revision "$(jq -r .product_commit <<< "$QA_RELEASE")" \
