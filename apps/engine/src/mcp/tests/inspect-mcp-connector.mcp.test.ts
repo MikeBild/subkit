@@ -29,6 +29,7 @@ const remote = {
   instructions: undefined as string | undefined,
   failure: null as string | null,
   handshakes: 0,
+  endless: false,
 };
 
 interface Inspected {
@@ -61,8 +62,10 @@ beforeAll(async () => {
         remote.handshakes += 1;
         if (remote.failure !== null) throw new Error(remote.failure);
       },
-      async listTools() {
-        return { tools: remote.tools };
+      async listTools(params) {
+        if (!remote.endless) return { tools: remote.tools };
+        const page = Number(params?.cursor ?? 0);
+        return { tools: [{ ...SEARCH, name: `page_${page}` }], nextCursor: String(page + 1) };
       },
       async callTool() {
         throw new Error("the tool list must never call a remote tool");
@@ -94,6 +97,7 @@ beforeEach(() => {
   remote.instructions = undefined;
   remote.failure = null;
   remote.handshakes = 0;
+  remote.endless = false;
   __resetMcpClientPoolForTests();
 });
 
@@ -218,6 +222,73 @@ describe("reading the tools of a connected MCP server over MCP", () => {
     const { body } = await call({ ref: alone.input_schema_ref }, client, "get_raw_result");
     expect(JSON.stringify(body)).toContain("x".repeat(9_000));
     expect(JSON.stringify(body)).toContain("⟦untrusted:mcp⟧");
+  });
+
+  test("a tool too large for the chat palette is listed, readable by name and equal to HTTP", async () => {
+    const huge = {
+      name: "huge",
+      description: "Takes a very large form",
+      inputSchema: { type: "object", description: "x".repeat(500_000) },
+      annotations: { readOnlyHint: true },
+    };
+    remote.tools = [huge, ...manyTools(11)];
+    const listed = await inspect();
+    expect(JSON.stringify(listed).length).toBeLessThan(8_000);
+    expect(listed.total).toBe(12);
+    const entry = listed.tools.find((tool) => tool.name === "huge");
+    expect(entry).toMatchObject({ input_schema: null, shortened: ["input_schema"] });
+
+    const http = await overHttp(connectorId);
+    const fromHttp = http.body.tools as Inspected["tools"];
+    expect(fromHttp.map((tool) => tool.name).sort()).toEqual(
+      listed.tools.map((tool) => tool.name).sort(),
+    );
+    const sameTool = fromHttp.find((tool) => tool.name === "huge");
+    expect(sameTool?.input_schema).toEqual(huge.inputSchema);
+    expect(entry?.boundary_descriptor).toEqual(sameTool?.boundary_descriptor);
+
+    const alone = await inspect({ tool_name: "huge" });
+    expect(alone.tools[0]).toEqual(entry);
+    expect(alone.input_schema_ref).toBeString();
+  });
+
+  test("an entry the server describes wrongly is counted and explained by name", async () => {
+    remote.tools = [SEARCH, { name: "broken", description: FORGED }];
+    const listed = await inspect();
+    expect(listed.tools.map((tool) => tool.name)).toEqual(["search"]);
+    expect(listed.next_step).toContain("1 entry of the server");
+
+    const answer = await refusal({ connector_id: connectorId, tool_name: "broken" });
+    expect(answer.error_code).toBe("mcp_tool_not_found");
+    expect(answer.message).toContain("not in the MCP format");
+    expect(answer.message).not.toContain("offers no tool");
+
+    remote.tools = [{ name: "broken" }];
+    expect((await inspect()).next_step).not.toContain("offers no tools");
+  });
+
+  test("a tool list longer than SubKit reads says so, also for a name it did not find", async () => {
+    remote.endless = true;
+    const listed = await inspect();
+    expect(listed.total).toBe(5);
+    expect(listed.next_step).toContain("connectors.mcp.tools_list_max_pages");
+
+    const answer = await refusal({ connector_id: connectorId, tool_name: "page_7" });
+    expect(answer.error_code).toBe("mcp_tool_not_found");
+    expect(answer.message).toContain("connectors.mcp.tools_list_max_pages");
+    expect(answer.message).not.toContain("offers no tool");
+  });
+
+  test("the HTTP answer keeps its fields when something was left out", async () => {
+    remote.tools = [SEARCH, { name: "broken" }];
+    expect(Object.keys((await overHttp(connectorId)).body).sort()).toEqual([
+      "capabilities",
+      "connector_id",
+      "instructions",
+      "server_version",
+      "slug",
+      "tools",
+    ]);
   });
 });
 

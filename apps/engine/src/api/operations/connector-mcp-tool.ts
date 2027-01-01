@@ -31,12 +31,18 @@ type Surface = "chat" | "mcp";
 
 export type InspectToolArgs = z.infer<typeof InspectMcpConnectorToolInput>;
 
+export interface NotListed {
+  readonly malformed: readonly string[];
+  readonly unread_pages: boolean;
+}
+
 interface InspectedServer {
   readonly connector_id: string;
   readonly slug: string;
   readonly tools: readonly InspectedTool[];
   readonly capabilities: Record<string, boolean> | null;
   readonly instructions: string | null;
+  readonly not_listed: NotListed;
 }
 
 const INSTRUCTIONS_CHARS = 800;
@@ -86,6 +92,29 @@ function refusedInspection(outcome: Rejection, connector_id: string, surface: Su
   }
 }
 
+function unknownTool(tool_name: string | undefined, not_listed: NotListed): ToolResult {
+  const message = not_listed.malformed.some((name) => name === tool_name)
+    ? "The server lists a tool with this name, but its entry is not in the MCP format, so SubKit cannot use it. Next: ask the operator of the server to correct the entry, or call inspect_mcp_connector without tool_name and choose another tool."
+    : not_listed.unread_pages
+      ? "No tool with exactly this name is in the part of the server's tool list that SubKit reads; the setting `connectors.mcp.tools_list_max_pages` limits that part. Next: call inspect_mcp_connector without tool_name and copy a name from the list, or ask a person to raise the setting."
+      : "The server offers no tool with exactly this name. Next: call inspect_mcp_connector without tool_name and copy a name from the list.";
+  return refusal("mcp_tool_not_found", message, ["inspect_mcp_connector"]);
+}
+
+function notListedSteps({ malformed, unread_pages }: NotListed): string[] {
+  const entries = malformed.length === 1 ? "1 entry" : `${malformed.length} entries`;
+  return [
+    ...(malformed.length > 0
+      ? [`Left out: ${entries} of the server not in the MCP format, so SubKit cannot use them.`]
+      : []),
+    ...(unread_pages
+      ? [
+          "The server has more tools than SubKit reads; the setting `connectors.mcp.tools_list_max_pages` limits the list, and `total` counts only the tools read.",
+        ]
+      : []),
+  ];
+}
+
 function instructionsOf(text: string | null) {
   if (!text) return {};
   const instructions = shortenText(text, INSTRUCTIONS_CHARS);
@@ -106,11 +135,7 @@ export function inspectionToolResult(
   const head = { connector_id: outcome.connector_id, slug: outcome.slug };
   switch (selected.kind) {
     case "unknown_tool":
-      return refusal(
-        "mcp_tool_not_found",
-        "The server offers no tool with exactly this name. Next: call inspect_mcp_connector without tool_name and copy a name from the list.",
-        ["inspect_mcp_connector"],
-      );
+      return unknownTool(view.tool_name, outcome.not_listed);
     case "invalid_cursor":
       return refusal(
         "invalid_cursor",
@@ -143,8 +168,10 @@ export function inspectionToolResult(
     }
     case "page": {
       const cut = selected.tools.some((tool) => tool.shortened !== undefined);
+      const not_listed = notListedSteps(outcome.not_listed);
       const steps = [
-        ...(selected.total === 0 ? ["The server offers no tools."] : []),
+        ...(selected.total === 0 && not_listed.length === 0 ? ["The server offers no tools."] : []),
+        ...not_listed,
         ...(selected.next_cursor
           ? [`More tools follow: call again with cursor: "${selected.next_cursor}".`]
           : []),

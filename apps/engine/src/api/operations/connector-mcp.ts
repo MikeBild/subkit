@@ -9,6 +9,7 @@ import {
   InspectMcpConnectorToolInput,
   type InspectToolArgs,
   inspectionToolResult,
+  type NotListed,
 } from "./connector-mcp-tool.ts";
 import { defineOperation, reject } from "./index.ts";
 import { packageToolSource } from "./package-tool.ts";
@@ -62,6 +63,10 @@ export function boundaryDescriptorOf(tool: Parameters<typeof mcpToolDescriptorPi
   return { input_schema_digest: pin.input_schema_digest, annotations: pin.annotations };
 }
 
+interface InspectOutcome extends z.infer<typeof InspectResponse> {
+  readonly not_listed: NotListed;
+}
+
 interface InspectInput {
   readonly id: string;
   readonly request_source?: RequestSource;
@@ -69,10 +74,7 @@ interface InspectInput {
   readonly cursor?: string;
 }
 
-export const inspectMcpConnectorOperation = defineOperation<
-  InspectInput,
-  z.infer<typeof InspectResponse>
->({
+export const inspectMcpConnectorOperation = defineOperation<InspectInput, InspectOutcome>({
   id: "connector.mcp_inspect",
   summary: "Force one handshake against an mcp connector and report what it serves",
   permission: "connector:test",
@@ -107,7 +109,7 @@ export const inspectMcpConnectorOperation = defineOperation<
     return {
       connector_id: id,
       slug: set.slug,
-      tools: set.tools.map((t) => ({
+      tools: [...set.tools, ...set.outside_palette.over_cap].map((t) => ({
         name: t.name,
         ...(t.title !== undefined ? { title: t.title } : {}),
         ...(t.description !== undefined ? { description: t.description } : {}),
@@ -118,6 +120,10 @@ export const inspectMcpConnectorOperation = defineOperation<
       capabilities: set.capabilities,
       instructions: set.instructions,
       server_version: set.server_version,
+      not_listed: {
+        malformed: set.outside_palette.malformed,
+        unread_pages: set.outside_palette.unread_pages,
+      },
     };
   },
   http: {
@@ -128,7 +134,7 @@ export const inspectMcpConnectorOperation = defineOperation<
     response: InspectResponse,
     errors: { ...MCP_ERRORS, 502: "Handshake failed" },
     toInput: ({ param }) => param as { id: string },
-    toBody: (result) => result,
+    toBody: ({ not_listed: _toolOnly, ...body }) => body,
   },
   tool: {
     name: "inspect_mcp_connector",

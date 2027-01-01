@@ -50,5 +50,11 @@ A shown tool carries `shortened: ["description", "input_schema", …]` when some
 - The cursor carries a digest of the tool list. Each page is a new handshake; a changed list answers `stale_cursor` instead of skipping tools silently.
 - A refused permission answers `policy_denied` over MCP and `permission_denied` in the chat, as for every tool there; the decision is the same `can` check as over HTTP.
 - Rejected: marking all external tools in the MCP adapter. It would change the answers of other tools.
-- HTTP answers stay byte for byte the same.
+- The HTTP answer keeps its fields. It changes in one case: tools over `connectors.mcp.per_server_manifest_byte_cap` are now listed there too (see below).
 - No own Cockpit label for the chat step; it shows the generic name of the tool. The spec does not ask for one.
+
+## After acceptance round 1
+- `conversations/connector-tools-question.ts` (new, pure) recognizes a question about the tools of a connector, in English and German. `intent-detector.ts` then keeps the tools available instead of answering from the snapshot, which holds no tools. `turn-routing.ts` points such a question to `inspect_mcp_connector` instead of explaining SubKit's own MCP transports. Questions that only list connectors keep their rule.
+- The manifest cap stays and still decides what enters the chat palette, the manifest hash and the tool count. `readRemoteTools` (`mcp/client/manifest.ts`) now also returns what stays outside: tools over the cap, entries that are not valid MCP, and whether pages were left unread.
+- Tools over the cap are listed by the operation (tool and HTTP, AC-1) and known to the boundary check and the dispatch of a workflow step, so their descriptor is accepted (AC-2). The chat still cannot call them directly.
+- Entries that cannot be used and unread pages are named in `next_step` and in the answer for an unknown `tool_name`. HTTP does not carry this hint.

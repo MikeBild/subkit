@@ -518,12 +518,19 @@ test("the pin is compared with the server of the environment the approval is for
   });
 });
 
+const HUGE_SEARCH = {
+  ...SEARCH,
+  inputSchema: { type: "object", description: "x".repeat(500_000) },
+};
+
 test.each([
-  ["the chat", false],
-  ["an MCP client", true],
+  ["the chat", false, "a small tool", [SEARCH]],
+  ["an MCP client", true, "a small tool", [SEARCH]],
+  ["the chat", false, "a tool over the palette cap", [{ ...SEARCH, name: "small" }, HUGE_SEARCH]],
 ])(
-  "AC-2: a step saved with the descriptor inspect_mcp_connector gives %s is approvable as it is",
-  async (_surface, direct_mcp_invocation) => {
+  "AC-2: a step saved with the descriptor inspect_mcp_connector gives %s (direct call: %p) for %s is approvable as it is",
+  async (_surface, direct_mcp_invocation, _size, tools) => {
+    remote.tools = tools;
     const { principal, request, now } = await human("admin");
     const inspected = await getTool("inspect_mcp_connector")?.execute(
       { ...buildMcpStubCtx({ db: ctx.testDb.db, principal }), direct_mcp_invocation },

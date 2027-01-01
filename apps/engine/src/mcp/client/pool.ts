@@ -26,10 +26,10 @@ import { EventsPollResult } from "./events.ts";
 import {
   capManifest,
   hashManifest,
-  listAllRemoteTools,
   PER_SERVER_MANIFEST_BYTE_CAP,
-  parseRemoteManifest,
   type RemoteToolDescriptor,
+  readRemoteTools,
+  type ToolsOutsidePalette,
 } from "./manifest.ts";
 import {
   getMcpConnector,
@@ -95,6 +95,7 @@ interface PooledClient {
 
   actor_id: string | null;
   tools: RemoteToolDescriptor[];
+  outside_palette: ToolsOutsidePalette;
   manifest_hash: string;
   capabilities: NegotiatedServerCapabilities | null;
   server_version: Record<string, unknown> | null;
@@ -181,6 +182,7 @@ async function connectClient(
     const {
       client,
       tools,
+      outside_palette,
       manifest_hash,
       capabilities,
       server_version,
@@ -223,6 +225,7 @@ async function connectClient(
       connector_id: row.id,
       actor_id: row.auth.kind === "enterprise_managed" ? actor.actor_id : null,
       tools,
+      outside_palette,
       manifest_hash,
       capabilities,
       server_version,
@@ -325,6 +328,7 @@ export interface TenantMcpToolSet {
   display_name: string;
   url: string;
   tools: RemoteToolDescriptor[];
+  outside_palette: ToolsOutsidePalette;
   capabilities: NegotiatedServerCapabilities | null;
   instructions: string | null;
   server_version: Record<string, unknown> | null;
@@ -337,6 +341,7 @@ function toolSetOf(pooled: PooledClient, row: McpConnectorRow): TenantMcpToolSet
     display_name: row.display_name,
     url: row.url,
     tools: pooled.tools,
+    outside_palette: pooled.outside_palette,
     capabilities: pooled.capabilities,
     instructions: pooled.instructions,
     server_version: pooled.server_version,
@@ -491,6 +496,10 @@ function classifyCallFailure(
   return "transport";
 }
 
+function everyToolOf(pooled: PooledClient): RemoteToolDescriptor[] {
+  return [...pooled.tools, ...pooled.outside_palette.over_cap];
+}
+
 export async function pooledToolDescriptors(args: {
   db: Db;
   tenant_id: string;
@@ -506,27 +515,20 @@ export async function pooledToolDescriptors(args: {
   if (!row) return null;
   const key = poolKey(row, args.actor_id ?? null, environment);
   const pooled = tenantBucket(args.tenant_id).clients.get(key);
-  if (pooled && !args.fresh) return pooled.tools;
+  if (pooled && !args.fresh) return everyToolOf(pooled);
   if (pooled) {
     try {
-      const raw =
-        pooled.capabilities && !pooled.capabilities.tools
-          ? []
-          : await listAllRemoteTools(
-              args.tenant_id,
-              pooled.slug,
-              pooled.connector_id,
-              pooled.client,
-            );
-      const tools = capManifest(
+      const { tools, outside_palette } = await readRemoteTools(
         args.tenant_id,
         pooled.slug,
         pooled.connector_id,
-        parseRemoteManifest(raw).tools,
+        pooled.client,
+        pooled.capabilities?.tools !== false,
       );
       pooled.tools = tools;
+      pooled.outside_palette = outside_palette;
       pooled.manifest_hash = hashManifest(tools);
-      return tools;
+      return everyToolOf(pooled);
     } catch {
       return null;
     }
@@ -541,7 +543,7 @@ export async function pooledToolDescriptors(args: {
     args.requestSource ?? "api",
     { actor_id: args.actor_id ?? null },
   );
-  return outcome.pooled?.tools ?? null;
+  return outcome.pooled ? everyToolOf(outcome.pooled) : null;
 }
 
 export function invokeRemoteTool(args: InvokeRemoteToolInput): Promise<InvokeRemoteToolResult> {
@@ -750,7 +752,7 @@ async function invokeRemoteToolWithContext(
 
   const listedTool =
     args.call.operation === "call_tool"
-      ? (pooled.tools.find((tool) => tool.name === remoteCallTarget(args.call)) ?? null)
+      ? (everyToolOf(pooled).find((tool) => tool.name === remoteCallTarget(args.call)) ?? null)
       : null;
   if (args.before_call) {
     const call = args.call;
@@ -864,7 +866,7 @@ function callEffect(pooled: PooledClient | null, call: RemoteCall): SideEffect {
 
 function advertisedSideEffect(pooled: PooledClient, call: RemoteCall): SideEffect | null {
   if (call.operation !== "call_tool") return null;
-  const descriptor = pooled.tools.find((t) => t.name === call.tool);
+  const descriptor = everyToolOf(pooled).find((t) => t.name === call.tool);
   if (!descriptor?.annotations) return null;
   return classifyMcpToolSideEffect(descriptor.annotations);
 }
