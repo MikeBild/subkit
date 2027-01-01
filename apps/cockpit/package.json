@@ -7,11 +7,11 @@
     "dev": "vite"
   },
   "dependencies": {
-    "ai": "7.0.184",
-    "lucide-react": "1.84.0",
+    "ai": "7.1.15",
+    "lucide-react": "1.94.0",
     "motion": "^14.0.0",
     "nanoid": "^6.0.2",
     "sonner": "^2.0.8",
-    "streamdown": "^2.8.1"
+    "streamdown": "^2.8.3"
   }
 }
