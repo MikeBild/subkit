@@ -8,7 +8,7 @@ import {
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
-import type { ToolResult } from "../../conversations/tools/index.ts";
+import type { ToolContext, ToolPrecheck, ToolResult } from "../../conversations/tools/index.ts";
 import { InvalidCollectionCursorError } from "../../db/index.ts";
 import { HttpError } from "../../http/errors.ts";
 import { requestLanguage } from "../../http/routes/conversations/locale.ts";
@@ -46,6 +46,7 @@ import {
   stateFacetSchema,
 } from "../collection-facets.ts";
 import { IdParam, paginatedResponse } from "../common-schemas.ts";
+import { HTTP_REFUSAL } from "./http-refusal.ts";
 import {
   defineOperation,
   isRejection,
@@ -53,6 +54,7 @@ import {
   type Rejection,
   reject,
 } from "./index.ts";
+import { pauseAnswer, resumeAnswer } from "./task-pause.ts";
 import {
   TASK_TOOL_CONTRACTS,
   TASK_TOOL_FIND_MAX_LIMIT,
@@ -517,6 +519,28 @@ export const deleteTaskOperation = defineOperation<TaskIdInput, { id: string; de
   },
 });
 
+function taskIdOf(raw: unknown): TaskIdInput {
+  return { id: (raw as { task_id: string }).task_id };
+}
+
+async function findActiveTask(ctx: ToolContext, task_id: string): Promise<Task | null> {
+  if (!ctx.principal) return null;
+  return getTask({ tenant_id: ctx.tenant_id, principal: ctx.principal, task_id }, ctx.db);
+}
+
+async function isPaused(ctx: ToolContext, task_id: string): Promise<boolean> {
+  const task = await findActiveTask(ctx, task_id);
+  return task !== null && task.paused_at !== null;
+}
+
+async function refuseMissingTask(ctx: ToolContext, args: unknown): Promise<ToolPrecheck> {
+  if (!ctx.principal || (await findActiveTask(ctx, taskIdOf(args).id))) return { ok: true };
+  return {
+    ok: false,
+    result: taskToolFailure(reject.status(404, TASK_CODES.not_found, "task not found")),
+  };
+}
+
 export const pauseTaskOperation = defineOperation<TaskIdInput, Task>({
   id: "task.pause",
   summary: "Pause a task: no run starts and an open run sleeps until the task is resumed",
@@ -542,6 +566,20 @@ export const pauseTaskOperation = defineOperation<TaskIdInput, Task>({
     errors: { 404: TaskFailures[404] },
     toInput: ({ param }) => idFrom(param),
     toBody: (task) => task,
+  },
+  tool: {
+    name: TASK_TOOL_CONTRACTS.pause_task.name,
+    description: TASK_TOOL_CONTRACTS.pause_task.description,
+    input: TASK_TOOL_CONTRACTS.pause_task.input,
+    gate: "enforced",
+    permission: { resourceType: "task", resourceIdArg: "task_id", ...HTTP_REFUSAL },
+    precheck: refuseMissingTask,
+    toInput: taskIdOf,
+    prepare: ({ id }, ctx) => isPaused(ctx, id),
+    toResult: (outcome, _input, _ctx, was_paused) => {
+      if (isRejection(outcome)) return taskToolFailure(outcome);
+      return { ok: true, data: pauseAnswer(outcome, was_paused === true) };
+    },
   },
 });
 
@@ -576,5 +614,19 @@ export const resumeTaskOperation = defineOperation<TaskIdInput, TaskResumeResult
     errors: { 404: TaskFailures[404] },
     toInput: ({ param }) => idFrom(param),
     toBody: (result) => result,
+  },
+  tool: {
+    name: TASK_TOOL_CONTRACTS.resume_task.name,
+    description: TASK_TOOL_CONTRACTS.resume_task.description,
+    input: TASK_TOOL_CONTRACTS.resume_task.input,
+    gate: "enforced",
+    permission: { resourceType: "task", resourceIdArg: "task_id", ...HTTP_REFUSAL },
+    precheck: refuseMissingTask,
+    toInput: taskIdOf,
+    prepare: ({ id }, ctx) => isPaused(ctx, id),
+    toResult: (outcome, _input, _ctx, was_paused) => {
+      if (isRejection(outcome)) return taskToolFailure(outcome);
+      return { ok: true, data: resumeAnswer(outcome, was_paused === true, outcome.run) };
+    },
   },
 });

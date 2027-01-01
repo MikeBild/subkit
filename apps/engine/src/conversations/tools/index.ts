@@ -192,6 +192,7 @@ export interface ConversationTool {
       ctx: ToolContext,
       rawArgs: Record<string, unknown>,
     ) => Promise<string | null>;
+    readonly denied_code?: string;
     readonly denyResult?: (permission: string, reason: string) => ToolResult;
   };
 }

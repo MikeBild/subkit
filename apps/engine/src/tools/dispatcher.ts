@@ -362,7 +362,7 @@ async function dispatchTenantTool(
         const details = denialDetails(decision.detail, level);
         envelope = {
           status: "error",
-          error_code: "policy_denied",
+          error_code: deniedCode(entry.executor),
           message: denialHint(decision.detail, level),
           ...(details ? { details } : {}),
         };
@@ -639,6 +639,13 @@ async function dispatchTenantTool(
   });
 
   return envelope;
+}
+
+function deniedCode(executor: unknown): string {
+  const declared = isConversationExecutor(executor)
+    ? executor.tool?.permission?.denied_code
+    : undefined;
+  return declared ?? "policy_denied";
 }
 
 function isConversationExecutor(e: unknown): e is ConversationProviderEntry {

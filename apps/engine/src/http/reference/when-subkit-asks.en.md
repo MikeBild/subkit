@@ -54,11 +54,11 @@ Below the profiles, a table shows one row per kind with **Ask** or **Allow**. Ch
 
 | Kind | Tools |
 | --- | --- |
-| **Changes in SubKit** | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
+| **Changes in SubKit** | `save_task`, `pause_task`, `resume_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
 | **Signing in to services** | `authenticate_oauth`. Your own sign-in in the browser is the confirmation, so **Standard** does not ask a second time. |
 | **Changes to connectors** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
 | **Settings, rights and proposals** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
-| **Rerunning and stopping runs** | `rerun_execution`, `abort_task_run` |
+| **Rerunning and stopping runs** | `rerun_execution`, `abort_execution`, `abort_task_run` |
 | **Deleting and revoking** | Every `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
 
 **Deleting and revoking** asks until you set its row to **Allow**. No profile does that for you: **Careful** and **Standard** set the row back to **Ask**, **Quick** leaves it as it is. Much of what these tools remove cannot be restored. The row only covers SubKit’s own tools. A `DELETE` request to an external system follows your rules for requests.

@@ -536,7 +536,7 @@ test("aborting a parked execution cancels the remote task and stops polling afte
       request_source: "api",
       boss,
     }),
-  ).toBe(true);
+  ).toEqual({ applied: true });
   const [task] = await ctx.testDb.db
     .select()
     .from(externalMcpTasks)

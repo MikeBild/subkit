@@ -148,7 +148,7 @@ Your role still limits every single call. A scope never gives the client more th
 
 | On the access page | Scope | The client can |
 | --- | --- | --- |
-| **Read** | `mcp:read` | Read workflows, runs, connectors, knowledge and tasks, run saved workflows, and start and stop tasks. |
+| **Read** | `mcp:read` | Read workflows, runs, connectors, knowledge and tasks, run saved workflows and stop their runs, and start, stop, pause and resume tasks. |
 | **Authoring** | `mcp:authoring` | Additionally build workflows and connectors in a guided conversation, and create and change tasks. |
 | **Administration** | `mcp:admin` | Additionally create, change and delete things in the workspace. |
 | **Operational counters** | `metrics:read` | Read the operational counters, nothing else. |
@@ -209,6 +209,7 @@ A task is a goal with limits that SubKit works towards on its own. The chapter �
 | `get_task_run` | Read the state of one run. | **Read** |
 | `run_task` | Start a run now, as you. The call returns the run and does not wait for the result. | **Read** |
 | `abort_task_run` | Stop a run that is running, waiting or sleeping. | **Read** |
+| `pause_task`, `resume_task` | Pause a task and resume it later. While it is paused, no run starts and a running run sleeps. The standing permission stays as it is. | **Read** |
 | `save_task` | Create a task or change one. It only stores the task and starts nothing. | **Authoring** |
 
 You see your own tasks. With the Admin role you see all of them. `get_attention` also lists tasks that wait for you.
@@ -219,6 +220,8 @@ What a client cannot do:
 - **Answer the questions of a run.** A run works in its own conversation in the Cockpit. Every task result carries `cockpit_path`, the address of the task there.
 - **Confirm a result or send it back.** Only a person does that, signed in to the Cockpit in the browser.
 - **Create or change tasks without Authoring.** Without `mcp:authoring`, `save_task` answers `authoring_scope_required`.
+
+`abort_execution` stops the run of a workflow. Steps that already ran are not undone. Whether these tools ask first follows **How often SubKit asks**; see “When SubKit asks”.
 
 A run that a client starts has the same limits as every run: it uses only what is bound to the task, and anything that writes asks a person first, unless a valid approval of a bound workflow covers it.
 

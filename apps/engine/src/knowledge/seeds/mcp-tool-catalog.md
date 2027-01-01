@@ -116,6 +116,10 @@ execution_id, poll_with: "get_execution" }`.
 - `list_schedules` **[product]**; `create_schedule`, `update_schedule`,
   `delete_schedule` **[admin]**.
 - `rerun_execution` **[admin]** — re-run a prior execution.
+- `abort_execution` **[product]** — stop a queued, waiting or running execution.
+  Steps that already ran are not undone.
+- `pause_task` / `resume_task` **[product]** — pause a task and resume it later;
+  its standing permission stays as it is.
 
 `inspect_workflow` **[product]** reads the conversation DRAFT, not a saved
 workflow; over MCP that draft is always empty. Use `get_workflow` for a saved

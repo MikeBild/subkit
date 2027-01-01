@@ -3,6 +3,7 @@ import { getConfig } from "../../config/index.ts";
 import { refundHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields } from "../../llm/accounting/index.ts";
 import {
+  answerUnoffered,
   createToolSelection,
   hostsNamedInHistory,
   isLocalModelServer,
@@ -52,6 +53,7 @@ import { turnToolChoice } from "../intent-detector.ts";
 import { modelUnchecked, withNamedConnectionTrust } from "../model-trust.ts";
 import { type ConversationTool, listTools } from "../tools/index.ts";
 import { taskRunAllowsWebSearch, taskRunMarkerOf } from "../tools/sdk-wrap/task-run-guard.ts";
+import { taskToolsRefusedInRun } from "../tools/sdk-wrap.ts";
 import { LlmTimeoutError, timeoutPhaseOf } from "../turn-failure.ts";
 import { assertConversationTurn } from "../turns.ts";
 import { authoringFocusRepair, authoringFocusSkill } from "./authoring-focus-repair.ts";
@@ -371,15 +373,20 @@ async function streamAttempt(
   const turnTools = target.funded_trial ? fundedInitialTools(unscopedTurnTools) : unscopedTurnTools;
   attempt.turnTools = turnTools;
   logPromptPrefix(env, attempt, cacheBlocks, cacheSupported, openaiBreakpoint);
+  const answered = answerUnoffered(
+    resolvedModel,
+    turnTools,
+    textOnly ? {} : taskToolsRefusedInRun(env.ctx, env.signals, events, p.db, env.toolPolicies),
+  );
   const result = streamText({
-    model: resolvedModel,
+    model: answered.model,
     instructions: systemMessages,
     messages: attemptMessages,
     allowSystemInMessages: true,
     ...(textOnly
       ? {}
       : {
-          tools: turnTools,
+          tools: answered.tools,
           toolOrder: [],
           toolChoice: turnToolChoice(env.preferredTool, env.forceNoTools),
         }),
@@ -441,7 +448,8 @@ async function streamAttempt(
         },
       });
     },
-    prepareStep: (step) => (textOnly ? {} : prepareAttemptStep(env, state, attempt, step)),
+    prepareStep: async (step) =>
+      textOnly ? {} : answered.prepared(await prepareAttemptStep(env, state, attempt, step)),
     stopWhen: textOnly ? stepCountIs(1) : env.stopWhen,
     maxRetries: target.funded_trial ? 0 : 2,
     abortSignal: env.abort.signal,

@@ -176,6 +176,8 @@ The event is sent only when the end would change something: the workflow has an 
 1. Open the running run.
 2. Select **Stop this run** and confirm with **Stop run**.
 
+Or ask for it in the chat or in an AI client connected over MCP.
+
 The run ends right away. The schedule stays active. Steps that already reached an external system may have been carried out.
 
 ### Settle a run with an unknown outcome
