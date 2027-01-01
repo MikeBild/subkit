@@ -236,13 +236,13 @@ class CertificateSetupTest(unittest.TestCase):
     HOSTED = {"QA_EXECUTION_HOST": "github-actions-journeys", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS"}
     LOCAL = {**HOSTED, "RUNNER_ENVIRONMENT": ""}
 
-    def session(self, failures=(), environment=HOSTED, body=None):
+    def session(self, failures=(), environment=HOSTED, body=None, once=False):
         steps = []
 
         def command(args, **options):
             step = args[1] if args[0] == "mkcert" else args[-1]
             steps.append(step)
-            if step in failures:
+            if step in failures and not (once and steps.count(step) > 1):
                 raise failures[step]
             return subprocess.CompletedProcess(args, 0, b"", b"")
 
@@ -286,6 +286,16 @@ class CertificateSetupTest(unittest.TestCase):
             self.session({"-install": subprocess.TimeoutExpired("mkcert", 40, None, b"waiting for a password")})
         self.assertEqual(str(raised.exception), "mkcert -install timed out after 40 s: waiting for a password")
         self.assertEqual(self.steps[-2:], ["authd", "-uninstall"])
+        self.assertEqual(self.steps.count("-install"), 2)
+
+    def test_one_hanging_trust_change_is_tried_again_only_on_the_hosted_mac(self):
+        hanging = {"-uninstall": subprocess.TimeoutExpired("mkcert", 40)}
+        self.session(hanging, once=True)
+        self.assertEqual(self.steps[-4:], ["authd", "-uninstall", "(authd|security|SecurityAgent)", "-uninstall"])
+        self.assertIn("mkcert -uninstall timed out after 40 s", self.log)
+        with self.assertRaises(vault_native.CertificateSetupError):
+            self.session(hanging, environment=self.LOCAL, once=True)
+        self.assertEqual(self.steps.count("-uninstall"), 1)
 
     def test_failing_cleanup_does_not_hide_a_journey_error_but_is_reported_alone(self):
         failures = {"-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found")}

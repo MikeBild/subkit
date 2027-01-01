@@ -93,8 +93,9 @@ class ReadbackKeyHandoffTest(unittest.TestCase):
     def configure(self, **extra):
         env = {**os.environ, "QA_RUNTIME": str(self.runtime), "QA_FIXTURE_ROOT": str(self.root),
                "QA_CLI": str(self.cli), "QA_ENGINE_ORIGIN": self.origin, "QA_OIDC_ISSUER": "http://127.0.0.1:1",
-               "QA_BOOTSTRAP_TOKEN": "bootstrap", **extra}
+               "QA_BOOTSTRAP_TOKEN": "bootstrap"}
         env.pop("QA_VAULT_NIGHTLY", None)
+        env.update(extra)
         return subprocess.run(["bash", "qa/desktop/configure-runtime-oidc.sh"], cwd=ROOT, env=env,
                               capture_output=True, text=True, timeout=60)
 
@@ -108,6 +109,15 @@ class ReadbackKeyHandoffTest(unittest.TestCase):
         self.assertNotIn(SECRET, done.stdout + done.stderr)
         for path in (self.runtime / "evidence").rglob("*"):
             self.assertNotIn(SECRET, path.read_text(errors="replace"), path)
+
+    def test_bug_1823_the_vault_journeys_get_a_private_setup_file(self):
+        done = self.configure(QA_VAULT_NIGHTLY="1")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        setup = self.root / "config" / "vault-setup.json"
+        self.assertEqual(set(json.loads(setup.read_text())), {"api_key", "user_id", "tenant_id"})
+        self.assertEqual(stat.S_IMODE(setup.stat().st_mode), 0o600)
+        self.assertNotIn(SECRET, done.stdout + done.stderr)
 
     def test_without_a_target_no_key_file_is_written(self):
         done = self.configure()

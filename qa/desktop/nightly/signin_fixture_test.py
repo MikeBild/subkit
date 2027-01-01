@@ -103,6 +103,12 @@ class FixtureCase(unittest.TestCase):
 
 
 class StartFixtureTest(FixtureCase):
+    def test_bug_1823_only_a_selected_vault_journey_asks_the_fixture_for_its_setup_file(self):
+        vault = next(j for j in journeys.JOURNEYS if j.vault_plan)
+        self.assertEqual(signin_fixture.environment([signin_journey()], {"KEPT": "1"}), {"KEPT": "1"})
+        self.assertEqual(signin_fixture.environment([signin_journey(), vault], {"KEPT": "1"}),
+                         {"KEPT": "1", "QA_VAULT_NIGHTLY": "1"})
+
     def test_bug_1566_a_selected_signin_journey_starts_the_fixture_and_is_no_longer_skipped(self):
         journey = signin_journey()
         self.assertIn("did not start", run.skip_reason(journey, {}))  # the reported skip

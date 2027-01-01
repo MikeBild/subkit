@@ -1730,10 +1730,12 @@ def main():
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
     fixture = signin_fixture.not_started()
-    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+    selected = [journeys[i] for i in ids if i not in skips]
+    if signin_fixture.needed(selected, os.environ):
         print("::group::Start the bundled Engine sign-in fixture", flush=True)
         fixture = signin_fixture.start(runtime, app, version,
-                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)),
+                                       environ=signin_fixture.environment(selected, os.environ))
         if fixture["status"] == "ready":
             os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
         print(json.dumps(signin_fixture.summary(fixture)), flush=True)

@@ -114,6 +114,11 @@ def fixture_app(runtime: Path, app: Path, copy=_ditto) -> Path:
     return target
 
 
+def environment(selected, environ) -> dict:
+    """The fixture writes its person and operator key for the Vault journeys only when one is selected."""
+    return {**environ, **({"QA_VAULT_NIGHTLY": "1"} if any(j.vault_plan for j in selected) else {})}
+
+
 def start(runtime: Path, app: Path, version: str, *, timeout: float, command=None, prepare=prepare_tools,
           environ=None) -> dict:
     """Start the fixture and wait until it is ready; never raises for an expected failure."""

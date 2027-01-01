@@ -118,6 +118,7 @@ def configure_model(operator, tenant_id, model_url, log, deadline):
 
 class CertificateSetupError(RuntimeError):
     """A failed trust step of the fixture certificate, with the output of its command."""
+    timed_out = False
 
 
 def certificate_command(step, command, private, **options):
@@ -128,7 +129,9 @@ def certificate_command(step, command, private, **options):
                  else f"timed out after {error.timeout} s")
         text = b" ".join(part for part in (error.stderr, error.stdout) if part).decode("utf-8", "replace")
         text = " ".join(text.replace(str(private), "<private>").split())[:300]
-        raise CertificateSetupError(f"{step} {ended}: {text or 'no output'}") from None
+        failed = CertificateSetupError(f"{step} {ended}: {text or 'no output'}")
+        failed.timed_out = isinstance(error, subprocess.TimeoutExpired)
+        raise failed from None
 
 
 @contextmanager
@@ -151,13 +154,13 @@ def hosted_mac():
             and os.environ.get("RUNNER_OS") == "macOS")
 
 
-def fresh_authorization():
+def fresh_authorization(processes="authd"):
     """macOS asks for a password from the second trust change on; a new authorization service does not.
 
     Only a disposable hosted Mac restarts it, because nobody can answer there. Any other Mac keeps its prompt.
     """
     if hosted_mac():
-        subprocess.run(["sudo", "-n", "/usr/bin/pkill", "-x", "authd"], capture_output=True, timeout=15)
+        subprocess.run(["sudo", "-n", "/usr/bin/pkill", "-x", processes], capture_output=True, timeout=15)
         time.sleep(1)
 
 
@@ -175,7 +178,14 @@ def paired_session(work, runtime, plan):
         mkcert("-cert-file", str(cert), "-key-file", str(key), *vb.FIXTURE_HOSTS)
         def trust(action):
             fresh_authorization()
-            mkcert(action)
+            try:
+                mkcert(action)
+            except CertificateSetupError as failed:
+                if not (failed.timed_out and hosted_mac()):
+                    raise
+                print(f"{failed}; trying once more", flush=True)
+                fresh_authorization("(authd|security|SecurityAgent)")
+                mkcert(action)
         with undone(lambda: trust("-uninstall")), ExitStack() as stack:
             trust("-install")
             plans_for = None
