@@ -18,6 +18,8 @@ interface Source {
   source_uri: string;
   scope: string;
   last_refreshed_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface CliError {
