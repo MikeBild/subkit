@@ -3,7 +3,10 @@ import { isSafeRegex, SAFE_REGEX_REMEDY } from "../../../utils/safe-regex.ts";
 import { hasCurrentWorkflowPreview } from "../../core/authoring-summary.ts";
 import type { ConversationTool, ToolResult } from "../index.ts";
 import { pauseForUserInput } from "./common.ts";
-import { destinationQuestionBeforePreview } from "./destination-first.ts";
+import {
+  destinationQuestionBeforePreview,
+  destinationsBlockingPreview,
+} from "./destination-first.ts";
 
 const inputSchema = z
   .object({
@@ -31,6 +34,7 @@ export const askUserTextTool: ConversationTool = {
       input: args,
       userMessage: ctx.recentUserMessage,
       previewed: hasCurrentWorkflowPreview(ctx.getDraft()),
+      previewBlocked: destinationsBlockingPreview(ctx.getDraft().workflow, null).length > 0,
     });
     if (askedTooEarly) return askedTooEarly;
     return pauseForUserInput(ctx, {

@@ -6,7 +6,7 @@
 // final-run card. Every effect is read back through another channel: HTTP with a second credential of the
 // member, the owner's credential, and the synthetic mailbox for the mail.
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SOLUTION } from './author.mjs';
 import { startMailbox } from './mailbox.mjs';
@@ -23,10 +23,10 @@ const save = (name, value) => writeFileSync(out + '/' + name, safe(value) + '\n'
 const fail = (condition, message) => { if (!condition) throw new Error(message); };
 
 /** Node-side HTTP: every call is claimed in attempt.json and must appear in the Engine log. */
-async function api(path, { key, method = 'GET', body, expect } = {}) {
+async function api(path, { key, method = 'GET', body, expect, environment } = {}) {
   const res = await fetch(base + path, {
     method, redirect: 'manual', signal: AbortSignal.timeout(60000),
-    headers: { ...(key ? { authorization: 'Bearer ' + key } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...(key ? { authorization: 'Bearer ' + key } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...(environment ? { 'x-subkit-environment': environment } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   http.push({ method, path: path.split('?')[0], status: res.status });
@@ -105,12 +105,13 @@ async function member(name) {
 
 const MODELS = { openai: 'gpt-4.1-mini', anthropic: 'claude-sonnet-4-6' };
 /** The given: one AI connection of the journey's kind, the workspace's chat model, and the member's Gmail
- *  connector on the synthetic mailbox. Returns what the journey cleans up afterwards. */
+ *  connector at the real Gmail address, which leads to the synthetic mailbox here. Returns what the journey cleans up afterwards. */
 async function given(person, wire, record, mail, cleanup) {
-  const provider = await startProvider({ wire, listings: listings[wire === 'openai' ? ids[0] : ids[1]], solution, record });
+  const provider = await startProvider({ wire, listings: listings[wire === 'openai' ? ids[0] : ids[1]], solution, record, port: Number(env.QA_GMAIL_PROVIDER_PORT) });
   cleanup.push(() => provider.close());
   secrets.push(provider.key);
-  const mailbox = await startMailbox(mail);
+  const mailbox = await startMailbox(mail, { port: Number(env.QA_GMAIL_MAILBOX_PORT),
+    tls: { cert: readFileSync(env.QA_GMAIL_TLS_CERT), key: readFileSync(env.QA_GMAIL_TLS_KEY) } });
   cleanup.push(() => mailbox.close());
   secrets.push(mailbox.token);
   const connection = (await api('/v1/settings/ai/connections', { key: owner.api_key, method: 'POST', expect: 201, body: {
@@ -306,11 +307,12 @@ async function watcherJourney(index) {
   return index === 0 ? judgeTesla(o) : judgeHymer(o);
 }
 
-/** Starts a run of the saved workflow under its standing execution authority, as the member. */
+/** Starts a run of the saved workflow under its standing execution authority, as the member. The final-run card
+ *  grants that authority for production; without the header an API run starts in the test environment. */
 async function startRun(person, workflowId) {
   const authorities = itemsOf((await api('/v1/workflows/' + workflowId + '/execution-authorities', { key: person.key, expect: 200 })).data);
   const authority = authorities.find(row => !row.revoked_at && (row.status ?? 'active') === 'active') ?? authorities[0];
-  const res = await api('/v1/executions', { key: person.key, method: 'POST', body: {
+  const res = await api('/v1/executions', { key: person.key, method: 'POST', environment: authority?.execution_environment ?? 'prod', body: {
     source: 'saved', workflow_id: workflowId, input: {}, ...(authority ? { execution_authority_id: authority.id } : {}), idempotency_key: randomUUID(),
   } });
   return { http: res.status, code: res.data?.code ?? null, execution: res.data?.execution_id ?? null };

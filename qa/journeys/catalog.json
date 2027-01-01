@@ -12524,15 +12524,13 @@
         "path": "qa/cockpit/qa14516-web-watcher/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
-      "issue": 1793,
+      "status": "automated",
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
         "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
         "The chat asks for no endpoint or response contract of the AI or Gmail connector"
       ],
-      "reason": "Product defect on main: the final-run card of the built-in solution web-watcher-to-email cannot be confirmed. The chat builds and checks the workflow and its trial run succeeds, but \"Save and run now\" stays disabled: the solution's mail step send_mail takes its request from an earlier step and declares no report_delivery, so the effect manifest (apps/engine/src/workflows/core/effect-manifest.ts) reports dynamic_request and the review does not offer repeated runs. Harness limit: the synthetic Gmail mailbox on 127.0.0.1 is not recognized as Gmail, so the card would stay disabled here even with report_delivery declared. No workflow is activated or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {
@@ -12549,15 +12547,13 @@
         "path": "qa/cockpit/qa14516-web-watcher/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
-      "issue": 1793,
+      "status": "automated",
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
         "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
         "A second run with the same listings sends no mail"
       ],
-      "reason": "Product defect on main: the chat cannot preview the built-in solution web-watcher-to-email while the recipient is still open. The prompt names no recipient and SubKit's guidance tells the chat to preview first and ask afterwards, but the solution reads the recipient in its settings transform, so the input stays required and dry_run_workflow answers input_schema_violation \"must have required property 'recipient'\". The turn ends without a final-run card, and no workflow is saved or scheduled.",
       "suite": "launcher-qa14516-web-watcher"
     },
     {

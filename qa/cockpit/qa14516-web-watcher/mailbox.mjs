@@ -2,7 +2,11 @@
 // POST {base}/gmail/v1/users/me/messages/send with a bearer token and {raw: base64url RFC 822 message}, answered
 // with {id, threadId, labelIds: ["SENT"]} like the Gmail API. Every accepted message is decoded and kept, so
 // the journey reads the mail back from the mailbox, not from SubKit.
+//
+// SubKit accepts a declared report delivery only for the real Gmail address, so the mailbox answers under it: with
+// `tls` it serves HTTPS with a certificate for gmail.googleapis.com, and gmail-host.py leads that name to its port.
 import { createServer } from 'node:http';
+import { createServer as createTlsServer } from 'node:https';
 import { randomUUID } from 'node:crypto';
 
 /** The header fields, the decoded body and the links of one RFC 822 message (quoted-printable and base64
@@ -29,10 +33,14 @@ export function decodeMail(raw) {
   return { to: headers.to ?? null, from: headers.from ?? null, subject: headers.subject ?? null, links };
 }
 
-export async function startMailbox(record = () => {}) {
+export const GMAIL_HOST = 'gmail.googleapis.com';
+
+/** The mailbox on the loopback `port` (default: a free one); `tls` ({ cert, key } for gmail.googleapis.com) serves it
+ *  as https://gmail.googleapis.com, the address the Engine sees inside gmail-host.py. */
+export async function startMailbox(record = () => {}, { tls = null, port = 0 } = {}) {
   const token = 'synthetic-gmail-' + randomUUID();
   const sent = [];
-  const server = createServer(async (req, res) => {
+  const handler = async (req, res) => {
     const path = (req.url ?? '').split('?')[0];
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -49,7 +57,10 @@ export async function startMailbox(record = () => {}) {
     const id = 'synthetic-' + (sent.length + 1);
     sent.push({ id, at: new Date().toISOString(), ...decodeMail(raw) });
     return reply(200, { id, threadId: id, labelIds: ['SENT'] });
-  });
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
-  return { token, origin: 'http://127.0.0.1:' + server.address().port, sent, close: () => new Promise(resolve => server.close(resolve)) };
+  };
+  const server = tls ? createTlsServer(tls, handler) : createServer(handler);
+  await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
+  const bound = server.address().port;
+  return { token, port: bound, origin: tls ? 'https://' + GMAIL_HOST : 'http://127.0.0.1:' + bound, sent,
+    close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

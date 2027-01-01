@@ -2,18 +2,19 @@ import { actorOf } from "../../../audit/actor.ts";
 import { resolveDryRunEnvironment } from "../../../credentials/service.ts";
 import { requestRequiresPreparationHold } from "../../../execution/index.ts";
 import type { ExecutionMode, RunResult } from "../../../execution/types.ts";
-import {
-  jsonataInputNames,
-  parsePlaceholders,
-  synthesizeInputSchema,
-  walkStrings,
-} from "../../../workflows/index.ts";
+import { parsePlaceholders, walkStrings } from "../../../workflows/index.ts";
 import type { StepDef, WorkflowDef } from "../../../workflows/types.ts";
 import { stepFixtureEnvelope } from "../../core/dry-run.ts";
 import {
   attemptPreviewAutoRepair,
   recordPreviewAutoRepairOutcome,
 } from "../../preview-auto-repair.ts";
+import {
+  destinationsBlockingPreview,
+  hasInputDefault,
+  inputsReadByPreview,
+  suppliedPreviewInput,
+} from "../ask-user/destination-first.ts";
 import { buildGateError } from "../authoring-contract.ts";
 import { draftPreviewInput } from "../draft-preview-input.ts";
 import {
@@ -32,16 +33,6 @@ const DESTINATION_FIELD = /^(?:to|recipient|recipients|email|address|channel|web
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function supplied(input: unknown, name: string): boolean {
-  return record(input) && input[name] !== undefined && input[name] !== null && input[name] !== "";
-}
-
-function hasDefault(schema: unknown, name: string): boolean {
-  if (!record(schema) || !record(schema.properties) || !record(schema.properties[name]))
-    return false;
-  return schema.properties[name].default !== undefined;
 }
 
 function wholeInputReference(value: string): string | null {
@@ -87,35 +78,15 @@ function destinationInputReferenceCounts(value: unknown): Map<string, number> {
   return counts;
 }
 
-function inputNamesForLiveStep(step: StepDef): Set<string> {
-  const schema = synthesizeInputSchema({
-    name: "preview-input-analysis",
-    steps: [step],
-  } as Parameters<typeof synthesizeInputSchema>[0]);
-  return new Set(Object.keys(schema?.properties ?? {}));
-}
-
-function topLevelJsonataInputNames(definition: WorkflowDef): Set<string> {
-  return new Set([
-    ...(definition.output_transform ? jsonataInputNames(definition.output_transform) : []),
-    ...(definition.validation_expression
-      ? jsonataInputNames(definition.validation_expression)
-      : []),
-  ]);
-}
-
 function previewDefinition(definition: WorkflowDef, input: unknown): WorkflowDef {
   if (!record(definition.input_schema) || !Array.isArray(definition.input_schema.required)) {
     return definition;
   }
-  const readInputs = topLevelJsonataInputNames(definition);
+  const readInputs = inputsReadByPreview(definition);
   const heldDestinationCounts = new Map<string, number>();
   const allHeldInputCounts = new Map<string, number>();
   for (const step of definition.steps) {
-    if (step.kind !== "request" || !requestRequiresPreparationHold(step)) {
-      for (const name of inputNamesForLiveStep(step)) readInputs.add(name);
-      continue;
-    }
+    if (step.kind !== "request" || !requestRequiresPreparationHold(step)) continue;
     for (const [name, count] of inputReferenceCounts(step))
       allHeldInputCounts.set(name, (allHeldInputCounts.get(name) ?? 0) + count);
     for (const value of [step.body, step.form, step.headers, step.query, step.report_delivery]) {
@@ -128,8 +99,8 @@ function previewDefinition(definition: WorkflowDef, input: unknown): WorkflowDef
       (name) =>
         !readInputs.has(name) &&
         heldDestinationCounts.get(name) === allHeldInputCounts.get(name) &&
-        !supplied(input, name) &&
-        !hasDefault(definition.input_schema, name),
+        !suppliedPreviewInput(input, name) &&
+        !hasInputDefault(definition.input_schema, name),
     ),
   );
   if (optionalForPreview.size === 0) return definition;
@@ -229,6 +200,8 @@ function runFailure(env: DryRunEnv, definition: WorkflowDef, err: unknown): Tool
   const reason = (err as { code?: string }).code ?? "draft_run_failed";
   if (reason === "input_schema_violation") {
     const inputSchema = (definition as { input_schema?: unknown }).input_schema ?? null;
+    const destinations = destinationsBlockingPreview(definition, env.previewInput);
+    const askFirst = destinations.length > 0;
     return {
       ok: false,
       error_code: reason,
@@ -236,8 +209,11 @@ function runFailure(env: DryRunEnv, definition: WorkflowDef, err: unknown): Tool
       data: {
         ...buildGateError(env.ctx.getDraft(), {
           error_code: reason,
-          message: `${msg}. The preview input must match input_schema exactly: supply every required field with the declared type and no other fields, then call dry_run_workflow again.`,
-          next_best_actions: ["dry_run_workflow"],
+          message: askFirst
+            ? `${msg}. A step before the held write reads ${destinations.map((name) => `\`${name}\``).join(", ")}, so the preview cannot run without it. Ask the person for it once with one ask_user_form (field type text), write the answer into the draft as its fixed destination, then call dry_run_workflow again. Never fill it with a placeholder.`
+            : `${msg}. The preview input must match input_schema exactly: supply every required field with the declared type and no other fields, then call dry_run_workflow again.`,
+          requires_user_input: askFirst,
+          next_best_actions: askFirst ? ["ask_user_form"] : ["dry_run_workflow"],
         }),
         error: msg,
         reason,

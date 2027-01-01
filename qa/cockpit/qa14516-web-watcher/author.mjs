@@ -98,7 +98,8 @@ const slugOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 const js = value => JSON.stringify(value).replaceAll('"', "'");
 
 /** The solution's workflow with the goal's schedule, query, threshold and recipient, the workspace's search
- *  connection and its Gmail connector; every step shape is the solution's own. */
+ *  connection and its Gmail connector; every step shape is the solution's own. A declared report delivery names the
+ *  same recipient and sender as the settings; while the recipient is open it is left out (SubKit's guidance). */
 export function watcherDefinition(solution, { goal, recipient, connection, gmail }) {
   const placeholder = solution.required_connectors?.[0]?.placeholder;
   const workflow = structuredClone(solution.workflow);
@@ -116,7 +117,10 @@ export function watcherDefinition(solution, { goal, recipient, connection, gmail
         + ', recipient: ' + to + ', sender: ' + to + ", subject: 'New web watcher hits' };" };
     }
     if (step.kind === 'web_search') return { ...step, connection };
-    if (step.connector_id && step.connector_id === placeholder) return { ...step, connector_id: gmail };
+    if (step.connector_id && step.connector_id === placeholder) {
+      const { report_delivery: delivery, ...send } = step;
+      return { ...send, connector_id: gmail, ...(delivery && recipient ? { report_delivery: { ...delivery, to: recipient, from: recipient } } : {}) };
+    }
     return step;
   });
   return workflow;
@@ -140,7 +144,7 @@ const nextOf = result => result?.next_best_actions ?? result?.data?.next_best_ac
 /** The checks the Engine may name before it accepts a question or the confirmation; all take no arguments. */
 const CHECKS = ['inspect_workflow_draft', 'validate_draft', 'dry_run_workflow'];
 const INPUT = 'input.input.recipient';
-export const FORM = { question: QUESTION, fields: [{ name: 'recipient', label: 'Email address', type: 'email', required: true }] };
+export const FORM = { question: QUESTION, fields: [{ name: 'recipient', label: 'Email address', type: 'text', required: true }] };
 
 /** The author's next move for one model request: `{ tool, args }`, `{ text }`. `solution` is the
  *  `web-watcher-to-email` solution ({ workflow, required_connectors }). */

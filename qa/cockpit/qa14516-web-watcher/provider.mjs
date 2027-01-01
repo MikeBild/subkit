@@ -91,8 +91,8 @@ export function anthropicChat(move, body) {
 }
 
 /** Starts the provider. `listings` the web search hits; `solution` the web-watcher solution for the author;
- *  `record` receives one entry per request (purpose, the author's move, the tools it saw). */
-export async function startProvider({ wire, listings, solution, record }) {
+ *  `port` its loopback port (default: a free one); `record` receives one entry per request (purpose, the author's move, the tools it saw). */
+export async function startProvider({ wire, listings, solution, record, port = 0 }) {
   const key = 'synthetic-offline-' + randomUUID();
   const server = createServer(async (req, res) => {
     const path = (req.url ?? '').split('?')[0];
@@ -131,6 +131,6 @@ export async function startProvider({ wire, listings, solution, record }) {
     if (reply.json) return json(200, reply.json);
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }).end(reply.sse);
   });
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
-  return { key, url: 'http://127.0.0.1:' + server.address().port + '/v1', close: () => new Promise(resolve => server.close(resolve)) };
+  await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
+  return { key, url: 'http://127.0.0.1:' + server.address().port + '/v1', close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

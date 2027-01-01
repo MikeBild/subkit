@@ -8,7 +8,10 @@ import {
 import type { ConversationTool, ToolResult } from "../index.ts";
 import { commitIntentSchema } from "./commit-intent.ts";
 import { pauseForUserInput } from "./common.ts";
-import { destinationQuestionBeforePreview } from "./destination-first.ts";
+import {
+  destinationQuestionBeforePreview,
+  destinationsBlockingPreview,
+} from "./destination-first.ts";
 
 export const FORM_FIELD_TYPES = [
   "text",
@@ -183,6 +186,7 @@ export const askUserFormTool: ConversationTool = {
       input: args,
       userMessage: ctx.recentUserMessage,
       previewed: hasCurrentWorkflowPreview(ctx.getDraft()),
+      previewBlocked: destinationsBlockingPreview(ctx.getDraft().workflow, null).length > 0,
     });
     if (askedTooEarly) return askedTooEarly;
     const hasSensitiveField = args.fields.some(

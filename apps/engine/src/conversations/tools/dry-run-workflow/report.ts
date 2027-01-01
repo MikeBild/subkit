@@ -3,7 +3,7 @@ import {
   recordExecutionDryRun,
   recordExecutionWarningsEmitted,
 } from "../../../observability/instrumentation.ts";
-import { unsetWriteInputs } from "../../../workflows/index.ts";
+import { normalizeWorkflowRunInput, unsetWriteInputs } from "../../../workflows/index.ts";
 import { withJudgeBreaker, withLatestPreview } from "../../authoring-state/index.ts";
 import {
   blockingRepairWarnings,
@@ -38,7 +38,7 @@ export async function reportPreview(
 ): Promise<ToolResult> {
   const { ctx, steps } = env;
   const { run, definition, autoRepair } = preview;
-  const previewInput = env.previewInput ?? null;
+  const previewInput = normalizeWorkflowRunInput(env.previewInput, definition.input_schema) ?? null;
 
   const previewScope = buildStepOutputFixtures(run.steps);
   if (Object.keys(previewScope).length > 0) {
@@ -158,7 +158,7 @@ export async function reportPreview(
 }
 
 const MISSING_DESTINATION_GUIDANCE =
-  "The write was held and its destination is not set: no recipient was supplied. Show the real preview output first, then ask for the real recipient on this result with one ask_user_form field per missing input (type email for a mail address). Write the answer into the step as its fixed destination and preview again. Never fill it with a placeholder. Activation for TEST or PROD is refused until the destination is set.";
+  "The write was held and its destination is not set: no recipient was supplied. Show the real preview output first, then ask for the real recipient on this result with one ask_user_form field per missing input (type text for a mail address). Write the answer into the step as its fixed destination and preview again. Never fill it with a placeholder. Activation for TEST or PROD is refused until the destination is set.";
 
 function missingDestinationsOf(
   steps: PreviewRun["definition"]["steps"],
