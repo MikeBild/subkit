@@ -1,13 +1,19 @@
 """The normal nightly selector must reach real, origin-isolated sign-in journeys."""
 import hashlib
+import io
 import json
+import os
+from contextlib import redirect_stdout
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import journeys
 import run
 import vault_browser as vb
+import vault_native
 import vault_session as vs
 
 
@@ -224,6 +230,76 @@ class LedgerEvidenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CertificateSetupTest(unittest.TestCase):
+    HOSTED = {"QA_EXECUTION_HOST": "github-actions-journeys", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS"}
+    LOCAL = {**HOSTED, "RUNNER_ENVIRONMENT": ""}
+
+    def session(self, failures=(), environment=HOSTED, body=None):
+        steps, self.restored = [], []
+
+        def command(args, **options):
+            step = args[1] if args[0] == "mkcert" else " ".join(args[4:])
+            steps.append(step)
+            if step == f"write {vault_native.TRUST_RIGHT}":
+                self.restored.append(options["input"])
+            if step in failures:
+                raise failures[step]
+            return subprocess.CompletedProcess(args, 0, b"original right", b"")
+
+        def opened(*_, **__):
+            steps.append("session")
+            return vault_native.nullcontext("session")
+
+        log = io.StringIO()
+        try:
+            with tempfile.TemporaryDirectory() as directory, redirect_stdout(log), \
+                    patch.dict(os.environ, environment), \
+                    patch("vault_native.local_connectors.mkcert_binary", return_value="mkcert"), \
+                    patch("vault_native.subprocess.run", side_effect=command), \
+                    patch("vault_native.vs.VaultSession", side_effect=opened):
+                with vault_native.paired_session(Path(directory), Path(directory), None):
+                    if body:
+                        raise body
+        finally:
+            self.steps, self.log = steps, log.getvalue()
+
+    def test_hosted_mac_trusts_the_certificate_unattended_and_restores_the_right_last(self):
+        self.session()
+        right = vault_native.TRUST_RIGHT
+        self.assertEqual(self.steps, ["-cert-file", f"read {right}", f"write {right} allow", "-install", "session",
+                                      "-uninstall", f"write {right}"])
+        self.assertEqual(self.restored, [b"original right"])
+
+    def test_any_other_mac_keeps_its_trust_prompt(self):
+        self.session(environment=self.LOCAL)
+        self.assertEqual(self.steps, ["-cert-file", "-install", "session", "-uninstall"])
+
+    def test_failing_install_is_reported_with_its_output_although_the_cleanup_fails_too(self):
+        failures = {"-install": subprocess.CalledProcessError(1, "mkcert", b"", b"trust  denied\n"),
+                    "-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found"),
+                    f"write {vault_native.TRUST_RIGHT}": subprocess.CalledProcessError(1, "security", b"", b"locked")}
+        with self.assertRaises(vault_native.CertificateSetupError) as raised:
+            self.session(failures)
+        self.assertEqual(str(raised.exception), "mkcert -install exited 1: trust denied")
+        self.assertIn("mkcert -uninstall exited 1: not found", self.log)
+        self.assertIn("restoring the macOS trust right exited 1: locked", self.log)
+        self.assertNotIn("session", self.steps)
+
+    def test_timed_out_install_is_named_and_still_cleaned_up(self):
+        with self.assertRaises(vault_native.CertificateSetupError) as raised:
+            self.session({"-install": subprocess.TimeoutExpired("mkcert", 40, None, b"waiting for a password")})
+        self.assertEqual(str(raised.exception), "mkcert -install timed out after 40 s: waiting for a password")
+        self.assertEqual(self.steps[-2:], ["-uninstall", f"write {vault_native.TRUST_RIGHT}"])
+
+    def test_failing_cleanup_does_not_hide_a_journey_error_but_is_reported_alone(self):
+        failures = {"-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found")}
+        with self.assertRaisesRegex(ValueError, "journey"):
+            self.session(failures, body=ValueError("journey"))
+        with self.assertRaisesRegex(vault_native.CertificateSetupError, "mkcert -uninstall exited 1: not found"):
+            self.session(failures)
+        self.assertEqual(self.restored, [b"original right"])
 
 
 class HarnessHashTest(unittest.TestCase):

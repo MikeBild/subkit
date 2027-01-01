@@ -1797,7 +1797,8 @@ def main():
                                  hard_deadline=deadline, desktops=desktops, earlier=tuple(earlier),
                                  **({"previous": previous} if previous else {}))
             except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                detail = f": {error}" if isinstance(error, vault_native.CertificateSetupError) else ""
+                reason = (f"vault setup or readback failed ({type(error).__name__}{detail})" if journey.vault_plan
                           else f"harness crash: {type(error).__name__}: {error}")
                 result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
                           "reason": reason, "action": journey.action,

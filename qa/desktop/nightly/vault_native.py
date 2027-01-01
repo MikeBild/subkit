@@ -116,6 +116,59 @@ def configure_model(operator, tenant_id, model_url, log, deadline):
     wait_revision(log, offset, revision, min(deadline, time.time() + 25))
 
 
+TRUST_RIGHT = "com.apple.trust-settings.admin"
+AUTHORIZATION = ("sudo", "-n", "/usr/bin/security", "authorizationdb")
+
+
+class CertificateSetupError(RuntimeError):
+    """A failed trust step of the fixture certificate, with the output of its command."""
+
+
+def certificate_command(step, command, private, **options):
+    try:
+        return subprocess.run(command, check=True, capture_output=True, timeout=40, **options).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        ended = (f"exited {error.returncode}" if isinstance(error, subprocess.CalledProcessError)
+                 else f"timed out after {error.timeout} s")
+        text = b" ".join(part for part in (error.stderr, error.stdout) if part).decode("utf-8", "replace")
+        text = " ".join(text.replace(str(private), "<private>").split())[:300]
+        raise CertificateSetupError(f"{step} {ended}: {text or 'no output'}") from None
+
+
+@contextmanager
+def undone(action):
+    """Run `action` at the end. Its failure never replaces an earlier error."""
+    try:
+        yield
+    except BaseException:
+        try:
+            action()
+        except CertificateSetupError as failed:
+            print(f"Cleanup after an earlier error also failed: {failed}", flush=True)
+        raise
+    action()
+
+
+def hosted_mac():
+    return (os.environ.get("QA_EXECUTION_HOST") == "github-actions-journeys"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("RUNNER_OS") == "macOS")
+
+
+@contextmanager
+def unattended_trust(private):
+    """Nobody can answer the macOS trust prompt on a disposable hosted Mac; any other Mac keeps it."""
+    if not hosted_mac():
+        yield
+        return
+    def authorization(step, action, *value, **options):
+        return certificate_command(step, [*AUTHORIZATION, action, TRUST_RIGHT, *value], private, **options)
+    before = authorization("reading the macOS trust right", "read")
+    with undone(lambda: authorization("restoring the macOS trust right", "write", input=before)):
+        authorization("allowing the macOS trust right", "write", "allow")
+        yield
+
+
 @contextmanager
 def paired_session(work, runtime, plan):
     with tempfile.TemporaryDirectory(dir=runtime, prefix="vault-fixture-") as directory:
@@ -126,10 +179,9 @@ def paired_session(work, runtime, plan):
         tool = local_connectors.mkcert_binary(private)
         env = {**os.environ, "CAROOT": str(ca), "TRUST_STORES": "system"}
         def mkcert(*args):
-            subprocess.run([tool, *args], check=True, env=env, capture_output=True, timeout=40)
+            certificate_command(f"mkcert {args[0]}", [tool, *args], private, env=env)
         mkcert("-cert-file", str(cert), "-key-file", str(key), *vb.FIXTURE_HOSTS)
-        with ExitStack() as stack:
-            stack.callback(mkcert, "-uninstall")
+        with unattended_trust(private), undone(lambda: mkcert("-uninstall")), ExitStack() as stack:
             mkcert("-install")
             plans_for = None
             if plan == "redaction":
