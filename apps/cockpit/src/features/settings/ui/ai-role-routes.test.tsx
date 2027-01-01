@@ -200,8 +200,65 @@ describe("roles grouped by model type", () => {
     expect(errorMessage(refused, "en", "save", "transcription")).toBe(
       "“Transcription” needs a model of type Speech to text. Pick a model that fits.",
     );
-    expect(errorMessage(new ApiError(409, { message: "Policy" }, null), "en", "save")).toBe(
-      "Policy",
+  });
+});
+
+describe("bug #1789: engine errors reach the reader in their own language", () => {
+  const deleted = new ApiError(
+    404,
+    { code: "not_found", message: "AI connection not found" },
+    null,
+  );
+  const policy = new ApiError(
+    409,
+    {
+      code: "ai_connection_policy_refused",
+      message: "The workspace AI policy refuses this connection.",
+    },
+    null,
+  );
+  const unknown = [
+    new ApiError(502, null, null),
+    new ApiError(409, { code: "brand_new_code", message: "Raw engine text" }, null),
+    new ApiError(422, { message: "Raw engine text" }, null),
+    new TypeError("Failed to fetch"),
+  ];
+
+  test("a connection deleted in the meantime says what to do next", () => {
+    expect(errorMessage(deleted, "de", "save", "chat")).toBe(
+      "Ein gewählter KI-Zugang wurde inzwischen gelöscht. Entferne ihn aus der Liste und wähle einen anderen.",
     );
+    expect(errorMessage(deleted, "en", "save", "chat")).toBe(
+      "A chosen AI access has been deleted in the meantime. Remove it from the list and choose another one.",
+    );
+  });
+
+  test("a connection the AI policy refuses says what to do next", () => {
+    expect(errorMessage(policy, "de", "save", "chat")).toBe(
+      "Die KI-Richtlinie lässt einen gewählten KI-Zugang nicht zu. Entferne ihn aus der Liste und wähle einen anderen.",
+    );
+    expect(errorMessage(policy, "en", "save", "chat")).toBe(
+      "The AI policy does not allow a chosen AI access. Remove it from the list and choose another one.",
+    );
+  });
+
+  test("an unknown error uses the load and save texts, never the engine text or status", () => {
+    for (const locale of ["de", "en"] as const)
+      for (const error of unknown) {
+        expect(errorMessage(error, locale, "save", "chat")).toBe(aiRoleCopy[locale].saveError);
+        expect(errorMessage(error, locale, "load")).toBe(aiRoleCopy[locale].loadError);
+      }
+  });
+
+  test("a missing resource while loading is not reported as a deleted connection", () => {
+    for (const locale of ["de", "en"] as const)
+      expect(errorMessage(deleted, locale, "load")).toBe(aiRoleCopy[locale].loadError);
+  });
+
+  test("the load and save texts name a next step", () => {
+    for (const text of [aiRoleCopy.de.loadError, aiRoleCopy.de.saveError])
+      expect(text).toMatch(/Lade die Seite neu|Versuche es erneut/);
+    for (const text of [aiRoleCopy.en.loadError, aiRoleCopy.en.saveError])
+      expect(text).toMatch(/Reload the page|Try again/);
   });
 });
