@@ -2,7 +2,7 @@
 
 `bun scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>]` runs the
 test files a change can break. The factory's `affected` check in `.factory/setup.json` runs it
-with `--depth 2 --direct-from 800` against `FETCH_HEAD...HEAD`; `pr-check` runs it with `--depth 3`
+with `--depth 2 --direct-from 800 --workers 2` against `FETCH_HEAD...HEAD`; `pr-check` runs it with `--depth 3`
 and splits the list into eight shards. The script is the only place that decides which tests a
 change needs: add a rule here, never in the workflow or in `.factory/setup.json`.
 
@@ -73,6 +73,15 @@ towards the 800 and always run. It prints `WIDE <n> affected test
 file(s)` on stderr. The nightly full suite covers the rest. For a wide change, open a pull request
 from its branch before the merge: `pr-check` runs depth 3 in eight shards and compares failures
 with the base commit.
+
+## Why `--workers 2`
+
+A factory job has 12 GB of memory (`resources.jobMemoryMb`), and its `/tmp` with the checkout is a
+RAM disk that counts towards it: about 2.3 GB are in use before the first test starts. The
+heaviest test files measured, the `calm-copy-*` tests of the Cockpit, take up to 3.6 GB each and
+sit next to each other in the sorted list. Two of them fit; with the default of four workers the
+kernel killed tests. The number of workers changes only how many tests run at the same time, never
+which tests run.
 
 ## Docker-only tests
 
