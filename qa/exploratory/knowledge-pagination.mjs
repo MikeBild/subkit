@@ -48,7 +48,10 @@ async function observe(page) {
   page.on('response', response => {
     const url = new URL(response.url());
     if (url.origin === base.origin && url.pathname === '/v1/knowledge-sources' && response.request().method() === 'GET') {
-      responses.push(response);
+      // Chromium drops earlier bodies after a while, so each one is read as it arrives.
+      const body = response.json();
+      body.catch(() => {});
+      responses.push({response, body});
     }
   });
   await page.goto(base.origin + '/cockpit/knowledge', {waitUntil:'domcontentloaded'});
@@ -84,9 +87,9 @@ async function observe(page) {
   }
   const after = await controls(page);
   const requests = [];
-  for (const response of responses) {
+  for (const {response, body} of responses) {
     assert.equal(response.status(), 200);
-    const data = await response.json();
+    const data = await body;
     assert.equal(data.total, count);
     const q = new URL(response.url()).searchParams;
     requests.push({offset:Number(q.get('offset')), limit:Number(q.get('limit')), total:data.total,
