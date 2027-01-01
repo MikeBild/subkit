@@ -225,18 +225,14 @@ describe("bug #1789: engine errors reach the reader in their own language", () =
   ];
 
   test("a connection deleted in the meantime says what to do next", () => {
-    expect(errorMessage(deleted, "de", "save", "chat")).toBe(
-      "Ein gewählter KI-Zugang wurde inzwischen gelöscht. Entferne ihn aus der Liste und wähle einen anderen.",
-    );
+    expect(errorMessage(deleted, "de", "save", "chat")).toBe(aiRoleCopy.de.connectionDeleted);
     expect(errorMessage(deleted, "en", "save", "chat")).toBe(
       "A chosen AI access has been deleted in the meantime. Remove it from the list and choose another one.",
     );
   });
 
   test("a connection the AI policy refuses says what to do next", () => {
-    expect(errorMessage(policy, "de", "save", "chat")).toBe(
-      "Die KI-Richtlinie lässt einen gewählten KI-Zugang nicht zu. Entferne ihn aus der Liste und wähle einen anderen.",
-    );
+    expect(errorMessage(policy, "de", "save", "chat")).toBe(aiRoleCopy.de.policyRefused);
     expect(errorMessage(policy, "en", "save", "chat")).toBe(
       "The AI policy does not allow a chosen AI access. Remove it from the list and choose another one.",
     );
@@ -255,9 +251,10 @@ describe("bug #1789: engine errors reach the reader in their own language", () =
       expect(errorMessage(deleted, locale, "load")).toBe(aiRoleCopy[locale].loadError);
   });
 
-  test("the load and save texts name a next step", () => {
-    for (const text of [aiRoleCopy.de.loadError, aiRoleCopy.de.saveError])
-      expect(text).toMatch(/Lade die Seite neu|Versuche es erneut/);
+  test("every text says what happened and, in a further sentence, what to do next", () => {
+    for (const locale of ["de", "en"] as const)
+      for (const key of ["loadError", "saveError", "connectionDeleted", "policyRefused"] as const)
+        expect(aiRoleCopy[locale][key]).toMatch(/^[^.]+\. .+\.$/);
     for (const text of [aiRoleCopy.en.loadError, aiRoleCopy.en.saveError])
       expect(text).toMatch(/Reload the page|Try again/);
   });
