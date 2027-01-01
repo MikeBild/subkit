@@ -271,6 +271,17 @@ test("another SQL error without a person's decision stays undecided", () => {
   expect(cases.map((row) => row.status)).toEqual(["inconclusive", "inconclusive", "inconclusive"]);
 });
 
+test.each([["workflow-authoring"], ["feedback-offline"]])(
+  "%s names no message of a crash, which may quote private text",
+  (suite) => {
+    const cases = receipt(suite, {
+      "journey-stop.json": { stopped_at: "journey.mjs:9 open()", error: "private text" },
+    });
+    expect(JSON.stringify(cases)).not.toContain("private text");
+    for (const row of cases) expect(row.actual).toBeTruthy();
+  },
+);
+
 test("a suite that reached its verdicts adds no stop", () => {
   const cases = receipt("keyboard-cockpit", {
     "observations.json": {

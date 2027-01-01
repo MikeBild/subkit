@@ -356,6 +356,16 @@ REPORTS = {
 }
 
 
+# These harnesses publish only named stages; their messages may quote private text.
+PRIVATE = {"workflow-authoring", "feedback-offline"}
+
+
+def suite_stop(suite, folder, report=None):
+    if suite in PRIVATE:
+        return {"stopped_at": "unknown", "error": "The journey ended without reaching this case"}
+    return stop_of(folder, report)
+
+
 def undecided(suite, stop, status="inconclusive"):
     """A receipt for a suite that stopped before it wrote its observations."""
     name, source = REPORTS[suite]
@@ -375,7 +385,7 @@ def receipt(suite, folder, tag):
     if release["tag"] != tag:
         raise ValueError("First-party receipt release mismatch")
     if not path.exists():
-        return {"release": tag, "cases": undecided(suite, stop_of(folder))}
+        return {"release": tag, "cases": undecided(suite, suite_stop(suite, folder))}
     if name.endswith(".jsonl"):
         rows = [row for row in map(json.loads, path.read_text().splitlines()) if row.get("event") == "goal"]
     else:
@@ -558,11 +568,7 @@ def receipt(suite, folder, tag):
     observed = {row.get("id", row.get("goal", row.get("name"))): row for row in rows}
     if len(observed) != len(rows):
         raise ValueError("Duplicate first-party assertions")
-    # These harnesses publish only named stages; their messages may quote private text.
-    private = suite in {"workflow-authoring", "feedback-offline"}
-    stop = {"stopped_at": "unknown", "error": "The journey ended without reaching this case"}
-    if not private:
-        stop = stop_of(folder, report)
+    stop = suite_stop(suite, folder, report)
     result = []
     for id_, labels in CASES[suite].items():
         steps = []
@@ -617,10 +623,10 @@ def receipt(suite, folder, tag):
         elif status == "inconclusive":
             open_step = next(step for step in steps if step["status"] == "inconclusive")
             actual = open_step["actual"]
-            if private and actual.get("stoppedAt"):
+            if suite in PRIVATE and actual.get("stoppedAt"):
                 case["actual"] = f"Stopped at {actual['stoppedAt']}"
             else:
-                case["actual"] = describe(stop if private else actual, open_step["id"], stop)
+                case["actual"] = describe(stop if suite in PRIVATE else actual, open_step["id"], stop)
         result.append(case)
     receipt_data = {"release": tag, "cases": result}
     if suite == "feedback-offline" and not rows and report.get("setupStage") in (
@@ -635,7 +641,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "--stopped":
         suite, directory, tag, code = sys.argv[2:]
         # Exit 77 means the environment cannot run the suite.
-        cases = undecided(suite, stop_of(Path(directory)), "blocked" if code == "77" else "inconclusive")
+        cases = undecided(suite, suite_stop(suite, Path(directory)), "blocked" if code == "77" else "inconclusive")
         print(json.dumps({"release": tag, "cases": cases}, indent=2))
     else:
         suite, directory, tag = sys.argv[1:]
