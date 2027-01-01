@@ -202,7 +202,7 @@ async function main() {
       };
       page.on('request', observe);
       await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-      const validation = dialog.getByText('Enter an address with https://.', { exact: true });
+      const validation = dialog.getByText('Enter an address with http:// or https://.', { exact: true });
       await Promise.race([dialog.waitFor({ state: 'hidden' }), validation.waitFor()]);
       page.off('request', observe);
       if (await validation.isVisible()) {
@@ -219,7 +219,7 @@ async function main() {
       return { name_only_rename_persisted: true, saved: await state(edited, B, '/check') };
     });
     await step('cli-save-https-b-address', [[], []], async () => {
-      cli(['patch', id, '--name', renamed, '--file', define({ base_url: TLS_B })]);
+      cli(['patch', id, '--file', define({ name: renamed, base_url: TLS_B })]);
       return state(renamed, TLS_B, '/check');
     });
     await page.reload();
@@ -248,9 +248,9 @@ async function main() {
     });
     await step('cockpit-validate-invalid-address', [[], []], async () => {
       const dialog = await editDialog();
-      await dialog.locator('#connector-edit-address').fill('http://receiver-b.qa.test:8081');
+      await dialog.locator('#connector-edit-address').fill('ftp://receiver-b.qa.test:8081');
       await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-      await dialog.getByText('Enter an address with https://.', { exact: true }).waitFor();
+      await dialog.getByText('Enter an address with http:// or https://.', { exact: true }).waitFor();
       await page.screenshot({ path: results + '/cockpit-address-validation.png', animations: 'disabled' });
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });

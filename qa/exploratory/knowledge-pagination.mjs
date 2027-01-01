@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {observeBrowserStartup} from '../lib/browser-readiness.mjs';
+import {recordJson} from '../lib/page-responses.mjs';
 
 const runtime = process.env.QA_RUNTIME;
 const base = new URL(readFileSync(join(runtime, 'origin'), 'utf8').trim());
@@ -44,15 +45,9 @@ async function observe(page) {
   if (await skip.isVisible()) await skip.click();
   await nav.waitFor();
 
-  const responses = [];
-  page.on('response', response => {
+  const responses = await recordJson(page, response => {
     const url = new URL(response.url());
-    if (url.origin === base.origin && url.pathname === '/v1/knowledge-sources' && response.request().method() === 'GET') {
-      // Chromium drops earlier bodies after a while, so each one is read as it arrives.
-      const body = response.json();
-      body.catch(() => {});
-      responses.push({response, body});
-    }
+    return url.origin === base.origin && url.pathname === '/v1/knowledge-sources' && response.request().method() === 'GET';
   });
   await page.goto(base.origin + '/cockpit/knowledge', {waitUntil:'domcontentloaded'});
   const sources = page.getByTestId('knowledge-sources');
