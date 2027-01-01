@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -27,8 +27,9 @@ const HARNESSES = [
   "qa/usage-investigation/journey.mjs",
 ] as const;
 
-// Pages outside the Cockpit that the harnesses also pass through.
-const SCREENS = ["apps/cockpit/src", "packages/ui/src", "apps/engine/src/http", "qa/lib"];
+// The Cockpit and the pages outside it that the harnesses also pass through.
+const PRODUCT = ["apps/cockpit/src", "packages/ui/src", "apps/engine/src/http"];
+const SCREENS = [...PRODUCT, "qa/lib"];
 
 function sources(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
@@ -106,6 +107,26 @@ function harnessIds(path: string): string[] {
   ].sort();
 }
 
+// Texts a harness waits for: `getByText('…')`, `getByLabel('…')` or the name of a role.
+const AWAITED =
+  /getBy(?:Text|Label|Placeholder|Title)\(\s*'((?:[^'\\]|\\.)+)'|getByRole\([^)]*?\bname:\s*'((?:[^'\\]|\\.)+)'/g;
+
+// The harness and the files next to it, such as the provider that answers in its chats.
+function folderOf(path: string): string {
+  const folder = join(ROOT, dirname(path));
+  return readdirSync(folder)
+    .filter((name) => /\.(mjs|py)$/.test(name))
+    .map((name) => readFileSync(join(folder, name), "utf8"))
+    .join("\n");
+}
+
+// A harness may wait for a text that a screen shows or that its own files wrote, as a name or a reply.
+function staleTexts(source: string, own: string, shown: string): string[] {
+  const written = own.replace(AWAITED, "");
+  const awaited = [...source.matchAll(AWAITED)].map(([, text, name]) => text ?? name ?? "");
+  return [...new Set(awaited)].filter((text) => !shown.includes(text) && !written.includes(text));
+}
+
 describe("bug #1799: journey harnesses follow today's screens", () => {
   const onScreen = screenIds();
   test.each(HARNESSES.map((path) => [path] as const))(
@@ -114,6 +135,24 @@ describe("bug #1799: journey harnesses follow today's screens", () => {
       expect(harnessIds(path).filter((id) => !onScreen(id))).toEqual([]);
     },
   );
+
+  const shown = PRODUCT.flatMap(sources).join("\n").replaceAll('\\"', '"');
+  test.each(HARNESSES.map((path) => [path] as const))(
+    "%s waits only for texts a screen shows or the harness wrote",
+    (path) => {
+      const source = readFileSync(join(ROOT, path), "utf8");
+      expect(staleTexts(source, folderOf(path), shown)).toEqual([]);
+    },
+  );
+
+  test("a text that no screen shows is recognised as stale", () => {
+    const stale = (source: string) => staleTexts(source, source, shown);
+    expect(stale("dialog.getByText('Enter an address with https://.', { exact: true })")).toEqual([
+      "Enter an address with https://.",
+    ]);
+    expect(stale("page.getByRole('link', { name: 'No such place' })")).toEqual(["No such place"]);
+    expect(stale("const title = 'Own note'; page.getByText('Own note')")).toEqual([]);
+  });
 
   test("an ID that no screen has is recognised as stale", () => {
     for (const id of [
