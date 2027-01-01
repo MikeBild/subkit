@@ -18,23 +18,35 @@ export function callContexts(allCalls: ts.CallExpression[], analysis: Analysis) 
       const name = call.expression.name.text;
       memberCalls.set(name, [...(memberCalls.get(name) ?? []), call]);
     }
+  const targets = new Map<ts.CallExpression[], Map<ts.Node, ts.CallExpression[]>>();
+  const callsByTarget = (calls: ts.CallExpression[]) => {
+    const known = targets.get(calls);
+    if (known) return known;
+    const grouped = new Map<ts.Node, ts.CallExpression[]>();
+    const add = (target: ts.Node, call: ts.CallExpression) => {
+      const group = grouped.get(target);
+      if (group) group.push(call);
+      else grouped.set(target, [call]);
+    };
+    for (const call of calls) {
+      const target = analysis.symbolAt(call.expression)?.valueDeclaration;
+      if (!target) continue;
+      add(target, call);
+      if (ts.isVariableDeclaration(target) && target.initializer) add(target.initializer, call);
+    }
+    targets.set(calls, grouped);
+    return grouped;
+  };
   const callers = (owner: ts.SignatureDeclaration) => {
     const selected = active.get(owner);
     if (selected) return [selected];
-    if (!indexed.has(owner))
-      indexed.set(
-        owner,
-        [
-          ...directCalls,
-          ...(owner.name ? (memberCalls.get(owner.name.getText()) ?? []) : []),
-        ].filter((call) => {
-          const target = analysis.symbolAt(call.expression)?.valueDeclaration;
-          return (
-            target === owner ||
-            (target && ts.isVariableDeclaration(target) && target.initializer === owner)
-          );
-        }),
-      );
+    if (!indexed.has(owner)) {
+      const members = owner.name ? memberCalls.get(owner.name.getText()) : undefined;
+      indexed.set(owner, [
+        ...(callsByTarget(directCalls).get(owner) ?? []),
+        ...(members ? (callsByTarget(members).get(owner) ?? []) : []),
+      ]);
+    }
     return indexed.get(owner)!;
   };
   const defaulted = (
