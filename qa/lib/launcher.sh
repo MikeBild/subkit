@@ -14,6 +14,8 @@
 # QA_DEPLOYMENT_MODE=server starts a multi-user engine (default local_workspace) on S3-compatible object
 # storage (qa/lib/object-store.sh) and exports QA_BOOTSTRAP_KEY for POST /v1/bootstrap/complete.
 # QA_ENGINE_EXTRA_CA_CERTS names a PEM file the Engine trusts in addition to the public roots (HTTPS fixtures).
+# QA_ENGINE_WRAPPER (array, set after sourcing) is a command that starts the Engine, for example in its own network namespace; it passes
+# SIGTERM on and keeps PORT reachable on the host's loopback.
 # QA_ENGINE_BINARIES_DIR names a verified CLI bundle (SHA256SUMS, its signature, the binaries) the Engine serves under /install.
 # QA_ENGINE_SLACK_API_URL points the Engine's Slack adapter at a synthetic Slack Web API (loopback).
 # QA_KEEP_ENGINE_LOG=1 keeps engine.raw in the evidence folder (debugging only).
@@ -168,6 +170,7 @@ qa_launcher_start_engine() {
     [[ $mode == server ]]
     mock+=(LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1)
   fi
+  declare -p QA_ENGINE_WRAPPER >/dev/null 2>&1 || local -a QA_ENGINE_WRAPPER=()
   local -a wasm=()
   if [[ ${QA_ENGINE_DISABLE_WASM_SIMD:-0} == 1 ]]; then
     wasm=(BUN_JSC_useWasmSIMD=0)
@@ -196,7 +199,8 @@ qa_launcher_start_engine() {
       ${QA_ENGINE_BINARIES_DIR:+SUBKIT_BINARIES_DIR="$QA_ENGINE_BINARIES_DIR"} \
       ${QA_ENGINE_SLACK_API_URL:+SLACK_API_URL="$QA_ENGINE_SLACK_API_URL"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
-      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
+      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" \
+      "${QA_ENGINE_WRAPPER[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
   QA_ENGINE_PID=$!
   printf '{"launch_secret":"%s"}\n' "$(cat "$QA_LOCAL_LAUNCH")" >&9

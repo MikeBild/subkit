@@ -1,5 +1,11 @@
 import { DESTINATION_QUESTION_WORDS } from "@shared/i18n/authoring-patterns.ts";
-import { findPlaceholderDestinations } from "../../../workflows/index.ts";
+import { requestRequiresPreparationHold } from "../../../execution/index.ts";
+import {
+  findPlaceholderDestinations,
+  jsonataInputNames,
+  synthesizeInputSchema,
+} from "../../../workflows/index.ts";
+import { isRunnableStep } from "../../core/dry-run.ts";
 import { creationKind } from "../../loop/creation-request.ts";
 import {
   DESTINATION_QUESTION_REFUSED,
@@ -8,14 +14,69 @@ import {
 import type { ToolResult } from "../index.ts";
 
 const MESSAGE =
-  "Build and preview first; ask for the recipient on the result. Model the missing destination as a workflow input without a default (for example `recipient`, referenced as ${input.recipient} in the write step), fill every other input with a stated default, call author_workflow and dry_run_workflow (the write is held and the recipient is marked missing), show the real output, then ask for the recipient with one ask_user_form on that result. Never fill it with a placeholder.";
+  "Build and preview first; ask for the recipient on the result. Model the missing destination as a workflow input without a default (for example `recipient`, referenced as ${input.recipient} in the write step), fill every other input with a stated default, call author_workflow and dry_run_workflow (the write is held and the recipient is marked missing), show the real output, then ask for the recipient with one ask_user_form on that result. Exception: when a step before the write reads the destination (for example a transform that builds the mail), the preview cannot run without it, so build the draft and ask for it once before dry_run_workflow. Never fill it with a placeholder.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+interface PreviewedDefinition {
+  steps: readonly unknown[];
+  input_schema?: unknown;
+  output_transform?: string | undefined;
+  validation_expression?: string | undefined;
+}
+
 function mentionsDestination(text: unknown): boolean {
   return typeof text === "string" && DESTINATION_QUESTION_WORDS.test(text.replace(/[_-]+/g, " "));
+}
+
+export function suppliedPreviewInput(input: unknown, name: string): boolean {
+  return isRecord(input) && input[name] !== undefined && input[name] !== null && input[name] !== "";
+}
+
+export function hasInputDefault(schema: unknown, name: string): boolean {
+  if (!isRecord(schema) || !isRecord(schema.properties) || !isRecord(schema.properties[name]))
+    return false;
+  return schema.properties[name].default !== undefined;
+}
+
+function inputNamesForLiveStep(step: unknown): string[] {
+  const schema = synthesizeInputSchema({
+    name: "preview-input-analysis",
+    steps: [step],
+  } as Parameters<typeof synthesizeInputSchema>[0]);
+  return Object.keys(schema?.properties ?? {});
+}
+
+export function inputsReadByPreview(definition: PreviewedDefinition): Set<string> {
+  return new Set([
+    ...(definition.output_transform ? jsonataInputNames(definition.output_transform) : []),
+    ...(definition.validation_expression
+      ? jsonataInputNames(definition.validation_expression)
+      : []),
+    ...definition.steps
+      .filter(isRunnableStep)
+      .filter((step) => step.kind !== "request" || !requestRequiresPreparationHold(step))
+      .flatMap(inputNamesForLiveStep),
+  ]);
+}
+
+export function destinationsBlockingPreview(
+  definition: PreviewedDefinition | null | undefined,
+  input: unknown,
+): string[] {
+  const schema = definition?.input_schema;
+  if (!definition || !isRecord(schema) || !Array.isArray(schema.required)) return [];
+  const read = inputsReadByPreview(definition);
+  return schema.required.filter(
+    (name): name is string =>
+      typeof name === "string" &&
+      mentionsDestination(name) &&
+      read.has(name) &&
+      !hasInputDefault(schema, name) &&
+      !suppliedPreviewInput(input, name),
+  );
 }
 
 function destinationField(field: unknown): boolean {
@@ -43,9 +104,10 @@ export function destinationQuestionBeforePreview(params: {
   input: unknown;
   userMessage: string | null | undefined;
   previewed: boolean;
+  previewBlocked?: boolean;
 }): ToolResult | null {
   const { userMessage } = params;
-  if (params.previewed || !userMessage) return null;
+  if (params.previewed || params.previewBlocked || !userMessage) return null;
   const kind = creationKind(userMessage);
   if (kind !== "workflow" && kind !== "agent") return null;
   if (namesExampleDestination(userMessage)) return null;

@@ -521,7 +521,8 @@ if ("errors" in parsed) {
 }
 const { floors } = parsed;
 const cliArgs = process.argv.slice(2);
-const changedFiles = cliArgs[0] === "--changed-files";
+const fileFloorsOnly = cliArgs[0] === "--changed-file-floors";
+const changedFiles = fileFloorsOnly || cliArgs[0] === "--changed-files";
 if (changedFiles) cliArgs.shift();
 if (cliArgs[0] === "--wave-manifest") {
   if (
@@ -591,7 +592,7 @@ if (cliArgs[0] === "--wave-manifest") {
 }
 if (cliArgs.some((arg) => arg.startsWith("--")) && !waveContext) {
   console.error(
-    "usage: check-coverage-floor.ts [--changed-files] [targets...] | --wave-manifest <absolute> --shard <id>",
+    "usage: check-coverage-floor.ts [--changed-files | --changed-file-floors] [targets...] | --wave-manifest <absolute> --shard <id>",
   );
   process.exit(1);
 }
@@ -601,7 +602,7 @@ const wanted = (name: string, subsystem = false): boolean =>
 
 if (changedFiles) {
   if (want.length === 0) {
-    console.error("--changed-files requires at least one source path");
+    console.error("--changed-files and --changed-file-floors require at least one source path");
     process.exit(1);
   }
   const sources = COVERAGE_INPUT_ROOTS.flatMap((root) =>
@@ -609,7 +610,7 @@ if (changedFiles) {
   );
   const targets = new Set([...resolveFileFloors(floors, sources).keys(), ...PURE_MUTATION_TARGETS]);
   if (
-    !Object.keys(floors.subsystems).some((name) => wanted(name, true)) &&
+    (fileFloorsOnly || !Object.keys(floors.subsystems).some((name) => wanted(name, true))) &&
     ![...targets].some((name) => wanted(name))
   ) {
     console.log("SKIP no configured coverage targets for changed source files");
@@ -628,7 +629,7 @@ interface Result {
 const results: Result[] = [];
 
 for (const [subsystem, floor] of Object.entries(floors.subsystems)) {
-  if (!wanted(subsystem, changedFiles)) continue;
+  if (fileFloorsOnly || !wanted(subsystem, changedFiles)) continue;
   if (floor.line_min === 0 && floor.function_min === 0) {
     results.push({
       target: subsystem,

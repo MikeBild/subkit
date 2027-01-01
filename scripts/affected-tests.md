@@ -2,7 +2,9 @@
 
 `bun scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>]` runs the
 test files a change can break. The factory's `affected` check in `.factory/setup.json` runs it
-with `--depth 2 --direct-from 800` against `FETCH_HEAD...HEAD`.
+with `--depth 2 --direct-from 800` against `FETCH_HEAD...HEAD`; `pr-check` runs it with `--depth 3`
+and splits the list into eight shards. The script is the only place that decides which tests a
+change needs: add a rule here, never in the workflow or in `.factory/setup.json`.
 
 ## What is selected
 
@@ -18,6 +20,20 @@ sorted by path.
    path in a string). The module specifiers the runtime graph leaves out (see below) do not
    count as such a reference, so `import type { X } from "./types.ts"` in a test does not select
    it through this rule either.
+
+Some tests depend on a change without an import that leads to it. `requiredTests` in
+`scripts/lib/affected-selection.ts` adds them for every `--depth` and also to a wide change:
+
+5. Tests that scan the repository: every `*.test.ts(x)` in the whole repository, `qa/` included,
+   that uses `readdirSync`, `globSync`, `new Glob` or `readdir(`.
+6. The two delivery tests (`DELIVERY_TESTS`), which must agree on the same delivery schedule.
+   `--list-delivery` prints them; `pr-check` never excuses their failure with a red base.
+7. Tests that pin the hash of a changed file: a JSON file that records a SHA-256 together with the
+   path of the changed file (from the repository root or from the folder of the JSON file) selects
+   every test that reads this JSON file by its path. Example: `apps/engine/.mutation-equivalents.json`
+   pins `execution/core/classify.ts` and selects `native-exact-ignored-mutants.test.ts`.
+
+Scan tests under `apps/desktop/` need its own dependencies, so the `affected` check installs them.
 
 ## Runtime imports only
 
@@ -52,7 +68,8 @@ Deeper dependents are covered by the nightly full suite (`.github/workflows/full
 A change to shared entry points can select more files at depth 2 than a factory run has time for:
 1357 files took 82 minutes, and an acceptance run ends after 120 minutes with all other checks.
 From 800 selected files on, the script selects again with depth 1: changed and colocated tests,
-direct importers and tests that read a changed file as text. It prints `WIDE <n> affected test
+direct importers and tests that read a changed file as text. The tests of rules 5 to 7 do not count
+towards the 800 and always run. It prints `WIDE <n> affected test
 file(s)` on stderr. The nightly full suite covers the rest. For a wide change, open a pull request
 from its branch before the merge: `pr-check` runs depth 3 in eight shards and compares failures
 with the base commit.
@@ -82,3 +99,11 @@ Each selected file runs in its own `bun test` process through `runIsolatedTestFi
 Bun reads `HOME` once at startup, so `os.homedir()` ignores a `HOME` the test preload sets later.
 Without a home per process, parallel CLI journeys write the same `~/.subkit/config.json` and
 reach each other's engines. The home is removed when the file finishes, also when it fails.
+
+## Coverage floors of changed files
+
+The factory's `coverage` check runs `check-coverage-floor.ts --changed-file-floors` with the changed
+source files. It compares each file that has its own floor (the `files` of
+`apps/engine/.coverage-floor.json` and the pure mutation targets) with that floor, in a few seconds
+per file. The floors of whole subsystems need the full test suite of the subsystem; `pr-check`
+(`--changed-files`) and the nightly `quality` workflow check them.

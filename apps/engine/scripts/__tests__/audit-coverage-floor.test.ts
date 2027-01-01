@@ -296,6 +296,32 @@ describe("changed source coverage", () => {
   });
 });
 
+describe("changed file floors (#1787)", () => {
+  const check = (...files: string[]) =>
+    Bun.spawnSync([
+      "bun",
+      "apps/engine/scripts/check-coverage-floor.ts",
+      "--changed-file-floors",
+      ...files,
+    ]);
+
+  test("leaves out the floor of a whole subsystem, which needs its full test suite", () => {
+    const result = check("apps/engine/src/http/routes/hooks-inbound.ts");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("no configured coverage targets");
+  });
+
+  test("measures a changed file that has its own floor", () => {
+    const result = check(
+      "apps/engine/src/http/routes/hooks-inbound.ts",
+      "packages/shared/src/approval-choice.ts",
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("PASS packages/shared/src/approval-choice.ts");
+    expect(result.stdout.toString()).toContain("1 pass, 0 fail, 0 skip");
+  }, 120_000);
+});
+
 test("changed subsystem files select their parent without matching adjacent paths", () => {
   expect(
     coverageTargetWanted("apps/engine/src/rbac", ["apps/engine/src/rbac/check.ts"], true),

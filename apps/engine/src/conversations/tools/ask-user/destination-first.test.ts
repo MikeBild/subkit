@@ -31,6 +31,23 @@ describe("destinationQuestionBeforePreview", () => {
     ).not.toBeNull();
   });
 
+  test("bug #1793: a draft whose preview needs the recipient may ask for it before the preview", () => {
+    for (const tool of ["ask_user_form", "ask_user_text"]) {
+      const input =
+        tool === "ask_user_form" ? recipientForm : { question: "An welche Adresse soll die Mail?" };
+      const ask = (previewBlocked: boolean) =>
+        destinationQuestionBeforePreview({
+          tool,
+          input,
+          userMessage: MAIL_REQUEST,
+          previewed: false,
+          previewBlocked,
+        });
+      expect(ask(true)).toBeNull();
+      expect(ask(false)).not.toBeNull();
+    }
+  });
+
   test("after the preview the result card may ask for the recipient", () => {
     expect(
       destinationQuestionBeforePreview({

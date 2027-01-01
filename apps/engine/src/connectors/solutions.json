@@ -801,7 +801,7 @@
     "prerequisites": [
       "An OpenAI or Anthropic AI connection named openai (or change the search step's connection to the name of yours)",
       "Gmail connector signed in to the sending mailbox",
-      "What to search for, the score threshold and the recipient, set in the settings step"
+      "What to search for, the score threshold, the recipient and the sender, set in the settings step; the report_delivery of the send_mail step names the same recipient and sender"
     ],
     "sample_input": {},
     "expected_output_preview": {
@@ -817,7 +817,7 @@
         "template": "google-gmail"
       }
     ],
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "subkit-builtin",
     "last_validated_at": null,
     "deprecated": null,
@@ -906,7 +906,13 @@
           "body": {
             "raw": "${scope.build_mail.data.raw}"
           },
-          "max_retries": 0
+          "max_retries": 0,
+          "report_delivery": {
+            "kind": "gmail_report",
+            "to": "watcher@example.com",
+            "from": "watcher@example.com",
+            "content_type": "text/html"
+          }
         },
         {
           "kind": "transform",

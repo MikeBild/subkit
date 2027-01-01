@@ -22,12 +22,14 @@ function Shell({
   id,
   label,
   help,
+  helpLabel = label,
   error,
   children,
 }: {
   id: string;
   label: string;
   help?: string;
+  helpLabel?: string;
   error?: string | null;
   children: ReactNode;
 }) {
@@ -42,7 +44,7 @@ function Shell({
           {label}
         </label>
         {help ? (
-          <ContextHelp label={label} testId={`${id}-help`}>
+          <ContextHelp label={helpLabel} testId={`${id}-help`}>
             {help}
           </ContextHelp>
         ) : null}
@@ -75,6 +77,7 @@ export function TextField({
   value,
   onChange,
   help,
+  helpLabel,
   type = "text",
   placeholder,
   required,
@@ -89,6 +92,7 @@ export function TextField({
   value: string;
   onChange(value: string): void;
   help?: string;
+  helpLabel?: string;
   type?: "text" | "url" | "password" | "time" | "email" | "date";
   placeholder?: string;
   required?: boolean;
@@ -100,7 +104,7 @@ export function TextField({
 }) {
   const described = [error ? `${id}-error` : null, describedBy].filter(Boolean).join(" ");
   return (
-    <Shell id={id} label={label} help={help} error={error}>
+    <Shell id={id} label={label} help={help} helpLabel={helpLabel} error={error}>
       <input
         id={id}
         type={type}
