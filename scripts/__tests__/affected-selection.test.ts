@@ -3,6 +3,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import {
+  DELIVERY_TESTS,
+  manifestsPinning,
+  requiredTests,
+  scansRepository,
+} from "../lib/affected-selection.ts";
 
 const REPO = resolve(import.meta.dir, "../..");
 const work = mkdtempSync(join(tmpdir(), "affected-selection-"));
@@ -10,10 +16,7 @@ afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 const PATTERN_IMPORTS = "apps/cockpit/src/app/pattern-imports.test.ts";
 const NATIVE_EXACT = "apps/engine/scripts/__tests__/native-exact-ignored-mutants.test.ts";
-const DELIVERY_TESTS = [
-  "apps/engine/src/http/routes/cockpit-events.test.ts",
-  "apps/engine/src/notifications/cockpit-push-attention.test.ts",
-];
+const HASH = "a".repeat(64);
 
 const objects = join(work, "objects");
 mkdirSync(objects);
@@ -115,3 +118,74 @@ test("every test pr-check added by scanning the repository is selected, also wit
   expect(scans.filter((file) => !result.tests.includes(file))).toEqual([]);
   expect(result.tests).toEqual([...new Set(result.tests)].sort());
 }, 60_000);
+
+test("the delivery tests exist and the script lists them for pr-check", () => {
+  expect(DELIVERY_TESTS).toEqual([
+    "apps/engine/src/http/routes/cockpit-events.test.ts",
+    "apps/engine/src/notifications/cockpit-push-attention.test.ts",
+  ]);
+  for (const file of DELIVERY_TESTS) expect(existsSync(join(REPO, file))).toBe(true);
+  expect(script("--list-delivery")).toEqual({
+    status: 0,
+    stderr: "",
+    tests: [...DELIVERY_TESTS],
+  });
+});
+
+test("a test scans the repository when it enumerates files", () => {
+  for (const text of [
+    "readdirSync(SRC)",
+    "globSync('**/*.ts')",
+    "new Glob('*.ts')",
+    "await readdir(dir)",
+  ])
+    expect(scansRepository(text)).toBe(true);
+  expect(scansRepository('readFileSync("src/a.ts")')).toBe(false);
+});
+
+test("a manifest pins a changed file by its repository path or its path next to the manifest", () => {
+  const manifests = [
+    {
+      path: "a/pins.json",
+      text: JSON.stringify({ items: [{ file: "src/a.ts", source_sha256: HASH }] }),
+    },
+    {
+      path: "b/pins.json",
+      text: JSON.stringify([{ files: [{ path: "notice.md", sha256: HASH }] }]),
+    },
+    { path: "c/pins.json", text: JSON.stringify({ "logo.webp": { sha256: HASH } }) },
+    { path: "d/names.json", text: JSON.stringify({ hash: HASH, items: [{ file: "src/a.ts" }] }) },
+  ];
+  expect(manifestsPinning(["src/a.ts"], manifests)).toEqual(["a/pins.json"]);
+  expect(manifestsPinning(["b/notice.md"], manifests)).toEqual(["b/pins.json"]);
+  expect(manifestsPinning(["c/logo.webp"], manifests)).toEqual(["c/pins.json"]);
+  expect(manifestsPinning(["src/b.ts"], manifests)).toEqual([]);
+});
+
+test("a manifest that is not valid JSON pins nothing", () => {
+  expect(
+    manifestsPinning(["src/a.ts"], [{ path: "a.json", text: `{"src/a.ts": "${HASH}",` }]),
+  ).toEqual([]);
+});
+
+test("only the tests that read a pinning manifest join the scans and delivery tests", () => {
+  const texts: Record<string, string> = {
+    "x/reads.test.ts": 'readFileSync(join(repo, "a/pins.json"))',
+    "x/scans.test.ts": "readdirSync(root)",
+    "x/other.test.ts": 'readFileSync(join(repo, "b/pins.json"))',
+  };
+  const input = {
+    testFiles: Object.keys(texts),
+    testText: (test: string) => texts[test] ?? "",
+    manifests: [
+      { path: "a/pins.json", text: JSON.stringify([{ file: "src/a.ts", source_sha256: HASH }]) },
+      { path: "b/pins.json", text: JSON.stringify([{ file: "src/b.ts", source_sha256: HASH }]) },
+    ],
+  };
+  expect(requiredTests({ ...input, changed: ["src/a.ts"] })).toEqual(
+    [...DELIVERY_TESTS, "x/reads.test.ts", "x/scans.test.ts"].sort(),
+  );
+  expect(requiredTests({ ...input, changed: [] })).toEqual(
+    [...DELIVERY_TESTS, "x/scans.test.ts"].sort(),
+  );
+});

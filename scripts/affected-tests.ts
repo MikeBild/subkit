@@ -18,12 +18,14 @@ import {
   selectWithinBudget,
   summarize,
 } from "../apps/engine/scripts/audit/import-graph.ts";
+import { DELIVERY_TESTS, requiredTests } from "./lib/affected-selection.ts";
 import { runAffectedTest } from "./lib/affected-test-run.ts";
 
 const REPO = path.resolve(import.meta.dir, "..");
 const SOURCE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const ROOTS = /^(?:apps|packages|scripts|tests)\//;
 const SKIPPED = /(?:^|\/)(?:node_modules|dist|\.stryker-tmp)\//;
+const PR_TEST = /\.test\.tsx?$/;
 const MAX_BYTES = 1024 * 1024;
 const TSCONFIGS = ["tsconfig.json", "apps/cockpit/tsconfig.json"];
 
@@ -63,11 +65,16 @@ async function runTest(file: string): Promise<RunOutcome> {
   return outcome;
 }
 
+if (process.argv.length === 3 && process.argv[2] === "--list-delivery") {
+  for (const test of DELIVERY_TESTS) console.log(test);
+  process.exit(0);
+}
+
 const args = parseAffectedArgs(process.argv.slice(2), process.env);
 if ("error" in args) {
   console.error(args.error);
   console.error(
-    "usage: bun run scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>]",
+    "usage: bun run scripts/affected-tests.ts [--list] [--depth <n>] [--direct-from <n>] [--workers <n>] [<git-range>] | --list-delivery",
   );
   process.exit(2);
 }
@@ -78,9 +85,10 @@ const changed = [
     ...(args.range === null ? git(["ls-files", "--others", "--exclude-standard"]) : []),
   ]),
 ].sort();
-const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).filter(
-  (f) => SOURCE.test(f) && ROOTS.test(f) && !SKIPPED.test(f) && exists(f),
+const tracked = git(["ls-files", "--cached", "--others", "--exclude-standard"]).filter(
+  (f) => !SKIPPED.test(f) && exists(f),
 );
+const files = tracked.filter((f) => SOURCE.test(f) && ROOTS.test(f));
 const reverse = buildAffectedGraph(files, readText, aliasScopes(), exists);
 const { selection, depth, wide } = selectWithinBudget(
   (levels) =>
@@ -97,8 +105,21 @@ const { selection, depth, wide } = selectWithinBudget(
 );
 if (wide !== null)
   console.error(
-    `WIDE ${wide} affected test file(s): running the ${selection.tests.length} direct one(s), the nightly full suite covers the rest`,
+    `WIDE ${wide} affected test file(s): running the ${selection.tests.length} direct one(s) and the tests every change needs, the nightly full suite covers the rest`,
   );
+
+// Unlike the graph, this read throws: a file that cannot be read must not drop out of the selection.
+const readWhole = (rel: string) => readFileSync(path.join(REPO, rel), "utf8");
+const required = requiredTests({
+  changed,
+  testFiles: tracked.filter((f) => PR_TEST.test(f)),
+  testText: readWhole,
+  manifests: tracked
+    .filter((f) => f.endsWith(".json"))
+    .map((file) => ({ path: file, text: readWhole(file) })),
+  exists,
+});
+const selected = [...new Set([...selection.tests, ...required])].sort();
 
 function dockerResponds(): boolean {
   try {
@@ -108,7 +129,7 @@ function dockerResponds(): boolean {
   }
 }
 
-const { run, skipped } = partitionRunnable(selection.tests, () =>
+const { run, skipped } = partitionRunnable(selected, () =>
   dockerStatus(process.env, dockerResponds),
 );
 for (const skip of skipped) console.error(`SKIP ${skip.file} (${skip.reason})`);
