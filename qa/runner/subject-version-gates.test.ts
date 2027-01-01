@@ -12,6 +12,8 @@ const repo = join(import.meta.dir, "../..");
 const version = "14.18.6";
 const kinds = ["main", "release"] as const;
 const otherVersion = "14.18.7";
+/** Versions of another engine, most of which contain the expected one as a part. */
+const wrongVersions = ["14.18.5", `${version}0`, `1${version}`, `${version}-main.2936391fee47`];
 
 const scratch: string[] = [];
 afterEach(async () => {
@@ -115,6 +117,17 @@ const wrappers: [string, (source: string) => string[]][] = [
   ["qa/cloud/operator-managed.sh", healthGate],
   ["qa/exploratory/clipper-nightly/run.sh", clipperGate],
 ];
+/** Wrappers of published releases; they compare with the version of the release pin. */
+const pinnedWrappers = [
+  "approval-restart",
+  "direct-skill-library",
+  "inbound-webhooks",
+  "intake-skill-replacement",
+  "integration-fixtures-package19",
+  "knowledge-corrections",
+  "mcp-published-workflow",
+  "workflow-version-rollback",
+].map((name) => `qa/exploratory/${name}/run.sh`);
 const gateNames = new Map<unknown, string>([
   [cliGate, "CLI"],
   [engineGate, "engine"],
@@ -140,7 +153,7 @@ async function gateExit(
   const body = [
     "set -euo pipefail",
     "fail() { exit 1; }",
-    `engine_version="subkit ${reported}"`,
+    `engine_version="${reported}"`,
     "label=gate",
     ...lines,
   ];
@@ -148,6 +161,7 @@ async function gateExit(
     cwd: repo,
     env: {
       ...env,
+      QA_PIN_VERSION: version,
       output: root,
       run_dir: root,
       SUBKIT_CLI: join(root, "subkit"),
@@ -165,7 +179,8 @@ describe("bug #1645: version gates of the shell wrappers", () => {
     for (const kind of kinds) {
       test(`${script} ${gateNames.get(gate)} gate accepts only the ${kind} subject's version`, async () => {
         expect(await gateExit(script, gate, kind, version)).toBe(0);
-        expect(await gateExit(script, gate, kind, "14.18.5")).not.toBe(0);
+        for (const reported of wrongVersions)
+          expect(await gateExit(script, gate, kind, reported), reported).not.toBe(0);
       });
 
       test(`${script} ${gateNames.get(gate)} gate refuses a ${kind} tag that contradicts the version`, async () => {
@@ -174,6 +189,28 @@ describe("bug #1645: version gates of the shell wrappers", () => {
       });
     }
   }
+
+  for (const script of pinnedWrappers) {
+    test(`${script} engine gate accepts only the pinned version`, async () => {
+      expect(await gateExit(script, engineGate, "release", version)).toBe(0);
+      for (const reported of wrongVersions)
+        expect(await gateExit(script, engineGate, "release", reported), reported).not.toBe(0);
+    });
+  }
+
+  test("no wrapper accepts a version that only contains the expected one", async () => {
+    const partial = /(?:==?|!=) *\*"?\$\{?\w*(?:version|tag)/i;
+    const found: string[] = [];
+    for await (const path of new Bun.Glob("qa/**/*.sh").scan({ cwd: repo })) {
+      if (path.includes("node_modules/")) continue;
+      const source = await readFile(join(repo, path), "utf8");
+      if (source.split("\n").some((text) => partial.test(text))) found.push(path);
+    }
+    expect(
+      found.sort(),
+      'A longer version contains the expected one. Compare exactly: [[ $engine_version == "$version" ]]',
+    ).toEqual([]);
+  });
 });
 
 /** Runs a journey against an engine that reports this version and returns the paths it called. */
