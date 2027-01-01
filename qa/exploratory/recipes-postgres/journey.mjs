@@ -13,6 +13,7 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 assert.equal(new URL(writer).hostname, '127.0.0.1');
 assert.equal(new URL(writer).pathname, '/merchant_qa');
 const released = JSON.parse(readFileSync(source, 'utf8')).find(row => row.slug === 'postgres');
+const SEARCH_TOOL = 'search_available_tools';
 const report = { release: process.env.QA_RELEASE_TAG, started: new Date().toISOString(), inventory: [], cases: [] };
 let key, current, browser, session, model;
 async function api(path, { method = 'GET', status = 200, body, page, csrf } = {}) {
@@ -279,9 +280,13 @@ async function directControls(tenant) {
     const prior = body.messages.some(message => message.tool_calls?.some(call => call.function.name === toolName));
     const user = JSON.stringify(body.messages.findLast(message => message.role === 'user')?.content);
     const allowed = body.tools?.some(tool => tool.function.name === toolName);
-    const call = invocation && user?.includes(invocation.marker) && !prior && allowed ? {
-      index: 0, id: 'call_' + invocation.marker, type: 'function',
-      function: { name: toolName, arguments: JSON.stringify(invocation.args) },
+    // Beyond the provider's tool limit the engine offers a search that loads the workflow tool for the next step.
+    const searched = body.messages.some(message => message.tool_calls?.some(call => call.function.name === SEARCH_TOOL));
+    const searchable = !allowed && !searched && body.tools?.some(tool => tool.function.name === SEARCH_TOOL);
+    const call = invocation && user?.includes(invocation.marker) && !prior && (allowed || searchable) ? {
+      index: 0, id: 'call_' + invocation.marker + (allowed ? '' : '_search'), type: 'function',
+      function: allowed ? { name: toolName, arguments: JSON.stringify(invocation.args) }
+        : { name: SEARCH_TOOL, arguments: JSON.stringify({ query: toolName }) },
     } : null;
     if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior });
     const meta = { id: 'postgres-control-model', created: 1, model: body.model };
@@ -337,9 +342,8 @@ async function directControls(tenant) {
     const marker = 'ledger-' + randomUUID().slice(0, 8);
     const row = { id, sql, parameters, expected, before, modelEvents: [] };
     controls.push(row);
-    // The chat runs a saved workflow by its slug and holds its writes for one decision.
-    invocation = { marker, tool: workflow ? 'run_workflow' : 'call_connector',
-      args: workflow ? { workflow: workflow.draftSlug, input: workflow.input, execute_writes: true } : { connector_id: connector.id, sql, parameters, allow_writes: true }, modelEvents: row.modelEvents };
+    invocation = { marker, tool: workflow ? 'wf_' + workflow.draftSlug : 'call_connector',
+      args: workflow ? workflow.input : { connector_id: connector.id, sql, parameters, allow_writes: true }, modelEvents: row.modelEvents };
     row.tool = invocation.tool;
     const page = session.page;
     const started = performance.now();
@@ -348,7 +352,7 @@ async function directControls(tenant) {
       await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation ' +
         (workflow ? workflow.draftSlug + ' ' : '') + 'using Owned merchant datastore. Reference ' + marker);
       await page.getByTestId('chat-composer-submit').click();
-      const allow = page.getByRole('button', { name: workflow ? 'Run once' : 'Allow once', exact: true }).first();
+      const allow = page.getByRole('button', { name: 'Allow once', exact: true }).first();
       await allow.waitFor({ timeout: 14000 });
       row.approvalText = workflow ? (await page.getByTestId('chat-workspace').innerText()).slice(-2400)
         : await page.getByTestId(/^chat-(message-[0-9]+-)?approval$/).filter({ visible: true }).first().innerText();
@@ -400,6 +404,10 @@ async function directControls(tenant) {
             break;
           }
           await pause(300);
+        }
+        if (!row.liveRun) {
+          const runs = await api('/v1/executions?workflow_id=' + workflow.review.workflow);
+          row.runs = (runs.items ?? runs).map(run => ({ status: run.status, source: run.request_source, held: run.hold_writes }));
         }
         assert.equal(row.liveRun?.status, expectedRun, 'one-shot SQL outcome');
         if (expectedCode) assert.equal(row.liveRun.stepError?.code, expectedCode);

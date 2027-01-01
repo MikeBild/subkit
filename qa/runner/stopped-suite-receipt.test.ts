@@ -229,6 +229,48 @@ test("bug #1799: a file journey that observed a violation fails instead of stayi
   });
 });
 
+const sqlRun = (id: string, stepError: unknown, decisionStatus = 200) => ({
+  id,
+  status: "failed",
+  decisionStatus,
+  before: [[1, 1200]],
+  after: [[1, 1200]],
+  liveRun: { status: "failed", stepError },
+});
+const SQL_CASES = [
+  "transfer-shipped-one-shot",
+  "order-shipped-duplicate-one-shot",
+  "export-shipped-one-shot",
+];
+
+test("bug #1799: a SQL run the engine refuses after the person allowed it fails its journey", () => {
+  const refused = {
+    code: "postgres_error",
+    message: "Execution authority could not be verified: prepared_effect_unknown; review it.",
+  };
+  const cases = receipt("postgres-recipes", {
+    "business-receipt.json": {
+      release: TAG,
+      cases: [],
+      directControls: SQL_CASES.map((id) => sqlRun(id, refused)),
+    },
+  });
+  expect(cases.map((row) => row.status)).toEqual(["failed", "failed", "failed"]);
+});
+
+test("another SQL error without a person's decision stays undecided", () => {
+  const cases = receipt("postgres-recipes", {
+    "business-receipt.json": {
+      release: TAG,
+      cases: [],
+      directControls: SQL_CASES.slice(0, 2).map((id) =>
+        sqlRun(id, { code: "postgres_error", message: "connection refused" }),
+      ),
+    },
+  });
+  expect(cases.map((row) => row.status)).toEqual(["inconclusive", "inconclusive", "inconclusive"]);
+});
+
 test("a suite that reached its verdicts adds no stop", () => {
   const cases = receipt("keyboard-cockpit", {
     "observations.json": {

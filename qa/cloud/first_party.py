@@ -536,6 +536,11 @@ def receipt(suite, folder, tag):
             # The preview is intentionally held. Only approved one-shot and independent database/artifact readback decide.
             for row in rows:
                 outcome = row.get("liveRun", {})
+                # The person allowed this run, and the engine still refused its SQL step.
+                if (row.get("decisionStatus") == 200 and row["after"] == row["before"]
+                        and "prepared_effect_unknown" in str((outcome.get("stepError") or {}).get("message"))):
+                    row["status"] = "failed"
+                    continue
                 if row["id"] == "transfer-shipped-one-shot" and row["status"] == "failed":
                     if (outcome.get("stepError") or {}).get("code") != "22P02" or row["after"] != row["before"]:
                         row["status"] = "inconclusive"
