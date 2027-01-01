@@ -4,7 +4,7 @@ name: subkit Platform Reference — subkit CLI
 description: Exhaustive reference for the subkit command-line client — every top-level command, headless mode, profiles, the subkit mcp stdio proxy, settings, bootstrap flows, and the coding-agent integration commands (agent, learnings, skills sync).
 tags: [sk-platform-reference, cli, subkit-cli, headless, profiles, mcp, settings, bootstrap]
 scope: global
-version: 6
+version: 7
 ---
 
 # subkit CLI Overview
@@ -184,7 +184,7 @@ Conversation sessions are cached locally in `~/.subkit/sessions/` so `-c`/`-r` a
 - `subkit install` (`connector:write`) — guided enterprise integration setup: `github`, `google-workspace`, `hubspot`, `jira`, `salesforce`, `slack`, `teams`.
 - `subkit executions` (`execution:read`) — `abort`, `get`, `list`, `rerun`, `result`, `steps`, `tail`.
 - `subkit schedules` (`workflow:read`) — `list`.
-- `subkit knowledge-sources` (`knowledge:read`) — `analyze`, `create`, `delete`, `get`, `list`, `patch`, `search`.
+- `subkit knowledge-sources` (`knowledge:read`) — `analyze`, `create`, `delete`, `get`, `history`, `import`, `list`, `patch`, `refresh`, `restore`, `search`. `create` takes either `--file <path>` or `--url <address>`; `refresh <id>` reads the address of such a source again (see below).
 - `subkit skills` (`skill:read`) — `activate`, `archive`, `create`, `delete`, `edit`, `get`, `history`, `list`, `patch`, `restore`.
 - `subkit discovery` (`discovery:read`) — `approve`, `artifacts`, `create`, `get`, `list`, `reject`.
 - `subkit hooks` (`inbound_hook:read`) — inbound webhook bindings: `create`, `delete`, `get`, `list`, `set-secret` (sets the signing secret from a file or stdin; needs `inbound_hook:write`).
@@ -192,6 +192,17 @@ Conversation sessions are cached locally in `~/.subkit/sessions/` so `-c`/`-r` a
 - `subkit events` (`audit:read`) — audit events: `get`, `list`.
 - `subkit notifications` (`notification:read`) — `channels`, `deliveries`, `inbox`, `rules`.
 - `subkit stats` (`stats:read`) — tenant-scoped runtime statistics: `connectors`, `events`, `executions`, `llm`.
+
+## Knowledge sources from a web address
+
+`create --url` lets the engine read a web address and store its text as a knowledge source. Without `--name` the source is named after the address. `refresh` reads the same address again and replaces the content, for example in a script after a release. Both need `knowledge:write` and print the source as JSON; with `--json` errors are JSON too.
+
+```
+subkit knowledge-sources create --url https://docs.example.com/handbook --name "Handbook"
+subkit knowledge-sources refresh <source-id>
+```
+
+The engine decides which addresses are allowed. An address it cannot read, a missing permission, an unknown id, and `refresh` on a source that came from a file exit with a non-zero code and show the engine's message. `create` with both `--file` and `--url`, or with neither, is refused before any request.
 
 # Self-Healing, Review, Candidates
 

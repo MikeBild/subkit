@@ -4,7 +4,7 @@ name: subkit Platform Reference — Knowledge Sources & Skills
 description: How Skills and Knowledge Sources differ, when to use which, how the engine processes and searches knowledge, and how to model a whole business domain with a connector plus skills plus knowledge sources.
 tags: [sk-platform-reference, skills, knowledge-sources, domain-modeling, concepts]
 scope: global
-version: 4
+version: 5
 ---
 
 # Knowledge Sources & Skills
@@ -120,7 +120,9 @@ a repo declares which domains it works in via `.subkit/agent.json` (written by
 - **Knowledge Source** — self-serve. In a Conversation, upload or paste the
   document and ask to add it as a Knowledge Source (tag it while you are there).
   Scriptable: `subkit knowledge-sources create --file ./runbook.md --tags "..."`, or
-  `POST /v1/knowledge-sources`.
+  `POST /v1/knowledge-sources`. From a web address:
+  `subkit knowledge-sources create --url https://docs.example.com/handbook`, and
+  `subkit knowledge-sources refresh <source-id>` reads the address again.
 - **Knowledge bundle (whole directory)** — import a markdown directory
   (Obsidian vault, agent wiki, OKF bundle) as ONE source with one passage per
   file: `subkit knowledge-sources import ./team-wiki` or `/knowledge import
