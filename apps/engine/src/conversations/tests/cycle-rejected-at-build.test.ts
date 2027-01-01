@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { getSolutionRecipe } from "../../connectors/solutions.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { editWorkflowPatchTool } from "../tools/edit-workflow-patch.ts";
@@ -125,6 +126,49 @@ describe("workflow_cycle_detected · edit_workflow_patch", () => {
     expect(result.ok).toBe(false);
     const data = result.data as { error_code?: string };
     expect(data.error_code).toBe("workflow_cycle_detected");
+    expect(JSON.stringify(draftRef.current)).toBe(before);
+  });
+
+  test("bug #1771: the built-in web watcher is accepted although its instructions name the step", async () => {
+    const workflow = JSON.parse(
+      JSON.stringify(getSolutionRecipe("web-watcher-to-email")?.workflow).replaceAll(
+        "'watcher@example.com'",
+        "input.input.recipient",
+      ),
+    ) as { steps: unknown[] };
+    const draftRef = { current: makeAcyclicDraft() };
+    const result = await editWorkflowPatchTool.execute(
+      makeCtx(() => draftRef.current, draftRef),
+      { patches: [{ op: "replace", path: "/steps", value: workflow.steps }] },
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  test("bug #1771: a cycle through file.source of a parse-file step is refused", async () => {
+    const draftRef = { current: makeAcyclicDraft() };
+    const before = JSON.stringify(draftRef.current);
+    const steps = [
+      {
+        id: "parse",
+        kind: "transform",
+        language: "parse-file",
+        file: { source: "download.data", format: "csv" },
+      },
+      {
+        id: "download",
+        kind: "transform",
+        language: "javascript",
+        expression: "return input.scope.parse.data;",
+      },
+    ];
+    const result = await editWorkflowPatchTool.execute(
+      makeCtx(() => draftRef.current, draftRef),
+      { patches: [{ op: "replace", path: "/steps", value: steps }] },
+    );
+    expect(result.ok).toBe(false);
+    const data = result.data as { error_code?: string };
+    expect(data.error_code).toBe("workflow_cycle_detected");
+    expect(JSON.stringify(result)).toContain("parse → download → parse");
     expect(JSON.stringify(draftRef.current)).toBe(before);
   });
 });

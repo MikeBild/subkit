@@ -8,6 +8,12 @@ import { requireAuth } from "../middleware/auth.ts";
 import { requirePermission } from "../middleware/require-permission.ts";
 import type { AppEnv } from "../openapi.ts";
 
+export const SecretMissing = z
+  .boolean()
+  .describe(
+    "True while a hook that checks signatures still has the random secret it was created with: nobody knows it, so every signed delivery is refused with 401. Set the sender's secret with `PUT /v1/webhooks/inbound/{id}/secret`. False when the secret was set, when the hook accepts unsigned calls, and when the engine cannot tell.",
+  );
+
 const InboundSchema = z
   .object({
     id: z.string(),
@@ -17,6 +23,7 @@ const InboundSchema = z
     verifier: z.enum(["standard", "github", "stripe", "hmac", "custom"]),
     active: z.boolean(),
     origin: z.enum(["crud", "trigger"]),
+    secret_missing: SecretMissing,
     created_at: z.string(),
     updated_at: z.string(),
   })
@@ -36,6 +43,16 @@ const CreateBody = z
     active: z.boolean().optional(),
   })
   .openapi("CreateWebhookInboundBody");
+
+const SetSecretBody = z
+  .object({
+    secret: z
+      .string()
+      .describe(
+        "The signing secret of the sender, stored encrypted exactly as sent. Write-only: no response, log line or audit entry contains it.",
+      ),
+  })
+  .openapi("SetWebhookInboundSecretBody");
 
 function serialize(row: svc.InboundRow) {
   return {
@@ -85,6 +102,32 @@ const createRouteSpec = createRoute({
   },
 });
 
+const setSecretRoute = createRoute({
+  method: "put",
+  path: "/v1/webhooks/inbound/{id}/secret",
+  tags: ["webhooks"],
+  summary: "Set the signing secret of an inbound webhook binding",
+  description:
+    "Replaces the stored signing secret at once: the next delivery must be signed with the new one, a delivery signed with the previous one is refused with 401. The address, the event filter and held deliveries stay as they are. Requires `inbound_hook:write`.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: IdParam,
+    body: { required: true, content: { "application/json": { schema: SetSecretBody } } },
+  },
+  responses: {
+    200: { description: "OK", content: { "application/json": { schema: InboundSchema } } },
+    400: {
+      description: "The secret is empty or missing; the stored secret is unchanged",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    403: {
+      description: "The caller lacks `inbound_hook:write`",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    404: { description: "Not found", content: { "application/json": { schema: ErrorSchema } } },
+  },
+});
+
 const deleteRoute = createRoute({
   method: "delete",
   path: "/v1/webhooks/inbound/{id}",
@@ -120,6 +163,13 @@ export function registerHooksInboundRoutes(app: OpenAPIHono<AppEnv>): void {
     }
     return next();
   });
+
+  app.use("/v1/webhooks/inbound/:id/secret", (c, next) =>
+    requirePermission("inbound_hook:write", () => ({
+      type: "inbound_hook",
+      id: c.req.param("id"),
+    }))(c, next),
+  );
 
   app.openapi(listRoute, async (c) => {
     const principal = requireAuth(c);
@@ -176,6 +226,27 @@ export function registerHooksInboundRoutes(app: OpenAPIHono<AppEnv>): void {
         throw err;
       });
     return c.json(serialize(row), 201);
+  });
+
+  app.openapi(setSecretRoute, async (c) => {
+    const principal = requireAuth(c);
+    const outcome = await svc.setInboundSecret(
+      {
+        tenant_id: principal.tenant_id,
+        inbound_id: c.req.valid("param").id,
+        secret: c.req.valid("json").secret,
+        actor: actorOf(principal),
+      },
+      c.get("db"),
+    );
+    switch (outcome.status) {
+      case "set":
+        return c.json(serialize(outcome.row), 200);
+      case "empty":
+        throw new BadRequestError("the signing secret must not be empty");
+      case "not_found":
+        throw new NotFoundError("webhook_inbound");
+    }
   });
 
   app.openapi(deleteRoute, async (c) => {

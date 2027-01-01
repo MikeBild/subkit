@@ -20,7 +20,7 @@ cleanup(){
   fi
 }
 trap cleanup EXIT
-"${compose[@]}" up -d --wait --wait-timeout 360
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 360
 node qa/smoke.mjs bootstrap
 export SUBKIT_API_KEY="$(<"$QA_RUNTIME/key")"; rm "$QA_RUNTIME/key"
 node qa/knowledge-withdrawal/journey.mjs

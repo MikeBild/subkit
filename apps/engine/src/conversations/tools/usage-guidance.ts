@@ -2,6 +2,7 @@ import { getConfig } from "../../config/loader.ts";
 import type { Db } from "../../db/client.ts";
 import { listSchedules } from "../../scheduler/repo.ts";
 import { listInbound } from "../../webhooks/inbound/service.ts";
+import { signingSecretSetup } from "../../webhooks/public/signing-secret.ts";
 import { synthesizeInputSchema } from "../../workflows/input-schema-synth.ts";
 import type { WorkflowDef } from "../../workflows/types.ts";
 
@@ -54,7 +55,7 @@ interface WorkflowUsageParts {
     definition: WorkflowDefinitionLike;
   };
   schedules: Array<{ cron: string; timezone: string; paused: boolean }>;
-  inboundHooks: Array<{ slug: string }>;
+  inboundHooks: Array<{ slug: string; secret_setup?: string }>;
   publicBaseUrl: string | null;
 }
 
@@ -163,6 +164,7 @@ export function buildWorkflowUsageFromParts(p: WorkflowUsageParts): ResourceUsag
       label: "Inbound webhook",
       command: `POST ${publicBaseUrl ?? ""}/v1/hooks/${hook.slug}`,
       ...(publicBaseUrl ? { url: `${publicBaseUrl}/v1/hooks/${hook.slug}` } : {}),
+      ...(hook.secret_setup ? { detail: hook.secret_setup } : {}),
     });
   }
 
@@ -208,7 +210,10 @@ export async function buildWorkflowUsage(
     })),
     inboundHooks: hooks
       .filter((h) => h.workflow_id === workflow.id && h.active)
-      .map((h) => ({ slug: h.slug })),
+      .map((h) => ({
+        slug: h.slug,
+        ...(h.secret_missing ? { secret_setup: signingSecretSetup(h.id) } : {}),
+      })),
     publicBaseUrl: resolvePublicBaseUrl(),
   });
 }

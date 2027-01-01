@@ -265,11 +265,27 @@ export const ASK_REASON_KEYS: Readonly<Record<string, TranslationKey>> = {
   commit_not_requested: "chat.policy.ask.notRequested",
   value_not_given: "chat.policy.ask.content",
   not_started_by_person: "chat.policy.ask.session",
+  no_request: "chat.policy.ask.notRequested",
+  workspace_external_rule: "chat.policy.ask.workspaceRule",
+  workspace_change_rule: "chat.policy.ask.workspaceRule",
 };
 
-export function askReasonKey(reason: string | null): TranslationKey | null {
+export function askReasonKey(
+  reason: string | null,
+  detail: string | null = null,
+): TranslationKey | null {
   if (!reason) return null;
+  if (reason === "always_ask" && detail === "sending") return "chat.policy.ask.sending";
+  if (addedValue(reason, detail)) return "chat.policy.ask.added";
   return ASK_REASON_KEYS[reason] ?? "chat.policy.ask.unclear";
+}
+
+const ADDED =
+  /^adds (?:the (?:link|address|number) |words the person did not write: |(?=[@#"]))(.+)$/su;
+
+export function addedValue(reason: string | null, detail: string | null): string | null {
+  if (reason !== "value_not_given" && reason !== "content_not_given") return null;
+  return detail?.match(ADDED)?.[1] ?? null;
 }
 
 export interface RanWithoutAsking {

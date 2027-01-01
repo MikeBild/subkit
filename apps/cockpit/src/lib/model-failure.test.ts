@@ -71,6 +71,11 @@ describe("model failure cause", () => {
       sentence: "chat.cause.model_unsupported",
       next: "modelFailure.next.otherModel",
     });
+    expect(modelFailureCause("llm_provider_unavailable", "request_refused")).toMatchObject({
+      kind: "provider_refused",
+      sentence: "chat.cause.provider_refused",
+      next: "modelFailure.next.otherModel",
+    });
     expect(modelFailureCause("llm_spend_limit_reached")).toMatchObject({
       kind: "spend_limit_reached",
       next: "modelFailure.next.spendLimit",

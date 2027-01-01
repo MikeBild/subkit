@@ -16,7 +16,7 @@ cleanup() {
   "${compose[@]}" down --volumes --remove-orphans >/dev/null || true
 }
 trap cleanup EXIT
-"${compose[@]}" up --detach --wait --wait-timeout 360
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up --detach --wait --wait-timeout 360
 node qa/cockpit-smoke/fixture.mjs
 export QA_CHROMIUM_EXECUTABLE="${QA_CHROMIUM_EXECUTABLE:?Chromium executable required}"
 node qa/cockpit-smoke/journey.mjs

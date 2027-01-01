@@ -6,6 +6,8 @@ export const ACTION_PHRASES: Readonly<Record<string, Phrase>> = {
   save_task: ["Aufgabe speichern", "Save a task"],
   run_task: ["Aufgabe ausführen", "Run a task"],
   abort_task_run: ["Run einer Aufgabe abbrechen", "Stop a task run"],
+  pause_task: ["Aufgabe pausieren", "Pause a task"],
+  resume_task: ["Aufgabe fortsetzen", "Resume a task"],
   run_workflow: [
     "Workflow ausführen",
     "Run a workflow",
@@ -13,6 +15,7 @@ export const ACTION_PHRASES: Readonly<Record<string, Phrase>> = {
     "Run the workflow “{name}”",
   ],
   rerun_execution: ["Run erneut starten", "Start a run again"],
+  abort_execution: ["Workflow-Run abbrechen", "Stop a workflow run"],
   update_workflow: [
     "Workflow ändern",
     "Change a workflow",

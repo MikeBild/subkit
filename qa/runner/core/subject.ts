@@ -19,6 +19,8 @@ export interface Subject {
   readonly artifactSha256: string;
   readonly assetsDir?: string;
   readonly assetDigests: Readonly<Record<string, string>>;
+  /** The release lists a signed Desktop manifest; a Linux subject carries no Desktop digests. */
+  readonly shipsDesktop?: boolean;
   readonly releaseId?: number;
   readonly publishedAt?: string;
 }
@@ -56,7 +58,9 @@ export function pinFile(subject: Subject): Record<string, unknown> {
     commit: subject.commit,
     release_id: subject.releaseId ?? 0,
     published_at: subject.publishedAt ?? null,
-    desktop: subject.kind === "release" && "subkit-desktop-mac-arm64.dmg" in subject.assetDigests,
+    desktop:
+      subject.kind === "release" &&
+      (subject.shipsDesktop === true || "subkit-desktop-mac-arm64.dmg" in subject.assetDigests),
     clipper: true,
     engine_image: subject.engineImage,
     subject: subject.kind,

@@ -196,6 +196,27 @@ describe("conversations/hardening", () => {
     expect(notices.some((text) => text.includes("Settings → AI & models"))).toBe(true);
   });
 
+  test("an outage that is tried again on its own does not ask the person to send again", async () => {
+    resetMockProvider();
+    await setWorkspaceModel(ctx.tenant_id, "retried-primary", "retried-fallback");
+    getMockProvider().setFailure("retried-primary", "overloaded");
+    getMockProvider().setFailure("retried-fallback", "overloaded");
+    const before = (await providerFailureNotices()).length;
+    await expect(
+      createConversationWithTurn(
+        {
+          tenant_id: ctx.tenant_id,
+          actor_id: ctx.user_id,
+          connector_id: ctx.connector_id,
+          initial_message: "please list users from the api",
+          outage_retried: true,
+        },
+        ctx.testDb.db,
+      ),
+    ).rejects.toMatchObject({ kind: "overloaded" } satisfies Partial<LlmProviderError>);
+    expect(await providerFailureNotices()).toHaveLength(before);
+  });
+
   test("quota-exhausted on the same provider does not waste a fallback attempt", async () => {
     resetMockProvider();
     await setWorkspaceModel(ctx.tenant_id, "quota-primary", "quota-fallback");

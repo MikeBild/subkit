@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -46,6 +46,7 @@ const { KeepAwake } = await import("./keep-awake.ts");
 function host(
   awake: InstanceType<typeof KeepAwake>,
   onAskApp?: (app: { bundle_id: string; name: string | null }) => Promise<boolean>,
+  overrides: Partial<Parameters<typeof createRunnerHost>[0]> = {},
 ) {
   return createRunnerHost({
     ...(onAskApp ? { onAskApp } : {}),
@@ -68,6 +69,7 @@ function host(
     privateKey: () => null,
     onState: () => {},
     now: () => 0,
+    ...overrides,
   });
 }
 
@@ -146,6 +148,33 @@ describe("runner host and the allowance asks", () => {
     await new Promise((next) => setImmediate(next));
     expect(child?.sent).toContainEqual({ type: "app_answer", request_id: "r1", ok: true });
     expect(asked).toEqual([{ bundle_id: "com.example.Shop", name: "Shop" }]);
+    await runner.shutdown();
+  });
+});
+
+describe("runner host with local data that cannot be read", () => {
+  test("Stop still reaches the runner when the stop state cannot be saved", async () => {
+    const stopStatePath = join(mkdtempSync(join(tmpdir(), "runner-host-")), "stop.json");
+    mkdirSync(stopStatePath);
+    const runner = host(new KeepAwake(fakePower()), undefined, { stopStatePath });
+    runner.start();
+    const child = children.at(-1);
+    runner.stop();
+    expect(child?.sent).toContainEqual(expect.objectContaining({ type: "stop" }));
+    await runner.shutdown();
+  });
+
+  test("a vault error answers the signature request instead of leaving it open", async () => {
+    const runner = host(new KeepAwake(fakePower()), undefined, {
+      privateKey: () => {
+        throw new Error("local_keychain_unavailable");
+      },
+    });
+    runner.start();
+    const child = children.at(-1);
+    child?.emit("message", { type: "sign_assertion", request_id: "s1", assertion: "a.b" });
+    await new Promise((next) => setImmediate(next));
+    expect(child?.sent).toContainEqual({ type: "signed", request_id: "s1", signature: null });
     await runner.shutdown();
   });
 });

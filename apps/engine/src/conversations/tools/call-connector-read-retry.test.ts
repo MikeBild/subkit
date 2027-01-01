@@ -64,16 +64,18 @@ describe("which calls count as reads", () => {
 describe("how long to wait", () => {
   const now = Date.parse("2026-12-15T10:00:00Z");
 
-  test.each([200, 201, 204, 400, 401, 403, 404, 409, 500, 502, 504])(
+  test.each([200, 201, 204, 400, 401, 403, 404, 409, 500, 501])(
     "status %p is returned as is",
     (status) => {
       expect(readRetryDelayMs(status, { "retry-after": "1" }, now)).toBeNull();
     },
   );
 
-  test("429 and 503 without Retry-After wait the default", () => {
+  test("a temporary refusal without Retry-After waits the default", () => {
     expect(readRetryDelayMs(429, {}, now)).toBe(READ_RETRY_DEFAULT_WAIT_MS);
     expect(readRetryDelayMs(503, {}, now)).toBe(READ_RETRY_DEFAULT_WAIT_MS);
+    expect(readRetryDelayMs(502, {}, now)).toBe(READ_RETRY_DEFAULT_WAIT_MS);
+    expect(readRetryDelayMs(504, {}, now)).toBe(READ_RETRY_DEFAULT_WAIT_MS);
   });
 
   test("Retry-After in seconds is honoured, in any header case", () => {
@@ -138,7 +140,7 @@ describe("sending a read once more", () => {
     expect(retried).toBeNull();
   });
 
-  test.each([200, 404, 500, 502])("status %p is not retried", async (status) => {
+  test.each([200, 404, 500])("status %p is not retried", async (status) => {
     const upstream = service({ status, headers: {} }, ok);
     await withReadRetry(upstream.send, { retryable: true, wait: instant });
     expect(upstream.calls).toBe(1);
@@ -172,14 +174,50 @@ describe("sending a read once more", () => {
     expect(waits).toEqual([1000]);
   });
 
-  test("a thrown error is not retried", async () => {
+  test.each([502, 504])("a read answered with %p is sent once more", async (status) => {
+    const upstream = service({ status, headers: {} }, ok);
+    const { result } = await withReadRetry(upstream.send, { retryable: true, wait: instant });
+    expect(upstream.calls).toBe(2);
+    expect(result.status).toBe(200);
+  });
+
+  test("a dropped connection is retried once for a read and never for a write", async () => {
+    const sender = (drops: number) => {
+      const state = { calls: 0 };
+      const send = async (): Promise<Reply> => {
+        state.calls += 1;
+        if (state.calls <= drops)
+          throw new Error("request failed", {
+            cause: Object.assign(new Error("read"), { code: "ECONNRESET" }),
+          });
+        return ok;
+      };
+      return { state, send };
+    };
+    const read = sender(1);
+    const { result, retried } = await withReadRetry(read.send, { retryable: true, wait: instant });
+    expect(result.status).toBe(200);
+    expect(retried?.status).toBe(0);
+    const down = sender(9);
+    await expect(withReadRetry(down.send, { retryable: true, wait: instant })).rejects.toThrow(
+      "request failed",
+    );
+    expect(down.state.calls).toBe(2);
+    const write = sender(1);
+    await expect(withReadRetry(write.send, { retryable: false, wait: instant })).rejects.toThrow(
+      "request failed",
+    );
+    expect(write.state.calls).toBe(1);
+  });
+
+  test("another thrown error is not retried", async () => {
     let calls = 0;
     const send = async (): Promise<Reply> => {
       calls += 1;
-      throw new Error("connection reset");
+      throw new Error("address not allowed");
     };
     await expect(withReadRetry(send, { retryable: true, wait: instant })).rejects.toThrow(
-      "connection reset",
+      "address not allowed",
     );
     expect(calls).toBe(1);
   });

@@ -209,6 +209,7 @@ export const AuditAction = {
   SUBSCRIPTION_DELETED: "subscription.deleted",
 
   WEBHOOK_INBOUND_CREATED: "webhook.inbound.created",
+  WEBHOOK_INBOUND_SECRET_SET: "webhook.inbound.secret_set",
   WEBHOOK_INBOUND_DELETED: "webhook.inbound.deleted",
   WEBHOOK_INBOUND_RECEIVED: "webhook.inbound.received",
   WEBHOOK_INBOUND_DENIED: "webhook.inbound.denied",

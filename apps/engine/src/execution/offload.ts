@@ -14,6 +14,7 @@ import {
   retainHostedObject,
 } from "../storage/hosted-objects.ts";
 import { getObjectStore } from "../storage/object-store.ts";
+import { storableJson } from "../utils/index.ts";
 import { STEP_RESULT_DB_BYTES, STEP_RESULT_PREVIEW_BYTES } from "./timeouts.ts";
 
 interface OffloadResult {
@@ -267,7 +268,7 @@ export async function maybeOffload(
 ): Promise<OffloadResult> {
   if (params.execution_privacy === "sensitive")
     return { storage_uri: null, preview: null, size_bytes: 0, sha256: "" };
-  const serialized = JSON.stringify(params.result) ?? "null";
+  const serialized = JSON.stringify(storableJson(params.result)) ?? "null";
   const size = Buffer.byteLength(serialized, "utf8");
   const sha256 = createHash("sha256").update(serialized, "utf8").digest("hex");
   if (size <= STEP_RESULT_DB_BYTES) {

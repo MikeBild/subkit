@@ -19,6 +19,14 @@ export const LOCAL_CONFIRMATION_PROMPT = {
   device: LocalConfirmationSchema.optional().describe(
     "The device, capability, redacted target and deadline of a local step that asks (kind local_confirmation).",
   ),
+  ask_reason: z
+    .string()
+    .optional()
+    .describe("Why the local step asks instead of running, as a stable code."),
+  ask_detail: z
+    .string()
+    .optional()
+    .describe("What exactly the reason refers to, for example the class that always asks."),
   payment_id: z
     .uuid()
     .optional()

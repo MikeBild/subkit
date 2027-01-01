@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-28
+Next free ID: UI-29
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -112,5 +112,9 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14516 | Automate 4 cockpit journeys | Spec ready | features/QA-14516-automate-4-cockpit-journeys |
 | QA-14517 | Automate 2 cockpit journeys | Spec ready | features/QA-14517-automate-2-cockpit-journeys |
 | QA-14519 | Automate 1 http journeys | Spec ready | features/QA-14519-automate-1-http-journeys |
+| PROJ-13 | Set the signing secret of a webhook that a workflow trigger created | Spec ready | features/PROJ-13-set-the-signing-secret-of-a-webhook-that-a-workf |
+| UI-28 | Automate 1 cli journeys | Spec ready | features/UI-28-automate-1-cli-journeys |
 | QA-14518 | Automate 4 http journeys | Spec ready | features/QA-14518-automate-4-http-journeys |
 | QA-14520 | Automate 4 cli journeys | Spec ready | features/QA-14520-automate-4-cli-journeys |
+| QA-14521 | Prove that nothing runs or writes before the final-run confirmation | Spec ready | features/QA-14521-prove-that-nothing-runs-or-writes-before-the-fin |
+| PROJ-14 | Stop a workflow run and pause or resume a task from the chat and over MCP | Spec ready | features/PROJ-14-stop-a-workflow-run-and-pause-or-resume-a-task-f |

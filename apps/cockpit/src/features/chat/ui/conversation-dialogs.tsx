@@ -19,13 +19,7 @@ import {
   visibilityReducer,
 } from "../model/visibility";
 
-export function useConversationDialogs({
-  activeId,
-  startNew,
-}: {
-  activeId: string | null;
-  startNew: () => void;
-}) {
+export function useConversationDialogs({ onDeleted }: { onDeleted: (id: string) => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
@@ -66,7 +60,7 @@ export function useConversationDialogs({
     mutationFn: (target: Conversation) => deleteConversation(target.id),
     onSuccess: async (_result, target) => {
       setDeleteTarget(null);
-      if (activeId === target.id) startNew();
+      onDeleted(target.id);
       queryClient.removeQueries({ queryKey: ["conversation", target.id] });
       toast.success(t("chat.deleted", { title: target.title || t("chat.untitled") }));
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });

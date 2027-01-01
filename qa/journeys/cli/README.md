@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 141 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 142 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -30,8 +30,8 @@
 | [cli-download-uses-original-unicode-filename-by-default](cli-download-uses-original-unicode-filename-by-default.md) | Download under the original Unicode filename without an output override | automated |
 | [cli-execution-window-partitions-offset-boundary](cli-execution-window-partitions-offset-boundary.md) | Partition workflow history at an exact start instant in offset time | automated |
 | [cli-expiring-key-recover-scheduled-caller](cli-expiring-key-recover-scheduled-caller.md) | Recover a reporting caller after automatic API-key expiry | automated |
-| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | known failing |
-| [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | known failing |
+| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | automated |
+| [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | automated |
 | [cli-issue-least-privilege-key-once](cli-issue-least-privilege-key-once.md) | Issue a read-only inventory key without recoverable plaintext | automated |
 | [cli-knowledge-restore-bundle](cli-knowledge-restore-bundle.md) | Recover the original content from a previous knowledge bundle version | automated |
 | [cli-knowledge-source-lifecycle](cli-knowledge-source-lifecycle.md) | Create, rename and retire a knowledge source while preserving its identity | automated |
@@ -147,7 +147,7 @@
 | [member-notification-cli-machine-readable](member-notification-cli-machine-readable.md) | Posteingang maschinenlesbar abrufen und quittieren | automated |
 | [on-call-replay-selected-failed-outbound-delivery](on-call-replay-selected-failed-outbound-delivery.md) | Replay a selected failed outbound delivery | automated |
 | [operator-doctor-identifies-database-behind-live-engine-as-not-ready](operator-doctor-identifies-database-behind-live-engine-as-not-ready.md) | Diagnose the database while the Engine remains live | automated |
-| [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | spec only |
+| [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | automated |
 | [operator-live-log-follows-explicit-start-time](operator-live-log-follows-explicit-start-time.md) | Honor the explicit start time when following diagnostics | spec only |
 | [operator-maintenance-stop-finishes-gracefully-and-reopens-result](operator-maintenance-stop-finishes-gracefully-and-reopens-result.md) | Stop the Engine gracefully and reopen the original file | spec only |
 | [operator-persist-upload-in-configured-filesystem-root](operator-persist-upload-in-configured-filesystem-root.md) | Reopen an uploaded file stored under the configured filesystem root | spec only |

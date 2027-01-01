@@ -15,7 +15,6 @@ const ids = [
   "cli-expiring-key-recover-scheduled-caller",
   "cli-download-uses-original-unicode-filename-by-default",
 ];
-const knownFailing = "cli-file-inventory-recovers-at-maximum-page-size";
 
 test("AC-1..AC-4: the catalog registers all four journeys in one receipt suite", () => {
   const typed = catalog as Catalog;
@@ -25,11 +24,10 @@ test("AC-1..AC-4: the catalog registers all four journeys in one receipt suite",
   expect(registered?.subjects).toContain("main");
   for (const id of ids) {
     const journey = typed.journeys.find((row) => row.id === id);
-    expect(journey?.status).toBe(id === knownFailing ? "known-failing" : "automated");
+    expect(journey?.status).toBe("automated");
     expect(journey?.suite).toBe(suite);
+    expect(journey?.reason).toBeUndefined();
   }
-  // The observed product defect stays in the catalog with its reason.
-  expect(typed.journeys.find((row) => row.id === knownFailing)?.reason).toMatch(/next_cursor/);
 });
 
 test("AC-5: nightly and targeted main plans reach every boundary case", () => {

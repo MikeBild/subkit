@@ -25,7 +25,9 @@ services:
   object-store-init:
     environment: *proxy
   engine:
-    environment: *proxy
+    environment:
+      <<: *proxy
+      SUBKIT_ALLOW_MOCK: "1"
   receiver-a:
     <<: *receiver
     environment:

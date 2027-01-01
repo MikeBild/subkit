@@ -6,7 +6,7 @@ import {
   waitingFor,
 } from "../shared/note-outbox.ts";
 import type { IntakeNote } from "../shared/quick-capture-model.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { JsonFile } from "./store.ts";
 
 export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly error: unknown };
 
@@ -68,10 +68,14 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
 export class NoteOutboxFile implements NoteOutbox {
   private current: Outbox = EMPTY_OUTBOX;
 
-  constructor(private readonly path: string) {}
+  private readonly file: JsonFile;
+
+  constructor(path: string) {
+    this.file = new JsonFile(path, Array.isArray);
+  }
 
   load(): void {
-    this.current = parseOutbox(readJson(this.path));
+    this.current = parseOutbox(this.file.read());
   }
 
   get entries(): Outbox {
@@ -82,7 +86,7 @@ export class NoteOutboxFile implements NoteOutbox {
     const next = change(this.current);
     if (next === this.current) return { ok: true };
     try {
-      writeJsonAtomic(this.path, next);
+      this.file.write(next);
     } catch (error) {
       return { ok: false, error };
     }

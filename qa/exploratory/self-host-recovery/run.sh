@@ -117,7 +117,7 @@ else
     printf 'SUBKIT_IMAGE=%s\nSUBKIT_HOST_PORT=%s\nSUBKIT_DB_PORT=%s\nBIND_ADDRESS=127.0.0.1\n' "$image" "$src_port" "$src_db"
     for key in MASTER_KEY SUBKIT_DB_PASSWORD SUBKIT_BOOTSTRAP_KEY; do printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"; done
   } > "$runtime/source/.env"
-  src up -d --wait --wait-timeout 360 > "$runtime/source-start.log" 2>&1
+  SUBKIT_ALLOW_MOCK=1 src up -d --wait --wait-timeout 360 > "$runtime/source-start.log" 2>&1
   if [[ "$linked" == 1 ]]; then
     docker network inspect --format '{{.Internal}}' "$(docker network ls -q --filter "label=com.docker.compose.project=$src_project")" |
       grep -x true >"$runtime/evidence/source-network-internal.txt"
@@ -174,7 +174,7 @@ if [[ "$linked" == 1 ]]; then
   rm -rf "$runtime/incomplete"
   printf 'missing_object_archive_rejected_by_checksum=true\n' >"$runtime/evidence/incomplete-check.txt"
 fi
-src up -d --wait --wait-timeout 200 > "$runtime/source-restart.log" 2>&1
+SUBKIT_ALLOW_MOCK=1 src up -d --wait --wait-timeout 200 > "$runtime/source-restart.log" 2>&1
 fi
 QA_BASE="http://127.0.0.1:$src_port" node "$journey" after-backup
 
@@ -194,7 +194,7 @@ printf 'pg_restore_exit=0\n' >> "$runtime/evidence/restore-checks.txt"
 
 if [[ "$linked" != 1 ]]; then
 # Exercise the documented prerequisite against the restored copy only.
-MASTER_KEY= dst up -d --no-deps engine >> "$runtime/restore.log" 2>&1
+SUBKIT_ALLOW_MOCK=1 MASTER_KEY= dst up -d --no-deps engine >> "$runtime/restore.log" 2>&1
 for i in $(seq 1 20); do
   if dst logs --no-color --no-log-prefix engine 2>/dev/null | grep -F 'MASTER_KEY or MASTER_KEY_FILE is required' > "$runtime/evidence/missing-key.txt"; then break; fi
   sleep 1
@@ -210,7 +210,7 @@ cp "$runtime/evidence/source-final.json" "$runtime/evidence/source-after-key-fai
 
 fi
 
-dst up -d --wait --wait-timeout 240 >> "$runtime/restore.log" 2>&1
+SUBKIT_ALLOW_MOCK=1 dst up -d --wait --wait-timeout 240 >> "$runtime/restore.log" 2>&1
 target_engine=$(dst ps -q engine)
 docker inspect --format '{{.Config.Image}} {{.Image}}' "$target_engine" > "$runtime/evidence/target-image.txt"
 docker exec "$target_engine" sha256sum /usr/local/bin/engine.bin >> "$runtime/evidence/target-image.txt"

@@ -27169,7 +27169,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description Created */
@@ -27178,7 +27178,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description bad_input */
@@ -27285,7 +27285,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["File"];
+                        "application/json": components["schemas"]["UploadedFile"];
                     };
                 };
                 /** @description not_found */
@@ -29624,6 +29624,78 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/inbound/{id}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the signing secret of an inbound webhook binding
+         * @description Replaces the stored signing secret at once: the next delivery must be signed with the new one, a delivery signed with the previous one is refused with 401. The address, the event filter and held deliveries stay as they are. Requires `inbound_hook:write`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetWebhookInboundSecretBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WebhookInbound"];
+                    };
+                };
+                /** @description The secret is empty or missing; the stored secret is unchanged */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The caller lacks `inbound_hook:write` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -37006,12 +37078,16 @@ export interface components {
             };
             /** @description The workflow's inbound hooks. Present — possibly empty — only when `visibility.hooks` is true. */
             hooks?: {
+                /** Format: uuid */
+                id: string;
                 slug: string;
                 path: string;
                 url: string | null;
                 verifier: string;
                 signed: boolean;
                 signing_headers: string[];
+                /** @description True while a hook that checks signatures still has the random secret it was created with: nobody knows it, so every signed delivery is refused with 401. Set the sender's secret with `PUT /v1/webhooks/inbound/{id}/secret`. False when the secret was set, when the hook accepts unsigned calls, and when the engine cannot tell. */
+                secret_missing: boolean;
                 hmac: {
                     /** @enum {string} */
                     algorithm: "sha256";
@@ -45352,6 +45428,10 @@ export interface components {
                             command_id: string | null;
                             binding_hash: string | null;
                         };
+                        /** @description Why the local step asks instead of running, as a stable code. */
+                        ask_reason?: string;
+                        /** @description What exactly the reason refers to, for example the class that always asks. */
+                        ask_detail?: string;
                         /**
                          * Format: uuid
                          * @description Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing.
@@ -46115,6 +46195,10 @@ export interface components {
             conversation_id: string;
             /** @description Staged attachments to take; all staged ones when left out. */
             ids?: string[];
+        };
+        UploadedFile: components["schemas"]["File"] & {
+            /** @description True when a file with this content already existed: the transferred bytes were verified and discarded, and this is the existing file. A separate upload id is gone. False when the upload became a new file. */
+            dedup?: boolean;
         };
         File: {
             id: components["schemas"]["FileId"];
@@ -47261,6 +47345,8 @@ export interface components {
             active: boolean;
             /** @enum {string} */
             origin: "crud" | "trigger";
+            /** @description True while a hook that checks signatures still has the random secret it was created with: nobody knows it, so every signed delivery is refused with 401. Set the sender's secret with `PUT /v1/webhooks/inbound/{id}/secret`. False when the secret was set, when the hook accepts unsigned calls, and when the engine cannot tell. */
+            secret_missing: boolean;
             created_at: string;
             updated_at: string;
         };
@@ -47275,6 +47361,10 @@ export interface components {
                 [key: string]: unknown;
             };
             active?: boolean;
+        };
+        SetWebhookInboundSecretBody: {
+            /** @description The signing secret of the sender, stored encrypted exactly as sent. Write-only: no response, log line or audit entry contains it. */
+            secret: string;
         };
         RequestHookListResponse: {
             items: components["schemas"]["RequestHook"][];

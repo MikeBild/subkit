@@ -31,7 +31,7 @@ import type { ExpiredRequest } from "../model/expired-request";
 import { actionFacts } from "../model/policy";
 import { DecisionFailureNotice } from "./decision-failure-notice";
 import { ChatExpiredRequestCard } from "./expired-request-card";
-import { ApprovalBinding } from "./policy";
+import { ApprovalBinding, AskReason } from "./policy";
 
 export function ChatApprovalCard({
   approval,
@@ -258,6 +258,9 @@ export function ChatApprovalCard({
             )}
           </p>
         )}
+        {approval.deviceAsk && !expired ? (
+          <AskReason {...approval.deviceAsk} testId={testId} />
+        ) : null}
         {binding ? <ApprovalBinding binding={binding} testId={testId} /> : null}
         {changes.length > 0 ? (
           <ChangeReview

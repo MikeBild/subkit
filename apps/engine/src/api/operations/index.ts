@@ -166,13 +166,21 @@ export interface HttpBinding<I, R> {
   toBody(result: R, scope: OperationScope): unknown;
 }
 
+export interface ToolDenial {
+  readonly denied_code?: string;
+  readonly denyResult?: (permission: string, reason: string) => ToolResult;
+}
+
 export interface ToolBinding<I, R> {
   readonly name: string;
   readonly description: string;
   readonly input: z.ZodTypeAny;
   readonly gate: "enforced" | "deferred";
   readonly strict?: boolean;
-  readonly permission?: { readonly resourceType: string; readonly resourceIdArg?: string };
+  readonly permission?: {
+    readonly resourceType: string;
+    readonly resourceIdArg?: string;
+  } & ToolDenial;
   readonly resourceType?: string;
   readonly resolveResourceId?: (
     ctx: ToolContext,
@@ -182,6 +190,7 @@ export interface ToolBinding<I, R> {
   readonly important_notes?: readonly string[];
   readonly requires_draft?: boolean;
   precheck?: ConversationTool["precheck"];
+  requestSource?(ctx: ToolContext): RequestSource;
   toInput(args: unknown, ctx: ToolContext): I | Promise<I>;
   guard?(input: I, ctx: ToolContext): Promise<ToolResult | null>;
   prepare?(input: I, ctx: ToolContext): Promise<unknown>;

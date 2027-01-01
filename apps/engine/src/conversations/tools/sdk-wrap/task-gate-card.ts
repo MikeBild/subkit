@@ -1,12 +1,20 @@
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import type { Executor } from "../../../db/client.ts";
-import { abortTaskRunCard, runTaskCard, saveTaskCard } from "../../task-tool-cards.ts";
+import {
+  abortTaskRunCard,
+  pauseTaskCard,
+  resumeTaskCard,
+  runTaskCard,
+  saveTaskCard,
+} from "../../task-tool-cards.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CARDS = {
   run_task: runTaskCard,
   abort_task_run: abortTaskRunCard,
+  pause_task: pauseTaskCard,
+  resume_task: resumeTaskCard,
   save_task: saveTaskCard,
 } as const;
 

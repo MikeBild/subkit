@@ -28,6 +28,7 @@ export interface DeviceStepRecord {
   readonly attempt?: string;
   readonly stalled?: boolean;
   readonly declined?: boolean;
+  readonly completed?: boolean;
 }
 
 const LOOKING: ReadonlySet<string> = new Set([
@@ -179,6 +180,18 @@ export function filledBy(
   return values.filter((value) => value.length > 0).map((value) => ({ field, value }));
 }
 
+export function filledValues(steps: readonly DeviceStepRecord[]): FilledValue[] {
+  const settled = steps.findIndex(
+    (step) =>
+      step.completed === true || (step.tool.endsWith("_handover") && step.declined !== true),
+  );
+  return steps.flatMap((step, index) =>
+    settled !== -1 && index >= settled
+      ? (step.filled ?? []).map((entry) => ({ ...entry, settled: true }))
+      : (step.filled ?? []),
+  );
+}
+
 export function stepRecord(
   p: {
     readonly tool: string;
@@ -187,6 +200,7 @@ export function stepRecord(
     readonly step_signature?: string | null;
     readonly attempt?: string;
     readonly stalled?: boolean;
+    readonly completed?: boolean;
   },
   output: unknown,
   call_id: string,
@@ -204,6 +218,7 @@ export function stepRecord(
     refs: null,
     filled: p.filled,
     ...(p.step_signature ? { signature: p.step_signature, uncertain } : {}),
+    ...(p.step_signature && p.completed === true && !uncertain ? { completed: true } : {}),
     ...(p.attempt ? { attempt: p.attempt, stalled: p.stalled === true } : {}),
   };
   if (

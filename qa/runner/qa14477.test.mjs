@@ -11,7 +11,7 @@ const digest = (content) => createHash("sha256").update(content).digest("hex");
 
 for (const [index, id] of ids.entries()) {
   test(`AC-${index + 1}/AC-4: ${id} is automated in the launcher suite that --only selects`, () => {
-    expect(journey(id)?.status).toBe(index === 0 ? "known-failing" : "automated");
+    expect(journey(id)?.status).toBe("automated");
     expect(journey(id).suite).toBe(suiteName);
     expect(journey(id).criteria).toEqual([expected[index]]);
     expect(journey(id).expected).toBe(expected[index]);
@@ -35,9 +35,11 @@ test("AC-1..AC-3: the launcher suite runs local.sh and lists exactly the three j
   expect(suite.cleanupReceipt).toBe(true);
 });
 
-test("AC-1: the forced retransmission stays as known-failing with its observed defect", () => {
-  expect(journey(ids[0]).reason).toContain("--no-dedup");
-  expect(journey(ids[0]).reason).toContain("finalize");
+test("AC-1: the forced retransmission expects the existing file, not a second record (#1774)", () => {
+  expect(journey(ids[0]).criteria).toEqual([
+    "Uploading a previously delivered file again with --no-dedup transfers its bytes anew, answers with the existing file and says that the content already existed; the inventory still holds exactly one active file with that content, unchanged and downloadable with the same SHA-256.",
+  ]);
+  expect(journey(ids[0]).reason).toBeUndefined();
 });
 
 test("AC-3: the approved English criterion replaces the German one", () => {
@@ -66,25 +68,31 @@ function engine(faults = {}) {
   function upload(path, flags) {
     const bytes = disk.get(path);
     const sha256 = digest(bytes);
+    const asJson = flags.includes("--json");
     const dedup = !flags.includes("--no-dedup") || faults.noDedupIgnored;
     const existing = [...files.values()].find((row) => row.sha256 === sha256);
-    if (dedup && existing) return run(json(existing), [{ method: "POST", path: "/v1/files/batch-create", status: 201 }]);
+    const batch = { method: "POST", path: "/v1/files/batch-create", status: 201 };
+    const answer = (row, marker, made) => {
+      const { bytes: _, ...view } = row;
+      const text = marker ? `already existed  ${row.id}  delivery.bin\n` : `uploaded  ${row.id}  delivery.bin\n`;
+      return run(asJson ? json({ ...view, ...(marker === undefined ? {} : { dedup: marker }) }) : text, made);
+    };
+    if (dedup && existing) return answer(existing, undefined, [batch]);
     const id = next("fid");
-    if (faults.foldAtFinalize && existing) {
-      // The bytes reach a new upload, which finalize drops in favour of the existing record.
-      const { bytes: _, ...view } = existing;
-      return run(json(view), [
-        { method: "POST", path: "/v1/files/batch-create", status: 201 },
-        { method: "PUT", path: `/v1/files/${id}/upload`, status: 200 },
-        { method: "POST", path: `/v1/files/${id}/finalize`, status: 200 },
-      ]);
+    const sent = [
+      batch,
+      ...(faults.noBytesSent ? [] : [{ method: "PUT", path: `/v1/files/${id}/upload`, status: 200 }]),
+      { method: "POST", path: `/v1/files/${id}/finalize`, status: 200 },
+    ];
+    const row = { id, status: "ready", filename: "delivery.bin", version: 1, size_bytes: bytes.length, sha256, bytes };
+    if (existing && !faults.secondRecord) {
+      if (faults.slotLeftBehind) files.set(id, { ...row, status: "pending", sha256: null });
+      if (faults.earlierChanged) existing.version += 1;
+      if (faults.slotReported) return answer({ ...existing, id }, true, sent);
+      return answer(existing, faults.unmarked || (faults.unmarkedText && !asJson) ? undefined : true, sent);
     }
-    const row = { id, status: "ready", size_bytes: bytes.length, sha256, bytes };
     files.set(id, row);
-    const sent = faults.noBytesSent ? [] : [{ method: "PUT", path: `/v1/files/${id}/upload`, status: 200 }];
-    return run(json({ id, status: row.status, size_bytes: row.size_bytes, sha256 }), [
-      { method: "POST", path: "/v1/files/batch-create", status: 201 }, ...sent,
-    ]);
+    return answer(row, false, sent);
   }
 
   function importBundle(folder, slug) {
@@ -206,47 +214,45 @@ const verdict = async (index, faults) => judge(index, await exercise(index, engi
 
 // ---- AC-1: force a fresh transfer ----
 
-test("AC-1: a forced upload that sends the bytes again as a new identical record passes", async () => {
+test("AC-1: a forced upload that sends the bytes again and names the existing file passes", async () => {
   const { calls, ports } = engine();
   const row = judge(0, await exercise(0, ports));
   expect(row.status, row.actual).toBe("passed");
-  const uploads = calls.filter((call) => call.channel === "cli").map((call) => call.args.slice(-1)[0]);
-  expect(uploads).toEqual(["--json", "--json", "--no-dedup"]);
-  expect(row.observation.repeated.file.id).toBe(row.observation.first.file.id);
-  expect(row.observation.local.size).toBeGreaterThan(5 * 1024 * 1024);
+  const uploads = calls.filter((call) => call.channel === "cli").map((call) => call.args.slice(3));
+  expect(uploads).toEqual([["--json"], ["--json"], ["--json", "--no-dedup"], ["--no-dedup"]]);
+  const { first, repeated, forced, slots, reread, local } = row.observation;
+  expect(repeated.file.id).toBe(first.file.id);
+  expect(forced.file).toMatchObject({ id: first.file.id, dedup: true });
+  expect(slots).toHaveLength(2);
+  for (const slot of slots) expect(reread[slot]).toEqual({ status: 404, code: "not_found" });
+  expect(local.size).toBeGreaterThan(5 * 1024 * 1024);
   // Every readback runs as the separately invited reader.
   expect(calls.filter((call) => call.channel === "http").every((call) => call.as === "reader")).toBe(true);
 });
 
-test("AC-1: --no-dedup that answers the earlier record fails", async () => {
-  const row = await verdict(0, { noDedupIgnored: true });
-  expect(row.status).toBe("failed");
-  expect(row.actual).toContain("--no-dedup answered the earlier record");
-});
-
-test("AC-1: a forced upload whose bytes finalize folds into the earlier record fails and names the dropped upload", async () => {
-  const row = await verdict(0, { foldAtFinalize: true });
-  expect(row.status).toBe("failed");
-  expect(row.actual).toContain("the existing file was reused");
-  expect(row.actual).toContain(`its bytes went to the new upload ${row.observation.slot}`);
-  expect(row.observation.reread[row.observation.slot]).toEqual({ status: 404, code: "not_found" });
-});
-
-test("AC-1: a new record without a byte transfer fails", async () => {
-  const row = await verdict(0, { noBytesSent: true });
-  expect(row.status).toBe("failed");
-  expect(row.actual).toContain("sent its bytes 0 times");
-});
-
-test("AC-1: a new record whose download differs from the delivered file fails", async () => {
-  expect((await verdict(0, { corruptDownload: true })).status).toBe("failed");
-});
+for (const [fault, finding] of [
+  ["noDedupIgnored", "sent its bytes 0 times"],
+  ["noBytesSent", "sent its bytes 0 times"],
+  ["unmarked", "the JSON answer does not say that the content already existed"],
+  ["unmarkedText", "the text answer does not name"],
+  ["secondRecord", "instead of the existing file"],
+  ["secondRecord", "instead of only"],
+  ["slotReported", "instead of the existing file"],
+  ["slotLeftBehind", "the temporary upload"],
+  ["earlierChanged", "the existing file changed"],
+  ["corruptDownload", "the answered file downloads as"],
+])
+  test(`AC-1: ${fault} fails with "${finding}"`, async () => {
+    const row = await verdict(0, { [fault]: true });
+    expect(row.status).toBe("failed");
+    expect(row.actual).toContain(finding);
+  });
 
 test("AC-1: a failing CLI upload fails with its exit code", () => {
   const row = judge(0, {
     local: { size: 1, sha256: "a" }, first: { exit: 1, stderr: "refused", calls: [], file: null },
     repeated: { exit: 1, calls: [], file: null }, forced: { exit: 1, calls: [], file: null },
-    reread: {}, forcedBytes: null, inventory: [],
+    forcedText: { exit: 1, calls: [], stdout: "" }, before: null, slots: [], reread: {}, forcedBytes: null, inventory: [],
   });
   expect(row).toMatchObject({ status: "failed" });
   expect(row.actual).toContain("exit 1");

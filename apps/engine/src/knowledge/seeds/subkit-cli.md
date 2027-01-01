@@ -4,7 +4,7 @@ name: subkit Platform Reference — subkit CLI
 description: Exhaustive reference for the subkit command-line client — every top-level command, headless mode, profiles, the subkit mcp stdio proxy, settings, bootstrap flows, and the coding-agent integration commands (agent, learnings, skills sync).
 tags: [sk-platform-reference, cli, subkit-cli, headless, profiles, mcp, settings, bootstrap]
 scope: global
-version: 5
+version: 6
 ---
 
 # subkit CLI Overview
@@ -187,7 +187,7 @@ Conversation sessions are cached locally in `~/.subkit/sessions/` so `-c`/`-r` a
 - `subkit knowledge-sources` (`knowledge:read`) — `analyze`, `create`, `delete`, `get`, `list`, `patch`, `search`.
 - `subkit skills` (`skill:read`) — `activate`, `archive`, `create`, `delete`, `edit`, `get`, `history`, `list`, `patch`, `restore`.
 - `subkit discovery` (`discovery:read`) — `approve`, `artifacts`, `create`, `get`, `list`, `reject`.
-- `subkit hooks` (`inbound_hook:read`) — inbound webhook bindings: `create`, `delete`, `get`, `list`.
+- `subkit hooks` (`inbound_hook:read`) — inbound webhook bindings: `create`, `delete`, `get`, `list`, `set-secret` (sets the signing secret from a file or stdin; needs `inbound_hook:write`).
 - `subkit subscriptions` (`subscription:read`) — event subscriptions: `create`, `delete`, `deliveries`, `get`, `list`, `patch`, `replay`.
 - `subkit events` (`audit:read`) — audit events: `get`, `list`.
 - `subkit notifications` (`notification:read`) — `channels`, `deliveries`, `inbox`, `rules`.
@@ -198,7 +198,7 @@ Conversation sessions are cached locally in `~/.subkit/sessions/` so `-c`/`-r` a
 - `subkit self-healing` (`workflow:write`, admin) — trigger and review proactive drift scans: `list`, `scan`, `show`.
 - `subkit patch-candidates` (`workflow:read`) — manage workflow patch candidates: `approve`, `get`, `list`, `reject`.
 - `subkit skill-candidates` (`skill:read`) — manage skill proposals the engine detected from recurring patterns: `approve`, `get`, `list`, `reject`. Session learnings are not candidates; they are collected in Intake (`subkit intake list`).
-- `subkit review` (`workflow:read`) — aggregated approval digest: pending patch candidates, proposed skill candidates, and recent failed executions.
+- `subkit review` (`workflow:read`) — everything that needs your attention: the open Inbox items of `GET /v1/attention` (without snoozed ones), pending patch candidates, proposed skill candidates, and recent failed executions, each with its next step as a command or a Cockpit link. A source that cannot be read is named, and the command exits with 1 instead of reporting an empty Inbox.
 
 # Coding-Agent Integration: subkit agent, subkit intake, subkit skills sync
 

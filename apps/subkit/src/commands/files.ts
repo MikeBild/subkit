@@ -8,8 +8,8 @@ import {
   type EngineClient,
   FILE_LINK_RESOURCE_TYPES,
   type FileLinkResourceType,
-  type FileWire,
   MAX_INLINE_BYTES,
+  type UploadedFileWire,
 } from "../engine-client.ts";
 import {
   catalogMetadataArgs,
@@ -79,7 +79,7 @@ export async function uploadPath(
     json?: boolean;
     onProgress?: (ev: UploadProgressEvent) => void;
   } = {},
-): Promise<FileWire> {
+): Promise<UploadedFileWire> {
   const filePath = sanitizePathInput(rawFilePath);
   const read = readRegularFile(filePath);
   if (read.kind === "missing") {
@@ -98,7 +98,10 @@ export async function uploadPath(
 
   if (bytes.byteLength <= MAX_INLINE_BYTES) {
     const content_base64 = bytes.toString("base64");
-    return await client.uploadInline({ filename, content_type, content_base64 });
+    const uploaded = await client.uploadInline({ filename, content_type, content_base64 });
+    if (opts.dedup === false) return uploaded;
+    const { dedup: _reused, ...file } = uploaded;
+    return file;
   }
 
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -223,6 +226,13 @@ const getCommand = defineCommand({
   },
 });
 
+function uploadedLine(row: UploadedFileWire): string {
+  const file = `${row.id}  ${row.filename}  (${humanBytes(row.size_bytes)})`;
+  return row.dedup
+    ? `${pc.yellow("already existed")}  ${file}  bytes transferred and verified; this is the existing file, no new one was created\n`
+    : `${pc.green("uploaded")}  ${file}\n`;
+}
+
 export async function runFileUpload(
   client: EngineClient,
   uploadArgs: {
@@ -235,7 +245,7 @@ export async function runFileUpload(
     quiet: boolean;
     json: boolean;
   },
-): Promise<FileWire> {
+): Promise<UploadedFileWire> {
   const linkRef = uploadArgs.linkTo ? parseResourceRef(uploadArgs.linkTo) : undefined;
   const row = await uploadPath(client, uploadArgs.path, {
     quiet: uploadArgs.quiet,
@@ -263,8 +273,10 @@ const uploadCommand = defineCommand({
     "content-type": { type: "string", description: "Override detected MIME type" },
     dedup: {
       type: "boolean",
-      description: "Reuse an existing file with the same sha256; --no-dedup forces an upload",
-      negativeDescription: "Skip the sha256 dedup probe (forces an upload)",
+      description:
+        "Reuse an existing file with the same sha256 without sending the bytes; --no-dedup forces the transfer, not a second file: known content is verified and answered with the existing file (JSON: dedup true)",
+      negativeDescription:
+        "Skip the sha256 dedup probe and transfer the bytes again; known content still answers the existing file",
       default: true,
     },
     "link-to": {
@@ -297,11 +309,7 @@ const uploadCommand = defineCommand({
           printJson(row);
           return;
         }
-        if (!quiet) {
-          process.stdout.write(
-            `${pc.green("uploaded")}  ${row.id}  ${row.filename}  (${humanBytes(row.size_bytes)})\n`,
-          );
-        }
+        if (!quiet) process.stdout.write(uploadedLine(row));
       },
       { json: Boolean(args.json) },
     );

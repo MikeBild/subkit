@@ -15,6 +15,7 @@
 # storage (qa/lib/object-store.sh) and exports QA_BOOTSTRAP_KEY for POST /v1/bootstrap/complete.
 # QA_ENGINE_EXTRA_CA_CERTS names a PEM file the Engine trusts in addition to the public roots (HTTPS fixtures).
 # QA_ENGINE_BINARIES_DIR names a verified CLI bundle (SHA256SUMS, its signature, the binaries) the Engine serves under /install.
+# QA_ENGINE_SLACK_API_URL points the Engine's Slack adapter at a synthetic Slack Web API (loopback).
 # QA_KEEP_ENGINE_LOG=1 keeps engine.raw in the evidence folder (debugging only).
 # QA_RUNTIME_PARENT (default: the parent of the checkout) holds the runtime folder with the Engine binary.
 # Database: the release's Compose Postgres, or QA_EXTERNAL_DATABASE_URL (sofakit factory jobs).
@@ -34,7 +35,7 @@ qa_launcher_begin() {
   export GITHUB_OUTPUT="$QA_RUNTIME/release-output" QA_RELEASE_CACHE="$QA_RUNTIME/assets"
   local shared=(qa/lib/launcher.sh qa/lib/verify-log.py qa/lib/oidc-issuer.mjs qa/lib/product-journey.mjs qa/lib/doc-journey.mjs
     qa/lib/local-connectors.mjs qa/lib/local-data-services.mjs
-    qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs qa/lib/workspace-egress.mjs
+    qa/lib/chromium-ready.mjs qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs qa/lib/workspace-egress.mjs
     qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/lib/database.sh qa/lib/reset-database.mjs
     qa/lib/object-store.sh qa/lib/compose-object-store-secret.sh qa/lib/reset-bucket.mjs
     qa/provider-suites/compose-teardown.sh)
@@ -88,6 +89,14 @@ qa_launcher_assert_release() {
   else
     [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
   fi
+}
+
+# For launchers whose journeys drive the Cockpit: without a usable Chromium it hands the cause to the
+# launcher's own blocked(), which writes the verdicts and exits 77.
+qa_launcher_require_chromium() {
+  local cause status=0
+  cause=$(node qa/lib/chromium-ready.mjs) || status=$?
+  [[ $status == 0 ]] || blocked "Chromium is unavailable: ${cause:-the readiness check ended with exit code $status.}"
 }
 
 qa_launcher_prepare_cli() {
@@ -185,6 +194,7 @@ qa_launcher_start_engine() {
       ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
       ${QA_ENGINE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$QA_ENGINE_EXTRA_CA_CERTS"} \
       ${QA_ENGINE_BINARIES_DIR:+SUBKIT_BINARIES_DIR="$QA_ENGINE_BINARIES_DIR"} \
+      ${QA_ENGINE_SLACK_API_URL:+SLACK_API_URL="$QA_ENGINE_SLACK_API_URL"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
       SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &

@@ -26,9 +26,12 @@ only. One-time key values and invitation tokens are withheld from every receipt.
 `cases.mjs` holds the steps (`exercise`, I/O through injected ports) and the pure verdict (`judge`):
 
 1. A 6 MiB file (above the CLI's 5 MiB inline limit, so the sha256 dedup path applies) is delivered,
-   uploaded again as the deduplicated control, then forced with `files upload --no-dedup`. The forced
-   upload must send its bytes once and answer a new file ID; the reader reads both records as ready
-   with the delivered size and SHA-256 and downloads the new one with the same SHA-256.
+   uploaded again as the deduplicated control, then forced with `files upload --no-dedup`, once with
+   `--json` and once as text. One active file per content is the rule (`files_tenant_sha256_uq`), so
+   each forced upload must send its bytes once, answer the existing file ID and say that the content
+   already existed (`"dedup": true`, "already existed"). The reader finds the record unchanged, ready
+   and downloadable with the delivered SHA-256, no temporary upload and exactly one file with that
+   content.
 2. `apikeys create --name … --scopes workflow:read`; the reader's key inventory and `apikeys list`
    show the named key with only `workflow:read` and without its value; with the key, a separate HTTP
    caller reads the workflow list and detail (200) and is refused the rename (403); the workflow

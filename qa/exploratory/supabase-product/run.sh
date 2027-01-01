@@ -77,7 +77,7 @@ node "$here/services.mjs" >services.log 2>&1 & service_pid=$!
 for _ in $(seq 1 25); do [[ -s session.json ]] && break; kill -0 "$service_pid"; sleep 1; done
 env -i PATH="$PATH" TZ=UTC HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$engineport" DATABASE_URL="postgres://qa:$password@127.0.0.1:$dbport/subkit" \
-  MASTER_KEY="$(openssl rand -hex 32)" SUBKIT_BOOTSTRAP_KEY="$QA_BOOTSTRAP" LLM_PROVIDER=mock \
+  MASTER_KEY="$(openssl rand -hex 32)" SUBKIT_BOOTSTRAP_KEY="$QA_BOOTSTRAP" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1 \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
   OBJECT_STORAGE_ACCESS_KEY_ID=qa OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$assets/engine_linux_x64" >engine.log 2>&1 & engine_pid=$!

@@ -3,7 +3,12 @@ import { executionStartTraceId } from "../../audit/execution-traces.ts";
 import { AuditAction, type AuditActionValue } from "../../audit/types.ts";
 import { loadRecordLinks, type RecordLink } from "../../connectors/index.ts";
 import { KEYSET_CURSOR_PATTERN } from "../../db/keyset-cursor.ts";
-import { cancelExecutionRequest, resolveUncertainWrite } from "../../execution/control-service.ts";
+import {
+  type CancelExecutionResult,
+  cancelExecutionRequest,
+  readStopAnswer,
+  resolveUncertainWrite,
+} from "../../execution/control-service.ts";
 import { EXECUTION_STATUSES } from "../../execution/core/status.ts";
 import { describeExecutionEvidence } from "../../execution/evidence.ts";
 import type { OutputPayload } from "../../execution/index.ts";
@@ -22,6 +27,7 @@ import {
 } from "../../execution/list.ts";
 import { loadExecutionOutcome } from "../../execution/outcome.ts";
 import {
+  findOwnedExecution,
   findVisibleExecutionRow,
   listExecutionPage,
   listVisibleExecutionSteps,
@@ -47,7 +53,8 @@ import {
   serializeResultMarkdown,
   serializeStep,
 } from "./execution-representation.ts";
-import { defineOperation, isRejection, reject } from "./index.ts";
+import { HTTP_REFUSAL } from "./http-refusal.ts";
+import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
 
 const ListExecutionsQuery = z
   .object({
@@ -487,7 +494,25 @@ export const getSensitiveExecutionResultOperation = defineOperation<
   },
 });
 
-export const cancelExecutionOperation = defineOperation<{ readonly id: string }, true>({
+const AbortExecutionToolInput = z
+  .object({
+    execution_id: z
+      .string()
+      .uuid()
+      .describe("The run to stop, from run_workflow or list_executions."),
+  })
+  .openapi("AbortExecutionToolInput");
+
+const executionNotFound = () => reject.notFound("execution");
+
+function refusedExecution({ code, message }: Rejection = executionNotFound()) {
+  return { ok: false as const, error_code: code, message };
+}
+
+export const cancelExecutionOperation = defineOperation<
+  { readonly id: string },
+  CancelExecutionResult
+>({
   id: "executions.cancel",
   summary: "Cancel an in-flight execution",
   permission: "execution:abort",
@@ -497,13 +522,13 @@ export const cancelExecutionOperation = defineOperation<{ readonly id: string },
   async handler(scope, { id }) {
     const principal = scope.principal;
     if (!principal) return reject.unauthorized();
-    const found = await cancelExecutionRequest(scope.db, {
+    const stop = await cancelExecutionRequest(scope.db, {
       principal,
       execution_id: id,
       request_source: scope.request_source ?? "api",
       boss: scope.boss,
     });
-    return found ? true : reject.notFound("execution");
+    return stop ?? executionNotFound();
   },
   http: {
     method: "post",
@@ -515,6 +540,29 @@ export const cancelExecutionOperation = defineOperation<{ readonly id: string },
     errors: { 404: "Not found" },
     toInput: ({ param }) => ({ id: (param as { id: string }).id }),
     toBody: () => null,
+  },
+  tool: {
+    name: "abort_execution",
+    description:
+      "Stop a workflow run that is queued, waiting or running. Use it only when the person asks to stop that run. Steps that already ran are not undone; never say that a write was reversed. For a run of a task use `abort_task_run`.",
+    input: AbortExecutionToolInput,
+    gate: "enforced",
+    permission: { resourceType: "execution", resourceIdArg: "execution_id", ...HTTP_REFUSAL },
+    requestSource: (ctx) => (ctx.surface === "mcp" ? "mcp" : "chat"),
+    async precheck(ctx, args) {
+      const { execution_id } = args as z.infer<typeof AbortExecutionToolInput>;
+      if (!ctx.principal) return { ok: true };
+      const row = await findOwnedExecution(ctx.db, ctx.principal, execution_id);
+      return row ? { ok: true } : { ok: false, result: refusedExecution() };
+    },
+    toInput: (raw) => ({ id: (raw as z.infer<typeof AbortExecutionToolInput>).execution_id }),
+    async toResult(outcome, { id }, ctx) {
+      if (isRejection(outcome)) return refusedExecution(outcome);
+      const answer = ctx.principal
+        ? await readStopAnswer(ctx.db, ctx.principal, id, outcome)
+        : null;
+      return answer ? { ok: true, data: answer } : refusedExecution();
+    },
   },
 });
 

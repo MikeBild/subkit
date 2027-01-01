@@ -151,7 +151,7 @@ if [ "${QA_OIDC_ENGINE_MODE:-image}" = binary ]; then
   mkdir -p "${FIXTURE_DIR}/home" "${FIXTURE_DIR}/state"
   env -i PATH="$PATH" HOME="${FIXTURE_DIR}/home" STATE_DIRECTORY="${FIXTURE_DIR}/state" \
     CONFIGURATION_DIRECTORY="${FIXTURE_DIR}/state" \
-    NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="${ENGINE_PORT}" \
+    NODE_ENV=production SUBKIT_ALLOW_MOCK=1 ENGINE_LISTEN_HOST=127.0.0.1 PORT="${ENGINE_PORT}" \
     DATABASE_URL="postgres://subkit:${DB_PASSWORD}@127.0.0.1:${SUBKIT_DB_PORT}/subkit" \
     MASTER_KEY="${MASTER_KEY}" SUBKIT_BOOTSTRAP_KEY="${BOOTSTRAP_TOKEN}" \
     "${object_env[@]}" "$binary" >"${FIXTURE_DIR}/engine.log" 2>&1 &
@@ -167,6 +167,7 @@ else
     -e DATABASE_URL="postgres://subkit:${DB_PASSWORD}@127.0.0.1:${SUBKIT_DB_PORT}/subkit" \
     -e MASTER_KEY="${MASTER_KEY}" \
     -e NODE_ENV=production \
+    -e SUBKIT_ALLOW_MOCK=1 \
     -e SUBKIT_BOOTSTRAP_KEY="${BOOTSTRAP_TOKEN}" \
     "${SUBKIT_IMAGE}")"
 fi

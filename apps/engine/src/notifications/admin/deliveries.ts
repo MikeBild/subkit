@@ -26,7 +26,7 @@ export async function listRecentDeliveries(
     .select()
     .from(notificationDeliveries)
     .where(tenantWhereClauses.length === 1 ? tenantWhereClauses[0] : and(...tenantWhereClauses))
-    .orderBy(desc(notificationDeliveries.created_at))
+    .orderBy(desc(notificationDeliveries.created_at), desc(notificationDeliveries.id))
     .limit(input.limit)
     .offset(input.offset);
 }

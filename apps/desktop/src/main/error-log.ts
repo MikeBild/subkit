@@ -1,10 +1,10 @@
 import { homedir } from "node:os";
 import { appendError, type ErrorEntry, redactKnown } from "../shared/diagnostics.ts";
 import { type AppLog, appLog } from "./app-log.ts";
-import { readJson, writeJsonAtomic } from "./store.ts";
+import { JsonFile } from "./store.ts";
 
-function load(path: string): ErrorEntry[] {
-  const raw = readJson(path);
+function load(file: JsonFile): ErrorEntry[] {
+  const raw = file.read();
   if (!Array.isArray(raw)) return [];
   let log: ErrorEntry[] = [];
   for (const item of raw) {
@@ -20,12 +20,14 @@ function load(path: string): ErrorEntry[] {
 export class ErrorLog {
   private log: ErrorEntry[];
   private readonly secrets = new Set<string>();
+  private readonly file: JsonFile;
 
   constructor(
-    private readonly path: string,
+    path: string,
     private readonly sink: AppLog = appLog,
   ) {
-    this.log = load(path);
+    this.file = new JsonFile(path, Array.isArray);
+    this.log = load(this.file);
   }
 
   get entries(): readonly ErrorEntry[] {
@@ -47,7 +49,7 @@ export class ErrorLog {
     const message = redactKnown(raw, [...this.secrets]);
     this.log = appendError(this.log, { at: new Date().toISOString(), scope, message }, homedir());
     try {
-      writeJsonAtomic(this.path, this.log);
+      this.file.write(this.log);
     } catch {}
   }
 }

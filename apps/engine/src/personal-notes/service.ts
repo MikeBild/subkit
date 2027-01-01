@@ -598,8 +598,22 @@ export async function restoreNote(
     const row = await findNoteRow(tx, owner, id, true);
     if (!row) return fail("not_found");
     if (!row.archived_at) return fail("not_archived");
-    if (await findActiveByAddress(tx, owner, row.area, row.slug)) return fail("address_taken");
-    if ((await countActiveNotes(tx, owner)) >= MAX_ACTIVE_NOTES) return fail("note_limit");
+    const active = await findActiveByAddress(tx, owner, row.area, row.slug);
+    const corrected =
+      active !== undefined &&
+      forgetChain(await listNoteRows(tx, owner, "all"), active.id).includes(id);
+    if (active && !corrected) return fail("address_taken");
+    if (!active && (await countActiveNotes(tx, owner)) >= MAX_ACTIVE_NOTES)
+      return fail("note_limit");
+    if (active) {
+      await archiveNoteRow(tx, owner, {
+        id: active.id,
+        expected_version: active.version,
+        reason: "superseded",
+        at,
+      });
+      await linkReplacement(tx, owner, active.id, id);
+    }
     await restoreNoteRow(tx, owner, id, at, {
       clear_expiry: row.expires_at !== null && row.expires_at.getTime() <= at.getTime(),
     });

@@ -281,7 +281,12 @@ export function taskStatus(input: {
   if (run?.state === "completed")
     return { kind: "completed", tone: "ok", line: "tasks.strip.completed", action: null };
   if (run?.state === "aborted")
-    return { kind: "aborted", tone: "neutral", line: "tasks.strip.aborted", action: null };
+    return {
+      kind: "aborted",
+      tone: "neutral",
+      line: endReason(run.failure_code) ?? "tasks.strip.aborted",
+      action: null,
+    };
   if (hasSchedule(task))
     return { kind: "scheduled", tone: "ok", line: "tasks.strip.scheduled", action: null };
   return { kind: "ready", tone: "info", line: "tasks.strip.ready", action: null };
@@ -974,6 +979,12 @@ const FAILURE_KEYS: Record<NonNullable<TaskRun["failure_code"]>, TranslationKey>
 
 export function failureKey(code: TaskRun["failure_code"]): TranslationKey | null {
   return code ? FAILURE_KEYS[code] : null;
+}
+
+function endReason(code: string | null | undefined): TranslationKey | null {
+  return code && Object.hasOwn(FAILURE_KEYS, code)
+    ? FAILURE_KEYS[code as keyof typeof FAILURE_KEYS]
+    : null;
 }
 
 export function failureRemedies(input: {

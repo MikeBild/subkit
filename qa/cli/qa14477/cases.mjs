@@ -15,7 +15,7 @@ export const ids = [
   'cli-knowledge-restore-bundle',
 ];
 export const expected = [
-  'Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.',
+  'Uploading a previously delivered file again with --no-dedup transfers its bytes anew, answers with the existing file and says that the content already existed; the inventory still holds exactly one active file with that content, unchanged and downloadable with the same SHA-256.',
   'A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance.',
   'After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version.',
 ];
@@ -24,6 +24,10 @@ const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 const cliRow = ({ exit, stderr, calls }) => ({ exit, stderr: String(stderr ?? '').slice(0, 400), calls });
 const fileView = row => row && ({ id: row.id ?? null, status: row.status ?? null, size_bytes: row.size_bytes ?? null, sha256: row.sha256 ?? null });
+
+// The record's own fields plus the marker with which an upload names reused content.
+const recordView = row => row && ({ ...fileView(row), filename: row.filename ?? null, version: row.version ?? null, created_at: row.created_at ?? null });
+const uploadView = row => row && ({ ...fileView(row), dedup: row.dedup ?? null });
 
 const UPLOAD = /^\/v1\/files\/([^/]+)\/upload$/;
 // Larger than the CLI's 5 MiB inline limit, so the upload takes the sha256 dedup path that --no-dedup skips.
@@ -43,27 +47,33 @@ async function retransmission(ports) {
   const path = ports.file('delivery/quarterly-delivery.bin', content);
   const upload = async flags => {
     const run = await ports.cli(['files', 'upload', path, '--json', ...flags]);
-    return { ...cliRow(run), file: fileView(parse(run.stdout)) };
+    return { ...cliRow(run), file: uploadView(parse(run.stdout)) };
+  };
+  const reader = async id => {
+    const read = await ports.probe('/v1/files/' + id, { as: 'reader' });
+    return read.status === 200 ? recordView(read.body) : { status: read.status, code: read.code };
   };
   const first = await upload([]);
   // Control: a plain repeat is the deduplicated path the forced transfer has to bypass.
   const repeated = await upload([]);
+  const before = first.file?.id ? await reader(first.file.id) : null;
   const forced = await upload(['--no-dedup']);
-  // The record the forced bytes were sent to, as named by the upload request itself.
-  const slot = forced.calls.map(call => call.method === 'PUT' && call.path.match(UPLOAD)?.[1]).find(Boolean) ?? null;
-  const ids = [first.file?.id, repeated.file?.id, forced.file?.id, slot].filter(Boolean);
+  // The same transfer without --json: what the operator reads.
+  const textRun = await ports.cli(['files', 'upload', path, '--no-dedup']);
+  const forcedText = { ...cliRow(textRun), stdout: String(textRun.stdout ?? '').slice(0, 400) };
+  // The temporary uploads the forced bytes were sent to, as named by the upload requests themselves.
+  const slots = [...forced.calls, ...forcedText.calls]
+    .map(call => call.method === 'PUT' && call.path.match(UPLOAD)?.[1]).filter(Boolean);
+  const ids = [first.file?.id, repeated.file?.id, forced.file?.id, ...slots].filter(Boolean);
   // Independent channel: a separately invited administrator reads every record and the forced bytes.
   const reread = {};
-  for (const id of new Set(ids)) {
-    const read = await ports.probe('/v1/files/' + id, { as: 'reader' });
-    reread[id] = read.status === 200 ? fileView(read.body) : { status: read.status, code: read.code };
-  }
+  for (const id of new Set(ids)) reread[id] = await reader(id);
   const bytes = forced.file?.id ? await ports.download('/v1/files/' + forced.file.id + '/content', { as: 'reader' }) : null;
   const inventory = (await ports.request('/v1/files?limit=100', { as: 'reader' })).items
     .filter(row => row.sha256 === ports.digest(content)).map(row => row.id).sort();
   return {
     local: { size: content.length, sha256: ports.digest(content) },
-    first, repeated, forced, slot, reread, forcedBytes: bytes, inventory,
+    first, repeated, before, forced, forcedText, slots, reread, forcedBytes: bytes, inventory,
   };
 }
 
@@ -163,25 +173,37 @@ function verdictOfRetransmission(seen) {
   const { first, repeated, forced, local } = seen;
   if (first.exit !== 0 || !first.file?.id) return [`the first delivery failed (exit ${first.exit}: ${first.stderr})`];
   if (forced.exit !== 0 || !forced.file?.id) return [`the forced upload with --no-dedup failed (exit ${forced.exit}: ${forced.stderr})`];
-  const sent = forced.calls.filter(call => call.method === 'PUT' && UPLOAD.test(call.path) && call.status < 300);
-  if (sent.length !== 1) problems.push(`the forced upload sent its bytes ${sent.length} times instead of once`);
-  if (forced.file.id === first.file.id) {
-    const lost = seen.slot && seen.slot !== first.file.id ? `; its bytes went to the new upload ${seen.slot}, which the reader gets as ${JSON.stringify(seen.reread[seen.slot])}` : '';
-    problems.push(`--no-dedup answered the earlier record ${first.file.id} instead of a new one, so the existing file was reused${lost}`);
-  } else if (seen.slot && seen.slot !== forced.file.id) {
-    problems.push(`the forced bytes went to ${seen.slot} but the CLI answered ${forced.file.id}`);
+  if (seen.forcedText.exit !== 0) return [`the forced upload without --json failed (exit ${seen.forcedText.exit}: ${seen.forcedText.stderr})`];
+  const earlier = first.file.id;
+  if (first.file.dedup === true) problems.push('the first delivery was marked as already existing');
+  for (const [label, run] of [['forced upload', forced], ['forced upload without --json', seen.forcedText]]) {
+    const sent = run.calls.filter(call => call.method === 'PUT' && UPLOAD.test(call.path) && call.status < 300);
+    if (sent.length !== 1) problems.push(`the ${label} sent its bytes ${sent.length} times instead of once`);
   }
-  for (const [label, file] of [['earlier', first.file], ['forced', forced.file]]) {
-    const row = seen.reread[file.id];
-    if (!row?.id) { problems.push(`the reader cannot open the ${label} record ${file.id}`); continue; }
-    if (row.status !== 'ready') problems.push(`the ${label} record reads as ${row.status}, not ready`);
+  if (repeated.exit !== 0 || repeated.file?.id !== earlier)
+    problems.push(`the plain repeat answered ${repeated.file?.id} (exit ${repeated.exit}) instead of the earlier record ${earlier}`);
+  if (forced.file.id !== earlier) problems.push(`--no-dedup answered ${forced.file.id} instead of the existing file ${earlier}`);
+  if (forced.file.dedup !== true) problems.push(`the JSON answer does not say that the content already existed (dedup ${forced.file.dedup})`);
+  const text = seen.forcedText.stdout;
+  if (!text.includes('already existed') || !text.includes(earlier) || /\buploaded\b/.test(text))
+    problems.push(`the text answer does not name ${earlier} as already existing: ${JSON.stringify(text)}`);
+  // The temporary uploads are gone and never reported as a result.
+  for (const slot of seen.slots.filter(id => id !== earlier)) {
+    if (seen.reread[slot]?.status !== 404) problems.push(`the temporary upload ${slot} still reads as ${JSON.stringify(seen.reread[slot])}`);
+    if (text.includes(slot)) problems.push(`the text answer names the temporary upload ${slot}`);
+  }
+  const row = seen.reread[earlier];
+  if (!row?.id) problems.push(`the reader cannot open the existing file ${earlier}`);
+  else {
+    if (!same(row, seen.before)) problems.push(`the existing file changed from ${JSON.stringify(seen.before)} to ${JSON.stringify(row)}`);
+    if (row.status !== 'ready') problems.push(`the existing file reads as ${row.status}, not ready`);
     if (row.sha256 !== local.sha256 || row.size_bytes !== local.size)
-      problems.push(`the ${label} record reads ${row.size_bytes} bytes with SHA-256 ${row.sha256} instead of ${local.size} bytes with ${local.sha256}`);
+      problems.push(`the existing file reads ${row.size_bytes} bytes with SHA-256 ${row.sha256} instead of ${local.size} bytes with ${local.sha256}`);
   }
   if (seen.forcedBytes?.status !== 200 || seen.forcedBytes.sha256 !== local.sha256 || seen.forcedBytes.size !== local.size)
-    problems.push(`the forced record downloads as ${JSON.stringify(seen.forcedBytes)} instead of ${local.size} bytes with ${local.sha256}`);
-  if (!seen.inventory.includes(first.file.id) || !seen.inventory.includes(forced.file.id))
-    problems.push(`the file inventory with this content lists [${seen.inventory}] instead of both ${first.file.id} and ${forced.file.id}`);
+    problems.push(`the answered file downloads as ${JSON.stringify(seen.forcedBytes)} instead of ${local.size} bytes with ${local.sha256}`);
+  if (!same(seen.inventory, [earlier]))
+    problems.push(`the file inventory with this content lists [${seen.inventory}] instead of only ${earlier}`);
   return problems;
 }
 
