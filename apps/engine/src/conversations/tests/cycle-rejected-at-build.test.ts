@@ -135,11 +135,12 @@ describe("workflow_cycle_detected · edit_workflow_patch", () => {
         "'watcher@example.com'",
         "input.input.recipient",
       ),
-    ) as { steps: unknown[] };
+    ) as { steps: Array<Record<string, unknown>> };
+    const steps = workflow.steps.map(({ report_delivery: _open, ...step }) => step);
     const draftRef = { current: makeAcyclicDraft() };
     const result = await editWorkflowPatchTool.execute(
       makeCtx(() => draftRef.current, draftRef),
-      { patches: [{ op: "replace", path: "/steps", value: workflow.steps }] },
+      { patches: [{ op: "replace", path: "/steps", value: steps }] },
     );
     expect(result.ok).toBe(true);
   });
