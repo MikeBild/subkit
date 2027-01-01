@@ -116,10 +116,6 @@ def configure_model(operator, tenant_id, model_url, log, deadline):
     wait_revision(log, offset, revision, min(deadline, time.time() + 25))
 
 
-TRUST_RIGHT = "com.apple.trust-settings.admin"
-AUTHORIZATION = ("sudo", "-n", "/usr/bin/security", "authorizationdb")
-
-
 class CertificateSetupError(RuntimeError):
     """A failed trust step of the fixture certificate, with the output of its command."""
 
@@ -155,18 +151,14 @@ def hosted_mac():
             and os.environ.get("RUNNER_OS") == "macOS")
 
 
-@contextmanager
-def unattended_trust(private):
-    """Nobody can answer the macOS trust prompt on a disposable hosted Mac; any other Mac keeps it."""
-    if not hosted_mac():
-        yield
-        return
-    def authorization(step, action, *value, **options):
-        return certificate_command(step, [*AUTHORIZATION, action, TRUST_RIGHT, *value], private, **options)
-    before = authorization("reading the macOS trust right", "read")
-    with undone(lambda: authorization("restoring the macOS trust right", "write", input=before)):
-        authorization("allowing the macOS trust right", "write", "allow")
-        yield
+def fresh_authorization():
+    """macOS asks for a password from the second trust change on; a new authorization service does not.
+
+    Only a disposable hosted Mac restarts it, because nobody can answer there. Any other Mac keeps its prompt.
+    """
+    if hosted_mac():
+        subprocess.run(["sudo", "-n", "/usr/bin/pkill", "-x", "authd"], capture_output=True, timeout=15)
+        time.sleep(1)
 
 
 @contextmanager
@@ -181,8 +173,11 @@ def paired_session(work, runtime, plan):
         def mkcert(*args):
             certificate_command(f"mkcert {args[0]}", [tool, *args], private, env=env)
         mkcert("-cert-file", str(cert), "-key-file", str(key), *vb.FIXTURE_HOSTS)
-        with unattended_trust(private), undone(lambda: mkcert("-uninstall")), ExitStack() as stack:
-            mkcert("-install")
+        def trust(action):
+            fresh_authorization()
+            mkcert(action)
+        with undone(lambda: trust("-uninstall")), ExitStack() as stack:
+            trust("-install")
             plans_for = None
             if plan == "redaction":
                 def plans_for(origins):
