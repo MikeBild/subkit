@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { addressProblem } from "../../apps/cockpit/src/lib/connector-address.ts";
+
+// Loaded by address: the Cockpit's own path aliases do not exist in the type program of `qa/`.
+const { addressProblem } = await import(
+  new URL("../../apps/cockpit/src/lib/connector-address.ts", import.meta.url).href
+);
 
 const ROOT = resolve(import.meta.dir, "../..");
 const harness = readFileSync(join(ROOT, "qa/exploratory/connectors/cases.mjs"), "utf8");
