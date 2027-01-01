@@ -79,13 +79,11 @@ const reviewCommand = defineCommand({
     const limit = Number(args.limit) || 10;
     const jsonMode = Boolean(args.json);
 
-    const notes: string[] = [];
-    const unread: string[] = [];
+    const skipped: string[] = [];
+    const unread: Array<{ source: string; cause: string | null }> = [];
 
-    function noteFailure(label: string, err: unknown): void {
-      const note = `${label}: ${err instanceof Error ? err.message : String(err)}`;
-      notes.push(note);
-      unread.push(note);
+    function noteFailure(source: string, err: unknown): void {
+      unread.push({ source, cause: err instanceof Error ? err.message : String(err) });
     }
 
     async function readAttention(): Promise<DigestAttention | null> {
@@ -102,7 +100,7 @@ const reviewCommand = defineCommand({
         const { items } = await fn();
         return Array.isArray(items) ? items : [];
       } catch (err) {
-        if (isEngineError(err) && err.status === 403) notes.push(`${label}: ${err.message}`);
+        if (isEngineError(err) && err.status === 403) skipped.push(`${label}: ${err.message}`);
         else noteFailure(label, err);
         return [];
       }
@@ -153,7 +151,7 @@ const reviewCommand = defineCommand({
 
     if (attention) {
       for (const source of unreadAttentionSources({ attention })) {
-        noteFailure(source, "could not be read");
+        unread.push({ source, cause: null });
       }
     }
     if (unread.length > 0) process.exitCode = 1;
@@ -176,6 +174,10 @@ const reviewCommand = defineCommand({
     const total = patchRows.length + skillRows.length + failedRows.length + attentionRows.length;
 
     if (jsonMode) {
+      const notes = [
+        ...unread.map(({ source, cause }) => `${source}: ${cause ?? "could not be read"}`),
+        ...skipped,
+      ];
       printJson({
         patch_candidates: patchRows,
         skill_candidates: skillRows,
@@ -188,10 +190,12 @@ const reviewCommand = defineCommand({
     }
 
     function writeNotes(): void {
-      for (const note of notes) {
-        const label = unread.includes(note) ? pc.red("could not read:") : pc.dim("note:");
-        process.stderr.write(`${label} ${terminalText(note)}\n`);
+      for (const { source, cause } of unread) {
+        const why = cause ? ` (${terminalText(cause)})` : "";
+        process.stderr.write(`${pc.red("could not read:")} ${source}${why}\n`);
       }
+      for (const note of skipped)
+        process.stderr.write(`${pc.dim("note:")} ${terminalText(note)}\n`);
     }
 
     if (total === 0) {

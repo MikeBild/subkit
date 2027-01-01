@@ -198,7 +198,7 @@ describe("a source that cannot be read", () => {
       attention: { sources: attentionSources({ connectors: "failed" }) },
     });
     expect(result.stdout).not.toContain(ALL_CLEAR);
-    expect(result.stderr).toContain("could not read: connectors");
+    expect(result.stderr).toContain("could not read: connectors\n");
     expect(result.exitCode).toBe(1);
   });
 
