@@ -109,7 +109,7 @@ async function goal(page, id, expected, work) {
 }
 // The branding guide names Settings › Workspace since 0ec390719; the Cockpit renders the editor there.
 const brandingGuides = {
-  de: { query: 'Cockpit-Branding', phrase: /In den Einstellungen unter „([^“]+)“/, area: 'Arbeitsbereich' },
+  de: { query: 'Cockpit-Branding', phrase: /In den Einstellungen unter \W(\p{L}+)\W/u, area: 'Arbeitsbereich' },
   en: { query: 'Cockpit branding', phrase: /Under Settings → ([^,]+),/, area: 'Workspace' },
 };
 // Take the Settings path the guide names and record whether the branding editor is there.

@@ -209,10 +209,11 @@ test("bug #1797: a guide that names Operations again fails the branding goal", a
     guide: (text) =>
       text
         .replace("Under Settings → Workspace,", "Under Settings → Operations,")
-        .replace(
-          "In den Einstellungen unter „Arbeitsbereich“,",
-          "In den Einstellungen unter „Betrieb“,",
-        ),
+        .replace("Arbeitsbereich“, Abschnitt", "Betrieb“, Abschnitt"),
+  });
+  expect(entry.actual).toMatchObject({
+    documented_area: "Betrieb",
+    language_control: { documented_area: "Operations" },
   });
   expect(entry.status).toBe("failed");
   expect(entry.error).toContain("documented Workspace area");
