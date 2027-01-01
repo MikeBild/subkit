@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { mainTag } from "./core/subject.ts";
 
 const root = resolve(import.meta.dir, "../..");
 const suite = "launcher-cockpit-skills-inventory-b";
@@ -15,6 +16,13 @@ const release = {
   artifactSha256: "a".repeat(64),
   assetDigests: {},
 };
+const main = {
+  ...release,
+  kind: "main",
+  tag: mainTag(release.version, release.commit),
+  assetsDir: "/fixture",
+};
+const otherRelease = { ...release, tag: "v14.9.3", version: "14.9.3" };
 
 async function fixture(run: (dir: string) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), "historical-cli-"));
@@ -51,8 +59,8 @@ test("bug #1355: CLI plans both historical IDs from prepared subject identity", 
   }));
 
 for (const [label, subject] of [
-  ["main", { ...release, kind: "main", assetsDir: "/fixture" }],
-  ["other release", { ...release, tag: "v14.9.3" }],
+  ["main", main],
+  ["other release", otherRelease],
   ["wrong commit", { ...release, commit: "b".repeat(40) }],
 ] as const)
   test(`CLI excludes historical IDs on ${label}`, () =>
@@ -66,7 +74,7 @@ for (const [label, subject] of [
 for (const [label, only, subject, count] of [
   ["two explicit IDs", ids.join(","), release, 2],
   ["whole suite", undefined, release, 6],
-  ["current siblings", undefined, { ...release, kind: "main", assetsDir: "/fixture" }, 4],
+  ["current siblings", undefined, main, 4],
 ] as const)
   test(`bug #1355: CLI suite assignment preserves ${label}`, () =>
     fixture(async (dir) => {
@@ -115,7 +123,7 @@ for (const nightly of [false, true])
       await mkdir(join(dir, "subject"));
       await writeFile(
         join(dir, "subject/subject-meta.json"),
-        JSON.stringify(nightly ? { ...release, kind: "main", assetsDir: "/fixture" } : release),
+        JSON.stringify(nightly ? main : release),
       );
       await writeFile(
         join(bin, "gh"),
@@ -128,7 +136,7 @@ for (const nightly of [false, true])
 if [[ "$2" == subject ]]; then
   out=""; while [[ $# -gt 0 ]]; do if [[ "$1" == --out ]]; then out="$2"; fi; shift; done
   mkdir -p "$out"
-  printf '%s' '${JSON.stringify({ ...release, tag: "v14.9.3" })}' > "$out/subject-meta.json"
+  printf '%s' '${JSON.stringify(otherRelease)}' > "$out/subject-meta.json"
 else
   if [[ "$2" == plan ]]; then
     args=("$@"); subject=""; platform=""

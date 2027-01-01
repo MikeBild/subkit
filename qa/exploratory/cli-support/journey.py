@@ -16,6 +16,8 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cloud"))
 from doctor_observation import baseline_observation
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from subject_version import subject_identity
 
 runtime = Path(os.environ["QA_RUNTIME"])
 base = os.environ["QA_BASE"]
@@ -26,7 +28,7 @@ canary = "wf_live_qa_support_canary_invalid_v1216"
 assert secret != canary
 evidence = runtime / "evidence"
 evidence.mkdir(exist_ok=True)
-release = os.environ["QA_RELEASE_TAG"]
+release, engine_version = subject_identity(os.environ)
 record = {"release": release, "persona": "support engineer", "goals": [], "commands": []}
 raw_presence = {"issued_key": False, "invalid_canary": False}
 
@@ -93,7 +95,7 @@ def independent_health():
     live_code, live, _ = http("/health")
     ready_code, ready, _ = http("/ready")
     assert (live_code, ready_code, ready["status"]) == (200, 200, "ready")
-    assert live["version"] == release.removeprefix("v")
+    assert live["version"] == engine_version
     return {"health_http": live_code, "ready_http": ready_code, "ready_status": ready["status"],
             "version": live["version"], "ready_checks": ready.get("checks", {})}
 
@@ -130,7 +132,7 @@ with tempfile.TemporaryDirectory(dir=runtime, prefix="support-home-") as home:
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("SUBKIT_", "XDG_"))}
     environment.update(HOME=home, NO_UPDATE_CHECK="1", NO_COLOR="1", SUBKIT_ENGINE_URL=base)
     try:
-        assert cli(["--version"], 0).strip() == release.removeprefix("v")
+        assert cli(["--version"], 0).strip() == engine_version
         root_help = cli(["--help"], 0)
         help_docs = {name: cli([*name.split(), "--help"], 0)
                      for name in ("status", "doctor", "logs", "diagnostics", "diagnostics setup", "diagnostics errors")}

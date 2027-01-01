@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -11,13 +12,17 @@ from urllib.parse import urlsplit
 
 import pexpect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from subject_version import subject_identity
+
 
 RUNTIME = Path(os.environ["QA_RUNTIME"])
 CLI = RUNTIME / "subkit-linux-x64"
 EVIDENCE = RUNTIME / "evidence"
 SLUG = "shift-dispatch"
 TITLE = "Shift dispatch"
-report = {"release": os.environ["QA_RELEASE_TAG"], "goals": [], "cli": []}
+RELEASE_TAG, ENGINE_VERSION = subject_identity(os.environ)
+report = {"release": RELEASE_TAG, "goals": [], "cli": []}
 private_keys = []
 
 
@@ -41,7 +46,7 @@ def read_http(base, path, expected, key=None, body=None):
 def workspace(label):
     env = env_values(RUNTIME / f"{label}.env")
     base = "http://127.0.0.1:" + env["SUBKIT_HOST_PORT"]
-    assert read_http(base, "/ready", 200)["version"] == report["release"].removeprefix("v")
+    assert read_http(base, "/ready", 200)["version"] == ENGINE_VERSION
     boot = read_http(base, "/v1/bootstrap/complete", 200, body={
         "token": env["SUBKIT_BOOTSTRAP_KEY"], "admin_email": f"shift-{label}@example.test",
         "tenant_name": f"Synthetic shift {label}", "llm_provider": "mock", "llm_api_key": "mock",

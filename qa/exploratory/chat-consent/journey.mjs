@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { shiftUpdates } from './shift-updates.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const base = env.QA_BASE;
@@ -73,7 +74,7 @@ async function shot(page, name) {
     mask: [page.locator('input[name=api_key]')] });
 }
 try {
-  assert.equal((await api('/health', 200)).version, results.release.slice(1));
+  assert.equal((await api('/health', 200)).version, subjectEngineVersion(env));
   const boot = await api('/v1/bootstrap/complete', 200, { method: 'POST', body: {
     token: env.QA_FIRST_BOOTSTRAP, admin_email: 'curator@example.test', tenant_name: oldName,
     llm_provider: 'mock', llm_api_key: 'mock',

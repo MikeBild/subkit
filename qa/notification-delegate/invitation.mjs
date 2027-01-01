@@ -3,6 +3,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {subjectEngineVersion} from '../exploratory/subject-version.mjs';
 
 const base = new URL(process.env.QA_BASE);
 assert.equal(base.hostname, '127.0.0.1');
@@ -130,7 +131,7 @@ try {
   mkdirSync(joinHome, {recursive:true});
   const cli = process.env.QA_CLI;
   actual.cliVersion = execFileSync(cli, ['--version'], {encoding:'utf8', timeout:20000}).trim();
-  assert.equal(actual.cliVersion, report.release.slice(1));
+  assert.equal(actual.cliVersion, subjectEngineVersion(process.env));
   try {
     execFileSync(cli, ['join', '--invite', inviteToken, '--engine-url', base.origin], {
       stdio:['ignore','pipe','pipe'], timeout:20000,

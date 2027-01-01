@@ -17,6 +17,7 @@ if [[ -z ${QA_RELEASE:-} ]]; then
   export QA_RELEASE=$(sed -n 's/^release=//p' "$QA_RUNTIME/release-output")
 fi
 [[ $(jq -er .tag <<< "$QA_RELEASE") == "$QA_RELEASE_TAG" ]]
+python3 qa/lib/subject_version.py >/dev/null
 version=$(jq -er .version <<< "$QA_RELEASE")
 export SUBKIT_IMAGE=$(jq -r .engine_image <<< "$QA_RELEASE")
 export SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
@@ -69,7 +70,7 @@ expected=$(jq -r .engine_config_digest <<< "$QA_RELEASE")
 manifest=$(docker inspect --format '{{.Config.Image}}' "$engine")
 [[ $manifest == "$SUBKIT_IMAGE" ]]
 engine_version=$("${compose[@]}" exec -T engine /usr/local/bin/engine.bin --version)
-[[ $engine_version == *"$version"* ]]
+[[ $engine_version == "$version" ]]
 jq -n --arg cli "$("$SUBKIT_CLI" --version)" --arg engine "$engine_version" \
   --arg image "$manifest" --arg config "$actual" --arg cli_sha256 "$(sha256sum "$SUBKIT_CLI" | cut -d' ' -f1)" \
   --arg product_revision "$(jq -r .product_commit <<< "$QA_RELEASE")" \

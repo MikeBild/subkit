@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { PIN } from '../../release-pin.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const e = process.env;
 const started = performance.now();
@@ -10,7 +11,7 @@ const moved = 'curator-moved';
 const target = 'curator-target';
 const intakeOnly = 'curator-intake-only';
 const observations = {
-  release: e.QA_RELEASE_TAG ?? PIN.tag, version: (e.QA_RELEASE_TAG ?? PIN.tag).slice(1), persona: 'Synthetic catalog curator with workspace administrator permissions',
+  release: e.QA_RELEASE_TAG ?? PIN.tag, version: subjectEngineVersion(e, PIN.tag), persona: 'Synthetic catalog curator with workspace administrator permissions',
   machine_sha256: e.QA_MACHINE_SHA, image: e.SUBKIT_IMAGE,
   engine_binary_sha256: e.QA_ENGINE_BINARY_SHA, cli_binary_sha256: e.QA_CLI_SHA,
   image_config: e.QA_ENGINE_ID, cases: {},
