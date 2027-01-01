@@ -9,25 +9,20 @@ const isolated = journeys(import.meta.path);
 const PROMPT = "please save a task that plans the delivery route";
 const CLAIM = "The task is saved.";
 const WORDS = {
-  en: {
-    saved: "Saved a task",
-    notSaved: "Task not saved",
-    retry: "Ask again with a name, a goal and how to tell that it is done.",
-    reason: "The details of this step name the reason. Ask again once it is resolved.",
-    notRun: "Action not run",
-    askAgain: "This action did not run and changed nothing. Ask again and say what you need.",
-  },
-  de: {
-    saved: "Aufgabe gespeichert",
-    notSaved: "Aufgabe nicht gespeichert",
-    retry:
-      "Frag noch einmal und nenne einen Namen, ein Ziel und woran man erkennt, dass sie erledigt ist.",
-    reason:
-      "Die Details dieses Schritts nennen den Grund. Versuch es erneut, sobald er behoben ist.",
-    notRun: "Aktion nicht ausgeführt",
-    askAgain:
-      "Diese Aktion lief nicht und hat nichts geändert. Frag noch einmal und sag, was du brauchst.",
-  },
+  saved: "tool.name.saveTask",
+  notSaved: "tool.name.saveTask.failed",
+  retry: "tool.nextStep.describeTask",
+  reason: "tool.nextStep.readReason",
+  notRun: "tool.name.rejected",
+  askAgain: "tool.nextStep.askAgain",
+} as const;
+const ENGLISH = {
+  saved: "Saved a task",
+  notSaved: "Task not saved",
+  retry: "Ask again with a name, a goal and how to tell that it is done.",
+  reason: "The details of this step name the reason. Ask again once it is resolved.",
+  notRun: "Action not run",
+  askAgain: "This action did not run and changed nothing. Ask again and say what you need.",
 } as const;
 
 const failed = (error_code: string) => ({
@@ -84,8 +79,6 @@ async function details(app: Journey, callId: string): Promise<string> {
 }
 
 for (const locale of ["en", "de"] as const) {
-  const words = WORDS[locale];
-
   isolated(
     `Failed save (${locale}) › bug #1826: a rejected save_task says that no task was saved and how to retry`,
     async () => {
@@ -94,12 +87,12 @@ for (const locale of ["en", "de"] as const) {
         textMessage("m3", "assistant", CLAIM),
       ]);
       const notice = app.find("chat-task-not-saved")?.textContent;
-      expect(notice).toContain(words.notSaved);
-      expect(notice).toContain(words.retry);
+      expect(notice).toContain(app.t(WORDS.notSaved));
+      expect(notice).toContain(app.t(WORDS.retry));
       const row = await details(app, "save");
-      expect(row).toContain(words.notSaved);
-      expect(row).toContain(words.retry);
-      expect(transcript(app)).not.toContain(words.saved);
+      expect(row).toContain(app.t(WORDS.notSaved));
+      expect(row).toContain(app.t(WORDS.retry));
+      expect(transcript(app)).not.toContain(app.t(WORDS.saved));
       expect(app.missingKeys()).toEqual([]);
     },
   );
@@ -114,8 +107,8 @@ for (const locale of ["en", "de"] as const) {
       ]);
       for (const callId of ["write", "read"]) {
         const row = await details(app, callId);
-        expect(row).toContain(words.notRun);
-        expect(row).toContain(words.askAgain);
+        expect(row).toContain(app.t(WORDS.notRun));
+        expect(row).toContain(app.t(WORDS.askAgain));
       }
       expect(transcript(app)).not.toContain(app.t("tool.name.deleteConnector"));
       expect(transcript(app)).not.toContain(app.t("tool.background.listUsers.past"));
@@ -127,10 +120,10 @@ for (const locale of ["en", "de"] as const) {
 
 isolated("Failed save › a save_task that ran and failed points to its reason", async () => {
   const app = await open("en", [step("save", "save_task", failed("task_forbidden"))]);
-  expect(app.find("chat-task-not-saved")?.textContent).toContain(WORDS.en.reason);
+  expect(app.find("chat-task-not-saved")?.textContent).toContain(ENGLISH.reason);
   const row = await details(app, "save");
-  expect(row).toContain(WORDS.en.notSaved);
-  expect(row).not.toContain(WORDS.en.retry);
+  expect(row).toContain(ENGLISH.notSaved);
+  expect(row).not.toContain(ENGLISH.retry);
 });
 
 isolated("Failed save › a corrected save in the same turn leaves no notice", async () => {
@@ -140,8 +133,8 @@ isolated("Failed save › a corrected save in the same turn leaves no notice", a
     textMessage("m3", "assistant", CLAIM),
   ]);
   expect(app.find("chat-task-not-saved")).toBeNull();
-  expect(await details(app, "first")).toContain(WORDS.en.notSaved);
-  expect(await details(app, "second")).toContain(WORDS.en.saved);
+  expect(await details(app, "first")).toContain(ENGLISH.notSaved);
+  expect(await details(app, "second")).toContain(ENGLISH.saved);
 });
 
 isolated("Failed save › the notice belongs to the last turn only", async () => {
@@ -152,5 +145,5 @@ isolated("Failed save › the notice belongs to the last turn only", async () =>
     textMessage("m5", "assistant", "All right."),
   ]);
   expect(app.find("chat-task-not-saved")).toBeNull();
-  expect(await details(app, "save")).toContain(WORDS.en.notSaved);
+  expect(await details(app, "save")).toContain(ENGLISH.notSaved);
 });
