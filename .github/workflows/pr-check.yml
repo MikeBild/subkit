@@ -106,11 +106,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           set -eo pipefail
-          bun scripts/affected-tests.ts --list --depth 3 "$BASE_REV...HEAD" | awk '/\.test\.tsx?$/' > graph.txt
-          { git grep -lE 'readdirSync|globSync|new Glob|readdir\(' -- '*.test.ts' '*.test.tsx' || [ "$?" -eq 1 ]; } > scans.txt
-          # These two consumers must agree on the same delivery schedule.
-          printf '%s\n' apps/engine/src/http/routes/cockpit-events.test.ts apps/engine/src/notifications/cockpit-push-attention.test.ts > delivery-tests.txt
-          sort -u graph.txt scans.txt delivery-tests.txt > affected.txt
+          # scripts/affected-tests.ts decides alone which tests a change needs.
+          bun scripts/affected-tests.ts --list-delivery > delivery-tests.txt
+          bun scripts/affected-tests.ts --list --depth 3 "$BASE_REV...HEAD" > selected.txt
+          awk '/\.test\.tsx?$/' selected.txt | sort -u > affected.txt
           awk -v shard="$SHARD" 'NR % 8 == shard - 1' affected.txt > shard.txt
           echo "$(wc -l < affected.txt) affected test files, $(wc -l < shard.txt) in shard $SHARD"
       - name: Install Chromium for affected browser tests

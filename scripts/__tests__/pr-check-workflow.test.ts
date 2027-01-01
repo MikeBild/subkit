@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DELIVERY_TESTS } from "../lib/affected-selection.ts";
 
 const workflow = readFileSync(
   join(import.meta.dir, "../../.github/workflows/pr-check.yml"),
@@ -101,8 +102,13 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
       "retry passed",
     );
     expect(affected).toMatch(/path: \$\{\{ runner\.temp \}\}\/shard-logs\/\*\*\/\*\.log/);
-    expect(affected).toContain("apps/engine/src/notifications/cockpit-push-attention.test.ts");
-    expect(affected).toContain(file);
+    expect(affected).toContain(
+      "bun scripts/affected-tests.ts --list-delivery > delivery-tests.txt",
+    );
+    expect(DELIVERY_TESTS).toContain(
+      "apps/engine/src/notifications/cockpit-push-attention.test.ts",
+    );
+    expect(DELIVERY_TESTS).toContain(file);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
