@@ -116,3 +116,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-28 | Automate 1 cli journeys | Spec ready | features/UI-28-automate-1-cli-journeys |
 | QA-14518 | Automate 4 http journeys | Spec ready | features/QA-14518-automate-4-http-journeys |
 | QA-14520 | Automate 4 cli journeys | Spec ready | features/QA-14520-automate-4-cli-journeys |
+| PROJ-15 | Read the tools of a connected MCP server from the chat and over MCP | Spec ready | features/PROJ-15-read-the-tools-of-a-connected-mcp-server-from-th |
