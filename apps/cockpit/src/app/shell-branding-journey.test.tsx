@@ -90,3 +90,15 @@ for (const [state, value] of [
     expect(app.find("branding-attribution")).toBeNull();
     expect(app.text()).not.toContain("powered by");
   });
+
+isolated("bug 1814: the subtitle and the SubKit credit use a size of the type scale", async () => {
+  const app = await open(branding());
+  for (const testId of ["branding-subtitle-line", "branding-attribution"]) {
+    const classes = [...(app.find(testId)?.classList ?? [])];
+    expect(classes, testId).toContain("text-xs");
+    expect(
+      classes.filter((name) => name.startsWith("text-[")),
+      testId,
+    ).toEqual([]);
+  }
+});
