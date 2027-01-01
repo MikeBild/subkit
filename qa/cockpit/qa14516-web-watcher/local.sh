@@ -47,6 +47,10 @@ if [[ -n "${QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT:-}" ]]; then
 elif ! compose_available; then
   blocked 'Object storage is unavailable: configure QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT and its bucket/credentials or provide a working Docker Compose environment.'
 fi
+# The Cockpit steps need a real Chromium.
+qa_launcher_require_chromium
+python3 qa/release.py resolve-tag "$QA_PIN_TAG"
+qa_launcher_assert_release "$QA_PIN_COMMIT"
 # The Engine gets its own network namespace, in which gmail.googleapis.com is the synthetic mailbox. Ubuntu 24.04 forbids
 # unprivileged namespaces by default; a hosted runner is disposable, so only there the setting is lifted.
 if ! python3 "$QA_JOURNEY_DIR/gmail-host.py" --probe >/dev/null 2>&1 && [[ "${GITHUB_ACTIONS:-}" == true ]]; then
@@ -54,10 +58,6 @@ if ! python3 "$QA_JOURNEY_DIR/gmail-host.py" --probe >/dev/null 2>&1 && [[ "${GI
 fi
 namespace_cause=$(python3 "$QA_JOURNEY_DIR/gmail-host.py" --probe 2>&1) ||
   blocked "The synthetic mailbox cannot answer as gmail.googleapis.com: this host allows no unprivileged network namespace (${namespace_cause:-no cause given}). Allow unprivileged user namespaces, then retry."
-# The Cockpit steps need a real Chromium.
-qa_launcher_require_chromium
-python3 qa/release.py resolve-tag "$QA_PIN_TAG"
-qa_launcher_assert_release "$QA_PIN_COMMIT"
 # The synthetic mailbox answers as gmail.googleapis.com: a certificate of a run-local CA that only this Engine trusts, and
 # a network namespace for the Engine (gmail-host.py) in which that name leads to the mailbox and nothing to the internet.
 # Keys and CA disappear with $QA_RUNTIME.
