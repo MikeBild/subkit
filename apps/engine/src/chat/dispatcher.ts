@@ -25,6 +25,7 @@ import {
 import type { RunLoopResult } from "../conversations/types.ts";
 import type { Db } from "../db/index.ts";
 import { chatIdentities, chatSessions, chatWorkspaces, withSystemScope } from "../db/index.ts";
+import { withContext } from "../logging/context.ts";
 import { errorFields, logger } from "../logging/index.ts";
 import { tryAcquire } from "../notifications/index.ts";
 import { recordChatDelivery } from "../observability/index.ts";
@@ -408,6 +409,19 @@ async function handleChatEventImpl(
   if (!identity) throw new Error("dispatcher: identity is unexpectedly undefined after deny check");
   const user_id = identity.user_id;
   if (usage) usage.actorId = user_id;
+  return withContext({ actor_id: user_id }, () =>
+    handleLinkedEvent(deps, ev, opts, { tenant_id, workspace_row_id: workspace.id, user_id }),
+  );
+}
+
+async function handleLinkedEvent(
+  deps: DispatcherDeps,
+  ev: ChatEvent,
+  opts: HandleChatEventOpts,
+  linked: Omit<DeliveryScope, "notices">,
+): Promise<DispatchOutcome> {
+  const { db, adapter } = deps;
+  const { tenant_id, workspace_row_id, user_id } = linked;
 
   await auditAwait(
     {
@@ -449,7 +463,7 @@ async function handleChatEventImpl(
 
   if (ev.kind === "interaction" && ev.interaction) {
     const decoded = await decodeCardInteraction(
-      { db, tenant_id, workspace_row_id: workspace.id },
+      { db, tenant_id, workspace_row_id },
       ev.interaction,
     );
     if (!decoded) {
@@ -467,7 +481,7 @@ async function handleChatEventImpl(
     const delivered = await deliverTurn(
       deps,
       ev,
-      { tenant_id, workspace_row_id: workspace.id, user_id, notices },
+      { tenant_id, workspace_row_id, user_id, notices },
       decoded.conversation_id,
       { outcome: answered.result },
       opts,
@@ -496,7 +510,7 @@ async function handleChatEventImpl(
       .where(
         and(
           eq(chatSessions.tenant_id, tenant_id),
-          eq(chatSessions.workspace_id, workspace.id),
+          eq(chatSessions.workspace_id, workspace_row_id),
           eq(chatSessions.thread_id, threadKey),
         ),
       );
@@ -562,14 +576,13 @@ async function handleChatEventImpl(
     .where(
       and(
         eq(chatSessions.tenant_id, tenant_id),
-        eq(chatSessions.workspace_id, workspace.id),
+        eq(chatSessions.workspace_id, workspace_row_id),
         eq(chatSessions.thread_id, threadKey),
       ),
     )
     .limit(1);
 
   const visibility = chatThreadVisibility(ev);
-  const workspace_row_id = workspace.id;
   const stopTyping = keepTyping(adapter, target);
   try {
     const delivered = await converse();
