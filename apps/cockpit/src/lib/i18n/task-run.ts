@@ -26,6 +26,10 @@ export const taskRunEn = {
   "chat.runApproval.title": "The run is waiting for your go-ahead",
   "chat.runApproval.task": "Task: {name}",
   "chat.runApproval.open": "Open decision",
+  "chat.runStop.named":
+    "Stop the run {run} of the workflow “{name}”. Steps that already ran are not undone.",
+  "chat.runStop.run": "Stop the workflow run {run}. Steps that already ran are not undone.",
+  "chat.runStop.unnamed": "Stop this workflow run. Steps that already ran are not undone.",
   "chat.taskAction.task.named": "the task “{name}”",
   "chat.taskAction.task.unnamed": "this task",
   "chat.taskAction.run": "Start a run of {task} now, in its own conversation.",
@@ -67,6 +71,12 @@ export const taskRunDe: Record<keyof typeof taskRunEn, string> = {
   "chat.runApproval.title": "Der Run wartet auf dein Okay",
   "chat.runApproval.task": "Aufgabe: {name}",
   "chat.runApproval.open": "Entscheidung öffnen",
+  "chat.runStop.named":
+    "Den Run {run} des Workflows „{name}“ abbrechen. Bereits ausgeführte Schritte werden nicht rückgängig gemacht.",
+  "chat.runStop.run":
+    "Den Workflow-Run {run} abbrechen. Bereits ausgeführte Schritte werden nicht rückgängig gemacht.",
+  "chat.runStop.unnamed":
+    "Diesen Workflow-Run abbrechen. Bereits ausgeführte Schritte werden nicht rückgängig gemacht.",
   "chat.taskAction.task.named": "die Aufgabe „{name}“",
   "chat.taskAction.task.unnamed": "diese Aufgabe",
   "chat.taskAction.run": "Jetzt einen Run für {task} in einer eigenen Unterhaltung starten.",
