@@ -11,6 +11,33 @@ const root = join(import.meta.dir, "../..");
 const catalog = parseCatalog(await Bun.file(join(root, "qa/journeys/catalog.json")).json());
 const suite = catalog.suites["desktop-nightly"]!;
 
+const DRIVER_COMPILE_SECONDS = 300;
+const SIGNIN_FIXTURE_START_SECONDS = 480;
+const SUITE_STOP_GRACE_MINUTES = 2;
+const INSTALL_AND_UPLOAD_MINUTES = 25;
+const GITHUB_HOSTED_JOB_LIMIT_MINUTES = 360;
+
+test("bug #1796: the Desktop budget covers the time limit of every journey it selects", () => {
+  const listed = Bun.spawnSync(["python3", "qa/desktop/nightly/run.py", "--list"], { cwd: root });
+  expect(listed.exitCode).toBe(0);
+  const plan = JSON.parse(listed.stdout.toString()) as { ids: string[]; estimated_seconds: number };
+  expect(suite.cases.filter((id) => !plan.ids.includes(id))).toEqual([]);
+  expect(suite.budgetMinutes * 60).toBeGreaterThanOrEqual(
+    plan.estimated_seconds + DRIVER_COMPILE_SECONDS + SIGNIN_FIXTURE_START_SECONDS,
+  );
+});
+
+test("bug #1796: the Desktop job outlasts the budget and still has time to upload the evidence", async () => {
+  const workflow = Bun.YAML.parse(
+    await Bun.file(join(root, ".github/workflows/journeys.yml")).text(),
+  ) as { jobs: { desktop: { "timeout-minutes": number } } };
+  const minutes = workflow.jobs.desktop["timeout-minutes"];
+  expect(minutes).toBeGreaterThanOrEqual(
+    suite.budgetMinutes + SUITE_STOP_GRACE_MINUTES + INSTALL_AND_UPLOAD_MINUTES,
+  );
+  expect(minutes).toBeLessThanOrEqual(GITHUB_HOSTED_JOB_LIMIT_MINUTES);
+});
+
 test("bug #1796: a run whose budget ends early gives every selected journey one result with the reason", () => {
   const result = Bun.spawnSync(
     ["python3", "-m", "unittest", "qa/desktop/nightly/budget_end_test.py"],
