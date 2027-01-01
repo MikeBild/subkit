@@ -24,7 +24,7 @@ const catalog: Catalog = parseCatalog({
       suite: "ui",
       tier: "regression",
     },
-    { id: "c-untagged", surface: "cockpit", status: "known-failing", suite: "ui" },
+    { id: "c-untagged", surface: "cockpit", status: "known-failing", suite: "ui", issue: 1 },
     { id: "d-full", surface: "http", status: "automated", suite: "api", tier: "full" },
     { id: "e-planned", surface: "http", status: "spec-only", tier: "smoke" },
   ],

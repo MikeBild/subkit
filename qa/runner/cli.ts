@@ -8,8 +8,10 @@ import { loadFeatureTree } from "./adapters/features.ts";
 import { githubClient } from "./adapters/github.ts";
 import { sofakitClient } from "./adapters/sofakit.ts";
 import { buildMainSubject, installSubject, resolveReleaseSubject } from "./adapters/subject.ts";
-import { capture } from "./adapters/system.ts";
+import { capture, readJson } from "./adapters/system.ts";
+import { previousVerdictState } from "./adapters/verdict-state.ts";
 import { GROWTH_LABEL, grow } from "./app/grow.ts";
+import { LOST_VERDICT_LABEL, publishLostVerdicts } from "./app/lost-verdicts.ts";
 import { readReports, runSuites, type SuiteReport } from "./app/run.ts";
 import { type Catalog, PLATFORMS, type Platform, parseCatalog, SURFACES } from "./core/catalog.ts";
 import {
@@ -19,6 +21,12 @@ import {
   retestPurpose,
 } from "./core/desktop-retest.ts";
 import { checkFeatures } from "./core/feature-check.ts";
+import {
+  lacksVerdict,
+  listedSuites,
+  nextVerdictState,
+  parseVerdictState,
+} from "./core/lost-verdicts.ts";
 import {
   blockedByEnvironment,
   blockedReport,
@@ -46,6 +54,11 @@ const LABELS = [
     name: DRIVER_ONLY_LABEL,
     color: "C5DEF5",
     description: "Closing retests only the corrected journey driver on the latest signed release",
+  },
+  {
+    name: LOST_VERDICT_LABEL,
+    color: "FBCA04",
+    description: "Journey suites that gave no verdict in two runs in a row",
   },
   ...["critical", "major", "minor"].map((severity) => ({
     name: `severity:${severity}`,
@@ -125,6 +138,8 @@ function summarize(reports: readonly SuiteReport[], subject: Subject | null): st
   const count = (outcome: string) => reports.filter((report) => report.outcome === outcome).length;
   const lines = [
     `## Journeys${subject ? ` on ${subjectLabel(subject)}` : ""}`,
+    "",
+    `**${reports.filter((report) => lacksVerdict(report.outcome)).length} of ${reports.length} suites without a verdict** (blocked or inconclusive)`,
     "",
     `${reports.length} suites · ${count("passed")} passed · ${count("regression")} regression · ${count("blocked")} blocked · ${count("inconclusive")} inconclusive`,
     "",
@@ -496,6 +511,54 @@ async function commandSummary(args: string[]) {
   if (retest) failUnlessRetestPassed(retest, reports);
 }
 
+const plannedSuites = (plans: readonly string[]): string[] =>
+  plans.flatMap((plan) =>
+    (JSON.parse(plan) as { include: { suites: string }[] }).include.flatMap(
+      (entry) => listOf(entry.suites) ?? [],
+    ),
+  );
+
+/**
+ * Compares this run with the previous one, writes the state for the next run and, with QA_PUBLISH=1,
+ * keeps the one collected issue about suites without a verdict up to date.
+ */
+async function commandLostVerdicts(args: string[]) {
+  const { positionals, values } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      plan: { type: "string", multiple: true },
+      previous: { type: "string" },
+      state: { type: "string" },
+    },
+  });
+  if (!values.plan?.length || !values.state)
+    throw new Error("lost-verdicts needs --plan <plan JSON> and --state <file to write>");
+  const publish = process.env.QA_PUBLISH === "1";
+  const runId = process.env.GITHUB_RUN_ID ?? "";
+  const previous = values.previous
+    ? parseVerdictState(await readJson(values.previous))
+    : publish
+      ? await previousVerdictState(REPO, runId, ROOT)
+      : null;
+  const { catalog } = await loadCatalog();
+  const state = nextVerdictState(previous, {
+    catalog,
+    planned: plannedSuites(values.plan),
+    reports: await readReports(positionals),
+    runUrl: `https://github.com/${REPO}/actions/runs/${runId}`,
+  });
+  // Written before the issue changes, so a failed GitHub call does not lose this run's count.
+  await writeFile(values.state, `${JSON.stringify(state, null, 2)}\n`);
+  const issue = publish
+    ? await publishLostVerdicts(githubClient(REPO, ROOT), state)
+    : { kind: "none" as const };
+  const count = listedSuites(state).length;
+  process.stdout.write(
+    `\n${count} suites without a verdict in two or more runs in a row${issue.kind === "none" ? "" : ` · issue #${issue.number} ${issue.kind}`}\n`,
+  );
+}
+
 async function commandSpecs(args: string[]) {
   const { values } = parseArgs({ args, options: { check: { type: "boolean" } } });
   const { catalog } = await loadCatalog();
@@ -597,6 +660,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<void>> = {
   "retest-target": commandRetestTarget,
   "desktop-retest": commandDesktopRetest,
   summary: commandSummary,
+  "lost-verdicts": commandLostVerdicts,
   specs: commandSpecs,
   features: commandFeatures,
   grow: commandGrow,

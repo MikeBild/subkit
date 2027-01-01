@@ -12525,6 +12525,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1793,
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
@@ -12549,6 +12550,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1793,
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
@@ -39295,6 +39297,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1817,
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -39340,6 +39343,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1815,
       "tier": "regression",
       "severity": "critical",
       "criteria": [

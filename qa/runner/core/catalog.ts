@@ -132,6 +132,13 @@ export function parseCatalog(raw: unknown): Catalog {
       fail(`${journey.id} needs an existing suite`);
     if (journey.suite && !suites[journey.suite]?.cases.includes(journey.id))
       fail(`${journey.id} is not listed in suite ${journey.suite}`);
+    if (
+      journey.status === "known-failing" &&
+      !(Number.isInteger(journey.issue) && Number(journey.issue) > 0)
+    )
+      fail(
+        `${journey.id} is known-failing and needs issue, the number of the GitHub issue that tracks its defect`,
+      );
   }
   return data as unknown as Catalog;
 }

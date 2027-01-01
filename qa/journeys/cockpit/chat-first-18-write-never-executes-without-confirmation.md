@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** A prepared workflow that posts to the write fixture, with its final-run card open. No workspace rule covers the write. Slack is linked through the Chat SDK test utilities, an MCP client has a personal key, and a local unchecked model is the chat model.  
 **When:** Try every path without confirming: ask the chat to run the workflow, let its schedule time pass, ask in the Slack thread to run it, call run_workflow over MCP, then decline the card.  
 **Read back through:** Cockpit, Slack test utilities, MCP, write fixture log and independent HTTP readback  
-**Status:** automated, known to fail · suite `launcher-qa14521-final-run` · One product defect on main; no path writes. MCP run_workflow for the saved, unconfirmed workflow answers tool_failed "Too small: expected array to have >=1 items" instead of saying that a confirmation is required: the direct call tries out its own empty draft (new-workflow, 0 steps), not the saved one.
+**Status:** automated, known to fail · suite `launcher-qa14521-final-run` · [#1815](https://github.com/MikeBild/subkit/issues/1815) · One product defect on main; no path writes. MCP run_workflow for the saved, unconfirmed workflow answers tool_failed "Too small: expected array to have >=1 items" instead of saying that a confirmation is required: the direct call tries out its own empty draft (new-workflow, 0 steps), not the saved one.
 
 **Then (acceptance criteria):**
 
