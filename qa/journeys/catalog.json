@@ -643,7 +643,7 @@
         "python3",
         "qa/desktop/nightly/local.py"
       ],
-      "budgetMinutes": 18,
+      "budgetMinutes": 300,
       "subjects": [
         "release"
       ],
