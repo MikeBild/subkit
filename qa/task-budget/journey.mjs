@@ -230,12 +230,11 @@ try {
         await page.waitForURL(url=>url.href.includes(dueRun.next.id));
         row.opened_linked_run=true;
       }else{
-        const expectedPath='/v1/task-runs/'+dueRun.next.id;
-        const [response]=await Promise.all([
-          page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===expectedPath),
-          control.click(),
-        ]);
-        row.opened_linked_run=response.ok();
+        // The run opens beside the history and its ID goes into the address.
+        await control.click();
+        await page.waitForURL(url=>url.searchParams.get('task_run')===dueRun.next.id);
+        await test(page,'task-run-sheet').waitFor();
+        row.opened_linked_run=true;
       }
       assert.equal(row.opened_linked_run,true);
       return;

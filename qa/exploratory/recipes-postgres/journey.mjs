@@ -283,7 +283,8 @@ async function directControls(tenant) {
       index: 0, id: 'call_' + invocation.marker, type: 'function',
       function: { name: toolName, arguments: JSON.stringify(invocation.args) },
     } : null;
-    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior });
+    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior,
+      ...(allowed ? {} : { workflowTools: (body.tools ?? []).map(tool => tool.function.name).filter(name => /^wf_|workflow/.test(name)) }) });
     const meta = { id: 'postgres-control-model', created: 1, model: body.model };
     const content = call ? null : 'Synthetic PostgreSQL control finished.';
     const finish = call ? 'tool_calls' : 'stop';

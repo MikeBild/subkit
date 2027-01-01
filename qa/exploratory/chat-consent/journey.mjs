@@ -168,14 +168,14 @@ try {
       const thread = await request();
       const allow = owner.getByRole('button',{name:'Allow once',exact:true}).first();
       await allow.waitFor({timeout:18000});
-      const title = owner.getByText('Your decision',{exact:true}).first();
+      const title = owner.getByText('Approve external changes?',{exact:true}).first();
       await title.waitFor();
       const text = await owner.getByTestId(/^chat-(message-[0-9]+-)?approval$/).filter({visible:true}).first().innerText();
       const row = { label, thread, visible:text, before:notes() };
       results.decisions.push(row);
       assert.equal(row.before.length, choose === "Allow once" ? expected - 1 : expected);
       await shot(owner,label);
-      assert.match(text,/Your decision/);
+      assert.match(text,/Approve external changes\?/);
       assert.match(text,/Target\s+Notes/);
       assert.match(text,/Cedar Notes/);
       assert.match(text,/Cedar handoff note/);

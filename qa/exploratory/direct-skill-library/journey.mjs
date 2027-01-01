@@ -135,11 +135,11 @@ try {
   assert.equal(created.status,'draft');
   assert.equal(created.body,original);
   await page.waitForURL(url=>url.pathname==='/cockpit/skills/'+created.id);
-  const turnOn=async()=>{
+  const turnOn=async id=>{
     await page.getByTestId('kn-skills-activate').click();
-    return action(page,'POST',path+'/publish',()=>page.getByTestId('skill-review-publish').click());
+    return action(page,'POST',skills+'/'+id+'/publish',()=>page.getByTestId('skill-review-publish').click());
   };
-  const activated=await turnOn();
+  const activated=await turnOn(created.id);
   assert.equal(activated.status,'active');
   assert.equal(activated.body,original);
   const independent=async suffix=>(await request(path+(suffix??''),{expected:200,key:reader})).json;
@@ -165,7 +165,13 @@ try {
   await details(page,created.id);
   await page.getByTestId('kn-skills-edit').click();
   await editor(page,revised);
-  const edited=await action(page,'PATCH',path,()=>page.getByTestId('kn-save').click());
+  // Editing an active Skill writes a revision draft; the Skill changes once the person turns it on.
+  const revision=await action(page,'POST',path+'/revisions',()=>page.getByTestId('kn-save').click());
+  assert.equal(revision.status,'draft');
+  assert.deepEqual(facts(await independent()),facts(tagged));
+  await page.waitForURL(url=>url.pathname==='/cockpit/skills/'+revision.id);
+  const edited=await turnOn(revision.id);
+  assert.equal(edited.id,created.id);
   assert.equal(edited.version,tagged.version+1);
   assert.equal(edited.body,revised);
   assert.deepEqual(facts(await independent()),facts(edited));
