@@ -269,6 +269,43 @@ describe("detectUserIntent", () => {
     });
   });
 
+  describe("a question about the tools of a connector keeps the tools available", () => {
+    test.each([
+      "Which tools does my MCP connector 5f0c1d2e-0000-4000-8000-000000000001 offer? I want a workflow step that calls read_docs.",
+      "Which tools does my MCP connector acc-three offer?",
+      "Show me the tools of my connector acc-three",
+      "List the tools of the MCP connector acc-three",
+      "Show my connector acc-three. Which tools does it have?",
+      "List my connectors and their tools",
+      "How many tools does my MCP connector acc-three offer?",
+      "Show me why my connector acc-three offers no tools",
+      "Which tools does the docs MCP server offer for a workflow step?",
+      "Welche Tools bietet mein MCP-Connector acc-three an?",
+      "Zeig mir die Tools meines Connectors acc-three",
+      "Welche Werkzeuge hat der Connector acc-three?",
+      "Wie viele Tools hat mein Connector acc-three?",
+      "Welche Tools bietet mein MCP-Server, die ich in einem Workflow nutzen kann?",
+    ])("%s", (message) => {
+      for (const connectors_complete of [true, false]) {
+        const intent = detectUserIntent(message, { workflows_complete: true, connectors_complete });
+        expect(intent).toEqual({ reason: "connector_tools_question" });
+      }
+    });
+
+    test.each([
+      "Which connectors do I have?",
+      "List my connectors without using tools",
+      "Which connectors do I have? Do not use any tools.",
+      "Which connectors and tools do I have?",
+      "Welche Connectors habe ich?",
+      "Zeige meine Connectors, ohne Tools aufzurufen",
+      "Welche Tools und Connectors habe ich?",
+      "How many connectors do I have?",
+    ])("a question that only lists connectors stays as it is: %s", (message) => {
+      expect(detectUserIntent(message).forceNoTools).toBe(true);
+    });
+  });
+
   test("'wieviele executions' is NOT enumeration — executions are not in the snapshot", () => {
     const res = detectUserIntent("wieviele executions gibt es?");
     expect(res.forceNoTools).toBeUndefined();

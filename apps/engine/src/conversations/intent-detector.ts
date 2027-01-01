@@ -4,6 +4,7 @@ import {
   mentionsPreview,
 } from "@shared/i18n/keep-off-phrases.ts";
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
+import { mentionsConnectorTools } from "./connector-tools-question.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
   matchesWorkflowAuthoringPattern,
@@ -113,6 +114,7 @@ function enumerationIntent(text: string, coverage: EnumerationCoverage): Detecte
   if (coverage.names_existing_workflow === true) {
     return { reason: "enumeration_names_workflow" };
   }
+  if (mentionsConnectorTools(text)) return { reason: "connector_tools_question" };
   if (isCountOnly(text)) {
     return { forceNoTools: true, reason: "enumeration_count_from_snapshot" };
   }
