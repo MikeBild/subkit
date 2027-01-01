@@ -236,13 +236,15 @@ class CertificateSetupTest(unittest.TestCase):
     HOSTED = {"QA_EXECUTION_HOST": "github-actions-journeys", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS"}
     LOCAL = {**HOSTED, "RUNNER_ENVIRONMENT": ""}
 
-    def session(self, failures=(), environment=HOSTED, body=None, once=False):
+    def session(self, failures=(), environment=HOSTED, body=None):
         steps = []
+        vault_native.keep_trust_settings.cache_clear()
 
         def command(args, **options):
-            step = args[1] if args[0] == "mkcert" else args[-1]
+            step = (args[1] if args[0] == "mkcert" else "deny" if "deny" in args else
+                    "certificate" if "req" in args else args[-1])
             steps.append(step)
-            if step in failures and not (once and steps.count(step) > 1):
+            if step in failures:
                 raise failures[step]
             return subprocess.CompletedProcess(args, 0, b"", b"")
 
@@ -264,9 +266,10 @@ class CertificateSetupTest(unittest.TestCase):
         finally:
             self.steps, self.log = steps, log.getvalue()
 
-    def test_hosted_mac_renews_the_authorization_service_before_each_trust_change(self):
+    def test_hosted_mac_keeps_one_denied_entry_and_renews_the_authorization_before_each_trust_change(self):
         self.session()
-        self.assertEqual(self.steps, ["-cert-file", "authd", "-install", "session", "authd", "-uninstall"])
+        self.assertEqual(self.steps, ["-cert-file", "certificate", "authd", "deny", "authd", "-install", "session",
+                                      "authd", "-uninstall"])
 
     def test_any_other_mac_keeps_its_trust_prompt(self):
         self.session(environment=self.LOCAL)
@@ -286,16 +289,6 @@ class CertificateSetupTest(unittest.TestCase):
             self.session({"-install": subprocess.TimeoutExpired("mkcert", 40, None, b"waiting for a password")})
         self.assertEqual(str(raised.exception), "mkcert -install timed out after 40 s: waiting for a password")
         self.assertEqual(self.steps[-2:], ["authd", "-uninstall"])
-        self.assertEqual(self.steps.count("-install"), 2)
-
-    def test_one_hanging_trust_change_is_tried_again_only_on_the_hosted_mac(self):
-        hanging = {"-uninstall": subprocess.TimeoutExpired("mkcert", 40)}
-        self.session(hanging, once=True)
-        self.assertEqual(self.steps[-4:], ["authd", "-uninstall", "(authd|security)", "-uninstall"])
-        self.assertIn("mkcert -uninstall timed out after 40 s", self.log)
-        with self.assertRaises(vault_native.CertificateSetupError):
-            self.session(hanging, environment=self.LOCAL, once=True)
-        self.assertEqual(self.steps.count("-uninstall"), 1)
 
     def test_failing_cleanup_does_not_hide_a_journey_error_but_is_reported_alone(self):
         failures = {"-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found")}
@@ -306,15 +299,19 @@ class CertificateSetupTest(unittest.TestCase):
 
 
 class ScriptStopTest(unittest.TestCase):
-    def test_a_stop_names_the_step_and_only_a_plain_error_code(self):
-        record = {"stop": "ref_not_found", "wanted": "browser_sign_in"}
-        self.assertEqual(vault_native.script_stop(record, []),
-                         "scripted model stopped: ref_not_found for browser_sign_in")
-        call = {"tool": "browser_open", "result": {"ok": False, "error_code": "site_insecure"}}
-        self.assertEqual(vault_native.script_stop(record, [call]),
-                         "scripted model stopped: ref_not_found for browser_sign_in after browser_open (site_insecure)")
-        call["result"] = {"error_code": "secret value 123"}
-        self.assertNotIn("secret", vault_native.script_stop(record, [call]))
+    def test_a_stop_names_the_step_and_only_plain_codes_of_the_calls_before_it(self):
+        def stopped(*results):
+            messages = []
+            for number, result in enumerate(results):
+                messages += [{"role": "assistant", "tool_calls": [{"id": str(number), "function": {"name": "browser_open"}}]},
+                             {"role": "tool", "tool_call_id": str(number), "content": json.dumps(result)}]
+            return vault_native.script_stop({"stop": "ref_not_found", "wanted": "browser_sign_in",
+                                             "body": {"messages": messages}})
+        start = "scripted model stopped: ref_not_found for browser_sign_in after "
+        self.assertEqual(stopped(), start + "no call")
+        self.assertEqual(stopped({"ok": True}, {"ok": False, "error_code": "site_insecure"}),
+                         start + "browser_open: ok, browser_open: site_insecure")
+        self.assertEqual(stopped({"error_code": "Secret value 123"}), start + "browser_open: no code")
 
 
 class HarnessHashTest(unittest.TestCase):
