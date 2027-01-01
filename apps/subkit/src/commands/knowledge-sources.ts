@@ -48,6 +48,36 @@ function tagList(value: string): string[] {
     .filter((t) => t.length > 0);
 }
 
+type SourceOrigin = { kind: "file"; path: string } | { kind: "url"; url: string };
+
+function sourceOrigin(args: { file?: string | undefined; url?: string | undefined }): SourceOrigin {
+  const { file, url } = args;
+  if (file !== undefined && url === undefined) return { kind: "file", path: file };
+  if (url !== undefined && file === undefined) return { kind: "url", url };
+  throw new Error(
+    file === undefined
+      ? "one of --file or --url is required"
+      : "--file and --url cannot be used together; give only one of them",
+  );
+}
+
+interface SourceMetadataFlags {
+  description?: string | undefined;
+  category?: string | undefined;
+  tags?: string | undefined;
+  scope?: string | undefined;
+  "workflow-id"?: string | undefined;
+}
+
+function sourceMetadata(args: SourceMetadataFlags): Omit<KnowledgeSourceMetadata, "name"> {
+  return {
+    ...catalogMetadataCreate(args),
+    ...(args.tags ? { tags: tagList(args.tags) } : {}),
+    ...(args.scope ? { scope: knowledgeScope(args.scope) } : {}),
+    ...(args["workflow-id"] ? { workflow_id: args["workflow-id"] } : {}),
+  };
+}
+
 const listCommand = defineCommand({
   meta: { name: "list", description: "List knowledge sources" },
   args: {
@@ -119,11 +149,108 @@ const searchCommand = defineCommand({
   },
 });
 
+async function createFromFile(
+  client: EngineClient,
+  path: string,
+  args: SourceMetadataFlags & { name?: string | undefined },
+  jsonMode: boolean,
+): Promise<void> {
+  const filePath = sanitizePathInput(path);
+  const fileBuffer = readFileSync(filePath);
+  const size_bytes = statSync(filePath).size;
+  const mime_type = detectMime(filePath);
+  const title = args.name ?? basename(filePath);
+
+  const intent: KnowledgeSourceIntent = {
+    kind: "knowledge_source",
+    file_path: filePath,
+    title,
+    mime_type,
+    size_bytes,
+  };
+  await renderIntent(intent, { jsonMode });
+
+  let file: Awaited<ReturnType<typeof uploadPath>>;
+  let ks: Schemas["KnowledgeSource"];
+  try {
+    file = await uploadPath(client, filePath, { quiet: true });
+  } catch (err) {
+    const phases: PlanStep[] = [
+      {
+        id: "upload",
+        label: "Upload",
+        status: "failed",
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { id: "create", label: "Create", status: "pending" },
+      { id: "link", label: "Link", status: "pending" },
+    ];
+    await renderTaskList(phases, { jsonMode });
+    throw err;
+  }
+  const metadata: KnowledgeSourceMetadata = { name: title, ...sourceMetadata(args) };
+  try {
+    ks = await client.createKnowledgeSource(
+      {
+        name: title,
+        content: fileBuffer,
+        mime_type,
+      },
+      metadata,
+    );
+  } catch (err) {
+    const phases: PlanStep[] = [
+      { id: "upload", label: "Upload", status: "succeeded" },
+      {
+        id: "create",
+        label: "Create",
+        status: "failed",
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { id: "link", label: "Link", status: "pending" },
+    ];
+    await renderTaskList(phases, { jsonMode });
+    throw err;
+  }
+
+  let linkFailed = false;
+  const ksId = ks.id || null;
+  if (ksId) {
+    try {
+      await client.linkFile(file.id, {
+        resource_type: "knowledge_source",
+        resource_id: ksId,
+      });
+    } catch {
+      linkFailed = true;
+    }
+  }
+
+  printJson(ks);
+
+  const summary: KnowledgeSourceSummary = {
+    kind: "knowledge_source",
+    id: ksId ?? "(unknown)",
+    name: ks.name,
+    mime_type,
+    size_bytes,
+    ...(typeof ks.description === "string" ? { description: ks.description } : {}),
+    tags: ks.tags,
+    ...(file.id ? { file_id: file.id } : {}),
+    ...(linkFailed ? { link_failed: true } : {}),
+  };
+  await renderSummary(summary, { jsonMode });
+}
+
 const createCommand = defineCommand({
-  meta: { name: "create", description: "Upload a file as a knowledge source" },
+  meta: { name: "create", description: "Create a knowledge source from a file or a web address" },
   args: {
-    file: { type: "string", required: true, description: "Path to file" },
-    name: { type: "string", description: "Source name (defaults to the filename)" },
+    file: { type: "string", description: "Path to file (either --file or --url)" },
+    url: {
+      type: "string",
+      description: "Web address the engine reads (either --file or --url)",
+    },
+    name: { type: "string", description: "Source name (defaults to the filename or the address)" },
     ...catalogMetadataArgs,
     tags: {
       type: "string",
@@ -140,96 +267,40 @@ const createCommand = defineCommand({
     const jsonMode = Boolean(args.json);
     return withCommandErrors(
       async () => {
-        const filePath = sanitizePathInput(args.file);
-        const fileBuffer = readFileSync(filePath);
-        const size_bytes = statSync(filePath).size;
-        const mime_type = detectMime(filePath);
-        const title = args.name ?? basename(filePath);
-
-        const intent: KnowledgeSourceIntent = {
-          kind: "knowledge_source",
-          file_path: filePath,
-          title,
-          mime_type,
-          size_bytes,
-        };
-        await renderIntent(intent, { jsonMode });
-
-        let file: Awaited<ReturnType<typeof uploadPath>>;
-        let ks: Schemas["KnowledgeSource"];
-        try {
-          file = await uploadPath(client, filePath, { quiet: true });
-        } catch (err) {
-          const phases: PlanStep[] = [
-            {
-              id: "upload",
-              label: "Upload",
-              status: "failed",
-              detail: err instanceof Error ? err.message : String(err),
-            },
-            { id: "create", label: "Create", status: "pending" },
-            { id: "link", label: "Link", status: "pending" },
-          ];
-          await renderTaskList(phases, { jsonMode });
-          throw err;
+        const origin = sourceOrigin(args);
+        if (origin.kind === "file") {
+          await createFromFile(client, origin.path, args, jsonMode);
+          return;
         }
-        const metadata: KnowledgeSourceMetadata = { name: title, ...catalogMetadataCreate(args) };
-        if (args.tags) metadata.tags = tagList(args.tags);
-        if (args.scope) metadata.scope = knowledgeScope(args.scope);
-        if (args["workflow-id"]) metadata.workflow_id = args["workflow-id"];
-        try {
-          ks = await client.createKnowledgeSource(
-            {
-              name: title,
-              content: fileBuffer,
-              mime_type,
-            },
-            metadata,
-          );
-        } catch (err) {
-          const phases: PlanStep[] = [
-            { id: "upload", label: "Upload", status: "succeeded" },
-            {
-              id: "create",
-              label: "Create",
-              status: "failed",
-              detail: err instanceof Error ? err.message : String(err),
-            },
-            { id: "link", label: "Link", status: "pending" },
-          ];
-          await renderTaskList(phases, { jsonMode });
-          throw err;
-        }
-
-        let linkFailed = false;
-        const ksId = ks.id || null;
-        if (ksId) {
-          try {
-            await client.linkFile(file.id, {
-              resource_type: "knowledge_source",
-              resource_id: ksId,
-            });
-          } catch {
-            linkFailed = true;
-          }
-        }
-
-        printJson(ks);
-
-        const summary: KnowledgeSourceSummary = {
-          kind: "knowledge_source",
-          id: ksId ?? "(unknown)",
-          name: ks.name,
-          mime_type,
-          size_bytes,
-          ...(typeof ks.description === "string" ? { description: ks.description } : {}),
-          tags: ks.tags,
-          ...(file.id ? { file_id: file.id } : {}),
-          ...(linkFailed ? { link_failed: true } : {}),
-        };
-        await renderSummary(summary, { jsonMode });
+        const source = await client.createKnowledgeSourceFromUrl({
+          url: origin.url,
+          ...(args.name ? { name: args.name } : {}),
+          ...sourceMetadata(args),
+        });
+        printJson(source);
       },
       { json: jsonMode },
+    );
+  },
+});
+
+const refreshCommand = defineCommand({
+  meta: {
+    name: "refresh",
+    description: "Read the web address of a knowledge source again now",
+  },
+  args: {
+    id: { type: "positional", required: true, description: "Knowledge source id" },
+    json: { type: "boolean", description: "JSON output, also for errors", default: false },
+  },
+  async run({ args }) {
+    const { engine_url, api_key, active_tenant_id } = resolveProfile();
+    const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+    return withCommandErrors(
+      async () => {
+        printJson(await client.refreshKnowledgeSource(args.id));
+      },
+      { json: Boolean(args.json) },
     );
   },
 });
@@ -448,6 +519,7 @@ export const knowledgeSourcesCommand = defineCommand({
     get: getCommand,
     search: searchCommand,
     create: createCommand,
+    refresh: refreshCommand,
     import: importCommand,
     patch: patchCommand,
     analyze: analyzeCommand,

@@ -150,3 +150,10 @@ Set or remove the review date of a source like this:
 subkit knowledge-sources patch <source-id> --review-due 2026-12-31
 subkit knowledge-sources patch <source-id> --review-due none
 ```
+
+Add a source from a web address, and read the address again later, for example after a release:
+
+```bash
+subkit knowledge-sources create --url https://docs.example.com/handbook
+subkit knowledge-sources refresh <source-id>
+```

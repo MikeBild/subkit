@@ -44,7 +44,7 @@
     "skills": { "flags": ["json", "limit", "file", "title"], "positionals": ["sub"] },
     "skill-candidates": { "flags": ["json", "limit"], "positionals": ["sub"] },
     "knowledge-sources": {
-      "flags": ["json", "file", "name", "description"],
+      "flags": ["json", "file", "url", "name", "description"],
       "positionals": ["sub"]
     },
     "discovery": { "flags": ["kind", "json"], "positionals": [] },
