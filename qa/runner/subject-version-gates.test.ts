@@ -84,8 +84,19 @@ const providerGate = (source: string) => [
   ),
   ...cliGate(source),
 ];
-const healthGate = (source: string) =>
-  line(/jq -e --arg version /)(source).map((text) => `cat "$QA_RUNTIME/health.json" | ${text}`);
+/** Everything between the operator engine's readiness and the end of its /health check. */
+const healthGate = (source: string) => {
+  const check = source.indexOf("jq -e --arg version ");
+  const ready = source.lastIndexOf('"$QA_BASE/ready" >/dev/null\n', check);
+  return [
+    `curl() { cat "$QA_RUNTIME/health.json"; }`,
+    "start() {",
+    source.slice(source.indexOf("\n", ready) + 1, source.indexOf("\n", check)),
+    "}",
+    "QA_BASE=http://engine.invalid",
+    "start",
+  ];
+};
 const clipperGate = (source: string) => [
   'release_json="$QA_RUNTIME/subject.json"; tag="$QA_RELEASE_TAG"; commit=fixture; unset QA_VERSION',
   ...line(/^version=|^export .*QA_VERSION=/)(source),
@@ -142,6 +153,7 @@ async function gateExit(
   kind: Subject["kind"],
   reported: string,
   tagged = version,
+  overrides: Record<string, string> = {},
 ) {
   const root = await directory();
   const env = await subjectEnv(kind, root, tagged);
@@ -161,6 +173,7 @@ async function gateExit(
     cwd: repo,
     env: {
       ...env,
+      ...overrides,
       QA_PIN_VERSION: version,
       output: root,
       run_dir: root,
@@ -179,16 +192,45 @@ describe("bug #1645: version gates of the shell wrappers", () => {
     for (const kind of kinds) {
       test(`${script} ${gateNames.get(gate)} gate accepts only the ${kind} subject's version`, async () => {
         expect(await gateExit(script, gate, kind, version)).toBe(0);
-        for (const reported of wrongVersions)
+        for (const reported of [...wrongVersions, ""])
           expect(await gateExit(script, gate, kind, reported), reported).not.toBe(0);
       });
 
       test(`${script} ${gateNames.get(gate)} gate refuses a ${kind} tag that contradicts the version`, async () => {
-        for (const reported of [version, otherVersion])
-          expect(await gateExit(script, gate, kind, reported, otherVersion)).not.toBe(0);
+        // The lookup fails and prints nothing, so an empty version must not count as equal.
+        for (const reported of [version, otherVersion, ""])
+          expect(
+            await gateExit(script, gate, kind, reported, otherVersion),
+            `reported "${reported}"`,
+          ).not.toBe(0);
       });
     }
   }
+
+  for (const name of ["branding", "recipes-communications"]) {
+    test(`qa/exploratory/${name}/run.sh CLI gate refuses metadata that names no version`, async () => {
+      const overrides = { QA_RELEASE: JSON.stringify({ tag: `v${version}` }) };
+      // jq prints null for the missing version and fails.
+      for (const reported of ["null", "", version])
+        expect(
+          await gateExit(
+            `qa/exploratory/${name}/run.sh`,
+            cliGate,
+            "release",
+            reported,
+            version,
+            overrides,
+          ),
+          `reported "${reported}"`,
+        ).not.toBe(0);
+    });
+  }
+
+  test("qa/cloud/operator-managed.sh /health gate refuses an empty expected version", async () => {
+    const script = "qa/cloud/operator-managed.sh";
+    const overrides = { QA_RELEASE_TAG: "v", QA_RELEASE: '{"tag":"v"}', QA_VERSION: "" };
+    expect(await gateExit(script, healthGate, "release", "", version, overrides)).not.toBe(0);
+  });
 
   for (const script of pinnedWrappers) {
     test(`${script} engine gate accepts only the pinned version`, async () => {
@@ -209,6 +251,21 @@ describe("bug #1645: version gates of the shell wrappers", () => {
     expect(
       found.sort(),
       'A longer version contains the expected one. Compare exactly: [[ $engine_version == "$version" ]]',
+    ).toEqual([]);
+  });
+
+  test("no wrapper looks the version up inside the argument of another command", async () => {
+    const lookup = /\$\((?:python3 .*subject_version\.py|jq -\w+ .*\.version\b)/;
+    const found: string[] = [];
+    for await (const path of new Bun.Glob("qa/**/*.sh").scan({ cwd: repo })) {
+      if (path.includes("node_modules/")) continue;
+      const source = await readFile(join(repo, path), "utf8");
+      for (const text of source.split("\n"))
+        if (lookup.test(text) && !/^\s*\w+=\$\(/.test(text)) found.push(`${path}: ${text.trim()}`);
+    }
+    expect(
+      found.sort(),
+      "Bash drops the exit code of a lookup inside an argument. Assign it on a line of its own: version=$(...)",
     ).toEqual([]);
   });
 });
