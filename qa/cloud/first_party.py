@@ -491,7 +491,8 @@ def receipt(suite, folder, tag):
                 "file-operator-retire-all-earlier-revisions": ('before', 'after', 'deleteStatus', 'currentContentComparison'),
             }
             rows = [
-                dict(row, status="passed" if row.get("result") == "passed"
+                dict(row, status="failed" if row.get("result") == "failed"
+                     else "passed" if row.get("result") == "passed"
                      and all(row.get(field) is not None for field in required[row["id"]])
                      else "inconclusive")
                 for row in rows or [] if row.get("id") in required

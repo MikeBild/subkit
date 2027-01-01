@@ -15,17 +15,14 @@ for initial setup and no model operations are part of the case.
 
 ## Acceptance criteria
 
-- The default strict egress policy denies private destinations. Checked create
-  leaves no saved connector after the refused probe. CLI Test exits nonzero.
-  Cockpit Test returns an unsuccessful probe. Both receiver journals stay at
-  zero. Mark physical delivery, receiver failure and delivery recovery as
-  blocked in this environment. [Egress resolution](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/connectors/egress-guard.ts) ·
-  [Checked CLI create](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/subkit/src/commands/connector-save.ts)
-- Metadata-only CLI create explicitly skips preflight using the released
-  `--skip-checks` option. A rename preserves the saved endpoint. A file patch
-  can change B and correct the probe path while preserving the connector ID.
-  No receiver call is expected from a metadata save. [CLI contracts](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/subkit/src/commands/connectors.ts) ·
-  [Patch check plan](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/subkit/src/commands/connector-save-model.ts)
+- An administrator may connect a service on the local network. The checked
+  create, CLI Test and Cockpit Test reach the receiver over HTTP, and the
+  receiver journals confirm each call. A failing probe path makes CLI Test
+  exit nonzero; the corrected path makes Cockpit Test succeed.
+  [Egress rules](../../../apps/engine/src/connectors/egress-guard.ts)
+- A CLI rename preserves the saved endpoint. A file patch changes the address
+  to B and corrects the probe path while preserving the connector ID. A
+  metadata save calls no receiver.
 - Cockpit persists a valid HTTPS address and name, reload shows both fields,
   Cancel discards changes and invalid address validation preserves saved state.
   A second save restores the earlier known configuration, which is independently
@@ -33,10 +30,9 @@ for initial setup and no model operations are part of the case.
   addresses serve as metadata values. No delivery to them is assumed.
   [Cockpit edit](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/cockpit/src/features/connectors/ui/connector-edit.tsx) ·
   [Cockpit field validation](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/cockpit/src/features/connectors/model/create-connector-model.ts)
-- The v12.1.6 defect reproduction changes only the name of an existing HTTP
-  connector. Cockpit rejects the unchanged address before issuing PATCH.
-  The preceding CLI rename and independent state read are the control.
-  The resulting row is classified as `confirmed-defect` when reproduced.
+- Cockpit renames an existing HTTP connector without changing its address. One
+  PATCH saves the new name, and an independent read confirms it. If the dialog
+  refuses the unchanged address instead, the row is a `confirmed-defect`.
 
 Evidence includes exact before/after receiver counts, persisted connector
 state, sanitized logs, authenticated screenshots, harness CPU/RSS and container

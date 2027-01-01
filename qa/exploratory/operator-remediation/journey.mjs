@@ -153,7 +153,7 @@ try {
     const cliRows=Array.isArray(cliHistory)?cliHistory:cliHistory.items;
     const childListedCli=cliRows.length===1 && cliRows[0].id===recovered.id;
     await author.goto(base+'/cockpit/runs/'+recovered.id);
-    await author.getByTestId('run-detail-result').getByText('Resolved job DOCK-42.').waitFor();
+    await author.getByTestId('run-detail-result').getByText('Resolved job DOCK-42.').first().waitFor();
     await screenshot(author,'corrected-result');
     const unchanged=JSON.stringify(original)===JSON.stringify(readOriginal);
     const pass=recovered.status==='succeeded'&&

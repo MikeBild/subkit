@@ -106,6 +106,17 @@ async function reclassify(page, row) {
   cli('files', 'patch', moved.id, '--category', 'archive', '--json');
   await page.goto(bookmark);
   await page.getByText(retained.filename, { exact: true }).waitFor();
+  const restored = await page.waitForFunction(name => [...document.querySelectorAll('[aria-pressed=true]')]
+    .some(button => button.textContent.startsWith(name)), 'Dispatch', { timeout: 5000 }).then(() => true, () => false);
+  if (!restored) {
+    // The verdict stays a failure; choosing the category again only completes the evidence.
+    row.result = 'failed';
+    row.expected = 'The reopened address of a category shows only its files';
+    row.actual = 'The reopened address ' + row.before.path + ' shows the files of every category';
+    await shot(page, 'classification-address-lost');
+    await category(page, 'Dispatch').click();
+    await page.getByText(sibling.filename, { exact: true }).waitFor({ state: 'hidden' });
+  }
   assert.equal(await page.getByText(moved.filename, { exact: true }).count(), 0);
   assert.equal(await page.getByText(sibling.filename, { exact: true }).count(), 0);
   await shot(page, 'classification-reopened');
@@ -229,7 +240,8 @@ async function check(page, id, exercise) {
   report.cases.push(row);
   try {
     await exercise(page, row);
-    row.result = 'passed';
+    if (row.result === 'failed') process.exitCode = 1;
+    else row.result = 'passed';
   } catch (error) {
     row.diagnostic = String(error.message).slice(0, 2300);
     row.route = new URL(page.url()).pathname;

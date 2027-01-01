@@ -208,6 +208,27 @@ test("a stopped suite never publishes credentials", () => {
   expect(published).toContain("refused");
 });
 
+test("bug #1799: a file journey that observed a violation fails instead of staying undecided", () => {
+  const cases = receipt("file-data-management", {
+    "observations.json": {
+      release: TAG,
+      cases: [
+        {
+          id: "file-steward-reclassify-in-reopened-category",
+          result: "failed",
+          expected: "The reopened category address shows only its files",
+          actual: "It shows every file",
+        },
+        { id: "file-operator-page-through-exact-owner-attachments", result: "unverified" },
+      ],
+    },
+  });
+  expect(Object.fromEntries(cases.map((row) => [row.id, row.status]))).toMatchObject({
+    "file-steward-reclassify-in-reopened-category": "failed",
+    "file-operator-page-through-exact-owner-attachments": "inconclusive",
+  });
+});
+
 test("a suite that reached its verdicts adds no stop", () => {
   const cases = receipt("keyboard-cockpit", {
     "observations.json": {
