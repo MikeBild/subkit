@@ -102,6 +102,7 @@ describe("conversation provider tool selection", () => {
         createToolSelection()(tools, undefined, null, false, [], NAMED_PALETTE_TOOLS) ?? [];
       expect(offered).toHaveLength(128);
       expect(offered).toContain("save_task");
+      expect(offered).toContain("get_engine_status");
       const named = visible.filter((name) => NAMED_PALETTE_TOOLS.has(name));
       expect(named.filter((name) => !offered.includes(name))).toEqual([]);
     }
