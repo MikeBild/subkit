@@ -153,11 +153,6 @@ async function runOne(
       continue;
     }
     if (!journey) continue;
-    if (journey.status === "known-failing" && journey.issue) {
-      issues.set(verdict.id, journey.issue);
-      publications.set(verdict.id, { status: "published", runUrl: request.runUrl });
-      continue;
-    }
     const severity = severityOf(journey);
     const finding = {
       journey,
@@ -168,6 +163,16 @@ async function runOne(
       severity,
     };
     try {
+      if (journey.status === "known-failing" && journey.issue) {
+        if ((await ports.github.issueState(journey.issue)) === "open") {
+          issues.set(verdict.id, journey.issue);
+          publications.set(verdict.id, { status: "published", runUrl: request.runUrl });
+          continue;
+        }
+        ports.log(
+          `  ${verdict.id} still fails although its tracking issue #${journey.issue} is closed`,
+        );
+      }
       const published = await publishFinding(ports.github, ledger, finding, execution.evidenceDir);
       issues.set(verdict.id, published.number);
       publications.set(verdict.id, { status: "published", runUrl: request.runUrl });

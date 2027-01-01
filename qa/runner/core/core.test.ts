@@ -52,7 +52,7 @@ const catalog: Catalog = parseCatalog({
       criteria: ["Returns 409"],
     },
     { id: "a-two", surface: "http", status: "automated", suite: "http-a" },
-    { id: "b-one", surface: "mcp", status: "known-failing", suite: "http-b" },
+    { id: "b-one", surface: "mcp", status: "known-failing", suite: "http-b", issue: 1 },
     { id: "d-one", surface: "desktop", status: "automated", suite: "desktop" },
     { id: "s-one", surface: "cli", status: "spec-only", criteria: ["Shows the version"] },
     {

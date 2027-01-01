@@ -14,6 +14,7 @@ export interface IssueRef {
 
 export interface GithubClient {
   issuesWithLabel(label: string): Promise<readonly IssueRef[]>;
+  issueState(number: number): Promise<IssueRef["state"]>;
   createIssue(title: string, body: string, labels: readonly string[]): Promise<number>;
   editIssueBody(number: number, body: string): Promise<void>;
   comment(number: number, body: string): Promise<void>;
@@ -82,6 +83,12 @@ export function githubClient(repo: string, cwd: string): GithubClient & Closable
           body: issue.body ?? "",
           labels: issue.labels.map((entry) => entry.name),
         }));
+    },
+    async issueState(number) {
+      const issue = JSON.parse(await gh("api", `repos/${repo}/issues/${number}`)) as {
+        state: string;
+      };
+      return issue.state === "closed" ? "closed" : "open";
     },
     async createIssue(title, body, labels) {
       const output = await gh(

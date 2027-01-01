@@ -37,6 +37,7 @@ const catalogOf = (suites: Record<string, readonly JourneyStatus[]>) =>
         surface: "http",
         status,
         suite: name,
+        ...(status === "known-failing" ? { issue: 1 } : {}),
       })),
     ),
   });

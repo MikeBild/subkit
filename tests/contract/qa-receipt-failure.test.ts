@@ -49,6 +49,9 @@ function fakeGithub(existing: IssueRef[] = []) {
   const issues = [...existing];
   const calls: string[] = [];
   const github: GithubClient = {
+    async issueState() {
+      return "open";
+    },
     async issuesWithLabel() {
       calls.push("list");
       return issues;

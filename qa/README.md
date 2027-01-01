@@ -76,7 +76,7 @@ Rules for these specs:
 - A serious or critical axe finding fails the step. Findings that the current Cockpit already has are listed with an id in [`axe-known.json`](chat-first/axe-known.json); remove an entry once its finding is fixed.
 - Name Cockpit labels in English with their i18n key, for example “Review” (`reviewWorkflow.open`). When a spec has to match German copy on the page, import it from the Cockpit i18n catalog instead of typing it.
 - Key steps compare against screenshot baselines in `chat-first/__screenshots__/<platform>/`. The viewport is 1440 × 960, the locale `de-DE` and the time zone `Europe/Berlin`, and animations are disabled. Run with `QA_UPDATE_BASELINES=1` to write new baselines. Fonts render differently per platform, so a platform without committed baselines records “no baseline yet” in the step instead of comparing; today only `darwin` baselines exist.
-- A journey that a known customer defect blocks gets `{ defect: "F0xx" }`. The spec then runs as an expected failure, and the catalog entry is `known-failing` with the defect in `reason`. Mark the step that shows the defect with `{ shows: "F0xx" }`: if the journey fails earlier, the receipt reports it as blocked instead of as the known defect. Do not weaken the assertions.
+- A journey that a known customer defect blocks gets `{ defect: "F0xx" }`. The spec then runs as an expected failure, and the catalog entry is `known-failing` with the defect in `reason` and its tracking issue in `issue`. Mark the step that shows the defect with `{ shows: "F0xx" }`: if the journey fails earlier, the receipt reports it as blocked instead of as the known defect. Do not weaken the assertions.
 
 ## Add or change a journey
 
@@ -84,4 +84,4 @@ Rules for these specs:
 2. Run `bun qa/runner/cli.ts specs` to regenerate `journeys/**/*.md`.
 3. Keep `bun test qa/runner` and `bun qa/runner/cli.ts specs --check` green.
 
-A journey that exposes a product defect stays as `known-failing` with the defect in `reason`.
+A journey that exposes a product defect stays as `known-failing` with the defect in `reason` and the number of the GitHub issue that tracks it in `issue`. The catalog check refuses the entry without that number.
