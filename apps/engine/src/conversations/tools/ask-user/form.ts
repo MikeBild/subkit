@@ -6,10 +6,12 @@ import {
   validateCredentialFormFields,
 } from "../../persistence/credential-form-contract.ts";
 import type { ConversationTool, ToolResult } from "../index.ts";
-import { destinationsBlockingPreview } from "../preview-destinations.ts";
 import { commitIntentSchema } from "./commit-intent.ts";
 import { pauseForUserInput } from "./common.ts";
-import { destinationQuestionBeforePreview } from "./destination-first.ts";
+import {
+  destinationQuestionBeforePreview,
+  destinationsBlockingPreview,
+} from "./destination-first.ts";
 
 export const FORM_FIELD_TYPES = [
   "text",

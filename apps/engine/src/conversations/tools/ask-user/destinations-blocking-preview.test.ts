@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { WorkflowDef } from "../../workflows/types.ts";
-import { destinationsBlockingPreview } from "./preview-destinations.ts";
+import type { WorkflowDef } from "../../../workflows/types.ts";
+import { destinationsBlockingPreview } from "./destination-first.ts";
 
 const draft = (
   expression: string,

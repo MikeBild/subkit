@@ -9,6 +9,12 @@ import {
   attemptPreviewAutoRepair,
   recordPreviewAutoRepairOutcome,
 } from "../../preview-auto-repair.ts";
+import {
+  destinationsBlockingPreview,
+  hasInputDefault,
+  inputsReadByPreview,
+  suppliedPreviewInput,
+} from "../ask-user/destination-first.ts";
 import { buildGateError } from "../authoring-contract.ts";
 import { draftPreviewInput } from "../draft-preview-input.ts";
 import {
@@ -21,12 +27,6 @@ import {
   writeStepFixture,
 } from "../dry-run-cache.ts";
 import type { ToolContext, ToolResult } from "../index.ts";
-import {
-  destinationsBlockingPreview,
-  hasInputDefault,
-  inputsReadByPreview,
-  suppliedPreviewInput,
-} from "../preview-destinations.ts";
 import { type DryRunArgs, type DryRunEnv, type PreviewRun, runDraft } from "./env.ts";
 
 const DESTINATION_FIELD = /^(?:to|recipient|recipients|email|address|channel|webhook|url)$/i;
