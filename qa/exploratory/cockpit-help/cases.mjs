@@ -97,9 +97,8 @@ async function goal(page, id, expected, work) {
       && evidence.german_row?.hrefs.length === 0 && evidence.direct_search_control && evidence.english_row
       && error.message.includes('non-interactive blocked text');
     const misplacedEditor = id === 'find-branding-editor-from-documented-settings-path'
-      && evidence.operations?.editor_visible === false && evidence.actual_editor
-      && evidence.language_control?.working_editor
-      && error.message.includes('missing from documented Operations area');
+      && evidence.workspace && evidence.language_control?.workspace
+      && error.message.includes('not reached through the documented Workspace area');
     entry.status = missingLink || misplacedEditor ? 'failed' : 'needs_triage';
     entry.error = String(error.message).replace(/wf_live_[\w-]+/g, '[redacted]').slice(0, 1100);
     entry.final_route = partial(page);
@@ -107,6 +106,39 @@ async function goal(page, id, expected, work) {
     process.exitCode = 1;
   }
   save();
+}
+// The branding guide names Settings › Workspace since 0ec390719; the Cockpit renders the editor there.
+const brandingGuides = {
+  de: { query: 'Cockpit-Branding', phrase: /In den Einstellungen unter „([^“]+)“/, area: 'Arbeitsbereich' },
+  en: { query: 'Cockpit branding', phrase: /Under Settings → ([^,]+),/, area: 'Workspace' },
+};
+// Take the Settings path the guide names and record whether the branding editor is there.
+async function followBrandingGuide(page, language, o) {
+  const { query, phrase, area } = brandingGuides[language];
+  o.help = await help(page);
+  o.guide = await search(page, query, 'cockpit-branding');
+  const instruction = visible(page, 'docs-article').getByText(phrase).first();
+  o.instruction = await instruction.innerText();
+  o.documented_area = o.instruction.match(phrase)[1];
+  await instruction.scrollIntoViewIfNeeded();
+  await screen(page, 'branding-guide-path-' + language);
+  await visible(page, 'nav-settings').click();
+  const navigation = visible(page, 'settings-area-nav');
+  await navigation.waitFor();
+  o.areas = await navigation.innerText();
+  const group = navigation.locator('div').filter({ has: page.getByRole('heading', { name: area, exact: true }) });
+  const entry = group.getByTestId('settings-area-nav-workspace');
+  o.workspace_label = await entry.innerText();
+  await entry.click();
+  const workspace = visible(page, 'settings-area-workspace');
+  await workspace.waitFor();
+  const editor = workspace.getByTestId('branding-subtitle');
+  const editorVisible = await editor.waitFor().then(() => true, () => false);
+  o.workspace = { route: partial(page), editor_visible: editorVisible,
+    sections: await workspace.getByRole('heading').allTextContents() };
+  if (editorVisible) await editor.scrollIntoViewIfNeeded();
+  await screen(page, 'branding-workspace-editor-' + language);
+  return o.documented_area === area && editorVisible;
 }
 
 try {
@@ -139,22 +171,18 @@ try {
     o.instruction = await phrase.innerText();
     await phrase.scrollIntoViewIfNeeded();
     await screen(english, 'budget-guide');
+    assert.match(o.instruction, /Settings › Budget/);
     await visible(english, 'nav-settings').click();
     await visible(english, 'admin-settings').waitFor();
-    o.settings = { route: partial(english),
-      areas: await visible(english, 'settings-area-nav').innerText(),
-      usage_link: await visible(english, 'settings-usage-link').getAttribute('href').catch(() => null) };
-    const budget = visible(english, 'settings-area-nav').getByText('Budget', { exact: true });
+    const navigation = visible(english, 'settings-area-nav');
+    await navigation.waitFor();
+    o.settings = { route: partial(english), areas: await navigation.innerText() };
+    // Usage left the rail for Settings in 66e7e17fd, so the area that names the budget is the only way in.
+    const budget = navigation.getByRole('link', { name: /\bbudget\b/i });
     o.settings.budget_tab = await budget.isVisible();
     await screen(english, 'budget-settings');
-    if (o.settings.budget_tab) await budget.click();
-    else {
-      await visible(english, 'nav-usage').click();
-      await visible(english, 'usage-settings-menu').click();
-      const adjust = visible(english, 'usage-menu-budget');
-      o.usage_shortcut = await adjust.innerText();
-      await adjust.click();
-    }
+    assert.ok(o.settings.budget_tab, 'the guide names Settings › Budget, but the Budget area was absent');
+    await budget.click();
     const raise = visible(english, 'us-spend-raise');
     await raise.waitFor();
     o.working_control = { route: partial(english), label: await raise.innerText(),
@@ -165,7 +193,6 @@ try {
     o.working_control.choices = await visible(english, 'us-spend-choices').innerText();
     await screen(english, 'budget-working-control');
     await english.keyboard.press('Escape');
-    assert.ok(o.settings.budget_tab, 'the guide names Settings › Budget, but the Budget area was absent');
   });
 
   await goal(german, 'help-feature-link-opens-localized-branding-guide',
@@ -200,49 +227,16 @@ try {
   });
 
   await goal(german, 'find-branding-editor-from-documented-settings-path',
-    'Following the guide’s Settings › Operations › Appearance steps reveals the workspace branding editor.', async o => {
-    o.help = await help(german);
-    o.guide = await search(german, 'Cockpit-Branding', 'cockpit-branding');
-    const article = visible(german, 'docs-article');
-    const phrase = article.getByText(/In den Einstellungen unter/).first();
-    o.instruction = await phrase.innerText();
-    await phrase.scrollIntoViewIfNeeded();
-    await screen(german, 'branding-guide-path');
-    await visible(german, 'nav-settings').click();
-    const navigation = visible(german, 'settings-area-nav');
-    await navigation.waitFor();
-    o.areas = await navigation.innerText();
-    o.operations_label = await visible(german, 'settings-area-nav-operations').innerText();
-    await visible(german, 'settings-area-nav-operations').click();
-    const operations = visible(german, 'settings-area-operations');
-    await operations.waitFor();
-    o.operations = { route: partial(german),
-      editor_visible: await visible(german, 'branding-subtitle').isVisible(),
-      sections: await operations.getByRole('heading').allTextContents() };
-    await screen(german, 'branding-operations-without-editor');
-    o.workspace_label = await visible(german, 'settings-area-nav-workspace').innerText();
-    await visible(german, 'settings-area-nav-workspace').click();
-    await visible(german, 'branding-subtitle').waitFor();
+    'Following the guide’s Settings › Workspace path reveals the workspace branding editor.', async o => {
+    const germanReached = await followBrandingGuide(german, 'de', o);
+    // Check the same documented path in the other signed-in user's English context.
+    o.language_control = {};
+    const englishReached = await followBrandingGuide(english, 'en', o.language_control);
+    assert.ok(germanReached && englishReached,
+      'branding editor not reached through the documented Workspace area');
     const independent = await api('/v1/tenant/branding', { credential: germanKey });
     o.actual_editor = { route: partial(german), subtitle: await visible(german, 'branding-subtitle').inputValue(),
       configured: independent.configured, revision: independent.revision };
-    await screen(german, 'branding-workspace-editor');
-    // Check the same documented path in the other signed-in user's English context.
-    o.language_control = { help: await help(english), guide: await search(english, 'Cockpit branding', 'cockpit-branding') };
-    const enInstruction = visible(english, 'docs-article').getByText(/Under Settings/).first();
-    o.language_control.instruction = await enInstruction.innerText();
-    await enInstruction.scrollIntoViewIfNeeded();
-    await screen(english, 'branding-guide-path-english');
-    await visible(english, 'nav-settings').click();
-    await visible(english, 'settings-area-nav-operations').click();
-    await visible(english, 'settings-area-operations').waitFor();
-    o.language_control.operations = { route: partial(english),
-      editor_visible: await visible(english, 'branding-subtitle').isVisible() };
-    await visible(english, 'settings-area-nav-workspace').click();
-    await visible(english, 'branding-subtitle').waitFor();
-    o.language_control.working_editor = partial(english);
-    assert.ok(o.operations.editor_visible && o.language_control.operations.editor_visible,
-      'branding editor missing from documented Operations area');
   });
 
   await goal(english, 'return-to-the-same-guide-section',
