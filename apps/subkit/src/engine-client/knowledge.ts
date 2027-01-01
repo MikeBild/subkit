@@ -73,6 +73,22 @@ export const knowledgeMethods = {
     return this.requestForm("POST", "/v1/knowledge-sources", form);
   },
 
+  async createKnowledgeSourceFromUrl(
+    this: EngineClient,
+    body: ApiBody<"/v1/knowledge-sources/url", "post">,
+  ): Promise<Schemas["KnowledgeSource"]> {
+    const { data } = await this.api.POST("/v1/knowledge-sources/url", { body });
+    return data as Schemas["KnowledgeSource"];
+  },
+  async refreshKnowledgeSource(
+    this: EngineClient,
+    id: string,
+  ): Promise<Schemas["KnowledgeSource"]> {
+    const { data } = await this.api.POST("/v1/knowledge-sources/{id}/refresh", {
+      params: { path: { id } },
+    });
+    return data as Schemas["KnowledgeSource"];
+  },
   async importKnowledgeBundle(
     this: EngineClient,
     body: ApiBody<"/v1/knowledge-sources/bundle", "post">,

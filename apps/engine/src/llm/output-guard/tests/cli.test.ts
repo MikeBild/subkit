@@ -27,6 +27,14 @@ describe("cliScanner", () => {
     expect(vs[0]?.details?.suggestion).toBe("expires");
   });
 
+  it("accepts a knowledge source from a web address", () => {
+    const text = bash(
+      "subkit knowledge-sources create --url https://docs.example.com/handbook",
+      "subkit knowledge-sources refresh 00000000-0000-4000-8000-000000000000",
+    );
+    expect(cliScanner.scan(text, ctx)).toEqual([]);
+  });
+
   it("flags an unknown subcommand", () => {
     const text = bash("subkit fubar create");
     const vs = cliScanner.scan(text, ctx);

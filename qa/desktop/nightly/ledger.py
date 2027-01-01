@@ -151,7 +151,9 @@ def reserve(run_dir: Path, release: dict, limit: int | None = None, only: list[s
 def load_results(evidence: Path) -> list[dict]:
     results = []
     for path in sorted(evidence.glob("nightly/*/result.json")):
-        results.append(json.loads(path.read_text()))
+        result = json.loads(path.read_text())
+        if result["status"] != "skipped":  # finalize takes skipped journeys from the run summary
+            results.append(result)
     return results
 
 

@@ -75,6 +75,9 @@ async function fixture(action: string, actual = "Operation failed") {
   const calls: string[] = [];
   const uploads: string[] = [];
   const github: GithubClient = {
+    async issueState() {
+      return "open";
+    },
     async issuesWithLabel() {
       return issues;
     },

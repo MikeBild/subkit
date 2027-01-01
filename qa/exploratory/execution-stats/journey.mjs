@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const out = env.QA_FIRST_OUTPUT;
@@ -140,7 +141,7 @@ async function overview(page, label, settledText) {
 }
 
 try {
-  assert.equal((await get('/health')).version, report.release.slice(1));
+  assert.equal((await get('/health')).version, subjectEngineVersion(env));
   const boot = ensure(await call('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.QA_FIRST_BOOTSTRAP, admin_email: 'ops-lead@subkit-qa.example', tenant_name: 'Execution stats QA',
     llm_provider: 'mock', llm_api_key: 'mock',

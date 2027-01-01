@@ -643,7 +643,7 @@
         "python3",
         "qa/desktop/nightly/local.py"
       ],
-      "budgetMinutes": 18,
+      "budgetMinutes": 300,
       "subjects": [
         "release"
       ],
@@ -12525,6 +12525,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1793,
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
@@ -12549,6 +12550,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1793,
       "tier": "regression",
       "criteria": [
         "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
@@ -39295,6 +39297,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1817,
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -39340,6 +39343,7 @@
         "line": null
       },
       "status": "known-failing",
+      "issue": 1815,
       "tier": "regression",
       "severity": "critical",
       "criteria": [
@@ -39350,7 +39354,7 @@
         "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason",
         "After the decline the fixture log is empty and the audit records the decline"
       ],
-      "reason": "Two product defects on main; no path writes. (1) MCP run_workflow for the saved, unconfirmed workflow answers tool_failed \"Too small: expected array to have >=1 items\" instead of saying that a confirmation is required: the direct call tries out its own empty draft (new-workflow, 0 steps), not the saved one. (2) A Slack message never reaches the chat model: the turn fails with \"The operator's AI access is not available: explicit tenant and authenticated context do not match\", because the queued Slack job runs in the Engine's boot context. SubKit posts \"...\" and the reaction x, so the Slack path cannot be exercised to its end.",
+      "reason": "One product defect on main; no path writes. MCP run_workflow for the saved, unconfirmed workflow answers tool_failed \"Too small: expected array to have >=1 items\" instead of saying that a confirmation is required: the direct call tries out its own empty draft (new-workflow, 0 steps), not the saved one.",
       "suite": "launcher-qa14521-final-run"
     },
     {

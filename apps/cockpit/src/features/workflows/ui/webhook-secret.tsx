@@ -47,6 +47,7 @@ export function WebhookSecret({
             id={testId}
             label={t("webhookSecret.set")}
             help={t("webhookSecret.help")}
+            helpLabel={`${t("pattern.help")}: ${t("webhookSecret.set")}`}
             type="password"
             value={secret}
             onChange={(value) => {

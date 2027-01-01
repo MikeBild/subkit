@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const out = env.QA_FIRST_OUTPUT;
@@ -89,7 +90,7 @@ const settings = async (tenant, key) => {
 };
 
 try {
-  assert.equal((await api('/health')).version, release.tag.replace(/^v/, ''));
+  assert.equal((await api('/health')).version, subjectEngineVersion(env));
   bootstrapToken = [...readFileSync('engine.log', 'utf8').matchAll(/subkit init --token ([a-f0-9]{64})/g)].at(-1)?.[1];
   assert.ok(bootstrapToken && bootstrapToken === env.QA_FIRST_BOOTSTRAP, 'released first-run banner exposes the active disposable token');
   report.bootstrap_from_released_banner = true;

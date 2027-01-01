@@ -87,6 +87,20 @@ collision, foreign-window and no-focused-window guards for the welcome mouse
 fallback. It is mechanical evidence only; it does not claim a native macOS
 outcome.
 
+## Time budget of desktop-nightly (#1796)
+
+One hosted Mac runs the journeys one after another. `budgetMinutes` of the suite in
+`qa/journeys/catalog.json` covers the time limits of all journeys (`python3 qa/desktop/nightly/run.py
+--list` prints their sum as `estimated_seconds`) plus compiling the driver and starting the sign-in
+fixture, so a slow Mac cannot use it up. It is a ceiling: a run ends as soon as its last journey ends.
+`timeout-minutes` of the `desktop` job adds the time for the installation and the evidence upload.
+`tests/contract/qa-desktop-budget.test.ts` fails when a new journey or a longer time limit no longer
+fits; raise both numbers then, and split the suite onto a second Mac before the job reaches the
+360 minutes a hosted job may run.
+
+If the budget still ends early, every journey that can no longer start gets a `result.json` with
+`status: "blocked"`, `source: "run_budget"` and a reason that starts with `run budget used up`.
+
 ## Bundled Engine sign-in fixture in desktop-nightly (#1566)
 
 Journeys with `signin_fixture=True` need `QA_SIGNIN_ORIGIN`, `QA_SIGNIN_IDP_ORIGIN`,

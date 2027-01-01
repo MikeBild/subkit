@@ -1659,6 +1659,22 @@ def blocked_receipt(journey, gate: dict) -> dict:
             "persona": journey.persona, "assertions": []}
 
 
+def budget_gate(remaining: float, budget: int) -> dict | None:
+    """bug #1796: a journey the run budget no longer reaches is blocked with that reason, never missing."""
+    if remaining >= MIN_JOURNEY_SECONDS:
+        return None
+    return {"status": "blocked", "source": "run_budget",
+            "reason": f"run budget used up: {max(0, int(remaining))} s of {budget} s left, "
+                      f"a journey needs at least {MIN_JOURNEY_SECONDS} s to start"}
+
+
+def write_result(out: Path, result: dict):
+    """The receipt of a journey that run_journey did not write itself; the suite report reads only receipts."""
+    folder = out / result["id"]
+    folder.mkdir(exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shard")
@@ -1732,14 +1748,14 @@ def main():
                 gate = vault_browser.precheck(journey_id, pin, version)
             if gate:
                 blocked = blocked_receipt(journey, gate)
-                (out / journey_id).mkdir(exist_ok=True)
-                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+                write_result(out, blocked)
                 results.append(blocked)
                 continue
             previous = None
             deadline = started + args.budget_seconds
-            if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
-                    and update_source.hosted_update()):
+            used_up = budget_gate(deadline - time.time(), args.budget_seconds)
+            if (not used_up and journey_id == update_source.CASE and journey_id not in skips
+                    and not os.environ.get("QA_UPDATE_FROM_RELEASE") and update_source.hosted_update()):
                 deadline = min(deadline, time.time() + journey.timeout)
                 try:
                     previous = update_source.prepare(deadline)
@@ -1756,17 +1772,21 @@ def main():
                     continue
                 if previous is None:
                     skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
-            reason = skip_reason(journey, skips, previous)
+            # Without time to look for a predecessor, only the budget is known to stop the update journey.
+            undecided_update = used_up and journey_id == update_source.CASE and journey_id not in skips
+            reason = None if undecided_update else skip_reason(journey, skips, previous)
             if reason:
                 skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
                 skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
+                write_result(out, skipped)
                 results.append(skipped)
                 print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
                 continue
             remaining = args.budget_seconds - (time.time() - started)
-            if remaining < MIN_JOURNEY_SECONDS:
-                results.append({"id": journey_id, "title": journey.title, "status": "not_run",
-                                "reason": "global deadline: not enough time left for a full journey"})
+            gate = budget_gate(remaining, args.budget_seconds)
+            if gate:
+                results.append(blocked_receipt(journey, gate))
+                write_result(out, results[-1])
                 continue
             print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
                   flush=True)
@@ -1782,6 +1802,7 @@ def main():
                 result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
                           "reason": reason, "action": journey.action,
                           "expected": journey.expected, "assertions": []}
+                write_result(out, result)
             earlier.append(desktops)
             print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
             for row in result.get("leftovers_ended", []):

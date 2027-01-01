@@ -46,6 +46,7 @@ async function report(row: Record<string, unknown>, verified = true) {
     issuesWithLabel: async () => [
       { number: 1028, state: "open", body: marker, labels: ["found-by-qa"] },
     ],
+    issueState: unexpected,
     createIssue: unexpected,
     editIssueBody: unexpected,
     reopen: unexpected,

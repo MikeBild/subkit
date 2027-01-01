@@ -64,6 +64,32 @@ describe("structuredContent passthrough", () => {
   });
 });
 
+describe("a tool over the manifest cap", () => {
+  const schema = { type: "object", properties: {} };
+  const huge = {
+    name: "huge",
+    inputSchema: { type: "object", description: "x".repeat(100_000) },
+    annotations: { readOnlyHint: true },
+  };
+
+  test("stays out of the chat palette", async () => {
+    state.pages = [{ tools: [huge, { name: "small", inputSchema: schema }] }];
+    const [server] = await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    expect(server?.tools.map((tool) => tool.name)).toEqual(["small"]);
+  });
+
+  test("is known when a workflow step calls it", async () => {
+    state.pages = [{ tools: [huge, { name: "small", inputSchema: schema }] }];
+    const seen: unknown[] = [];
+    const res = await invoke({
+      call: { operation: "call_tool", tool: "huge", arguments: {} },
+      before_call: async (tool) => void seen.push(tool),
+    });
+    expect(seen).toMatchObject([huge]);
+    expect(res).toMatchObject({ ok: true, effect: "read" });
+  });
+});
+
 describe("an McpError is the remote answering, not the socket dying", () => {
   test("structured output failing its own schema is a remote_error and evicts nothing", async () => {
     state.callTool = async () => {

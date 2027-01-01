@@ -14,6 +14,7 @@ export interface IssueRef {
 
 export interface GithubClient {
   issuesWithLabel(label: string): Promise<readonly IssueRef[]>;
+  issueState(number: number): Promise<IssueRef["state"]>;
   createIssue(title: string, body: string, labels: readonly string[]): Promise<number>;
   editIssueBody(number: number, body: string): Promise<void>;
   comment(number: number, body: string): Promise<void>;
@@ -34,6 +35,15 @@ export interface GithubClient {
   ): Promise<PublishedEvidence>;
 }
 
+/** The issue calls for one issue that opens, changes and closes with what it describes. */
+export interface ClosableIssues
+  extends Pick<
+    GithubClient,
+    "issuesWithLabel" | "createIssue" | "editIssueBody" | "comment" | "reopen"
+  > {
+  close(number: number): Promise<void>;
+}
+
 const IMAGE_URL = /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+$/;
 const URL_TOKEN = /[\s"'<>()[\]]+/;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -46,7 +56,7 @@ const IMAGE_SIGNATURES: readonly (readonly number[])[] = [
 
 const sha256 = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
-export function githubClient(repo: string, cwd: string): GithubClient {
+export function githubClient(repo: string, cwd: string): GithubClient & ClosableIssues {
   const gh = (...args: string[]) => capture(["gh", ...args], cwd);
   const artifact = (...args: string[]) => gh("issue", "artifact", ...args, "-R", repo);
   return {
@@ -74,6 +84,12 @@ export function githubClient(repo: string, cwd: string): GithubClient {
           labels: issue.labels.map((entry) => entry.name),
         }));
     },
+    async issueState(number) {
+      const issue = JSON.parse(await gh("api", `repos/${repo}/issues/${number}`)) as {
+        state: string;
+      };
+      return issue.state === "closed" ? "closed" : "open";
+    },
     async createIssue(title, body, labels) {
       const output = await gh(
         "issue",
@@ -98,6 +114,9 @@ export function githubClient(repo: string, cwd: string): GithubClient {
     },
     async reopen(number) {
       await gh("issue", "reopen", String(number), "-R", repo);
+    },
+    async close(number) {
+      await gh("issue", "close", String(number), "-R", repo);
     },
     async addLabels(number, labels) {
       await gh(

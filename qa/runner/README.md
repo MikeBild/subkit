@@ -7,7 +7,7 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 | Core | `core/` | Pure functions: catalog, plan, outcome, issue text, redaction, growth |
 | Adapters | `adapters/` | Docker, files, `gh`, SoFaKit verification API, suite processes |
 | App | `app/` | One suite end to end, publishing, growth |
-| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `specs`, `features`, `grow`, `labels`, `retest-target` |
+| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `lost-verdicts`, `specs`, `features`, `grow`, `labels`, `retest-target` |
 
 ## Subjects
 
@@ -63,7 +63,32 @@ A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evide
 | `blocked` | Environment, timeout or cleanup failed | Receipt with the last redacted log lines |
 | `inconclusive` | No decisive observation | Receipt only |
 
-Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
+Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. A `known-failing` journey that fails files nothing while the tracking issue in its catalog field `issue` is open; once that issue is closed, its failure is reported like any other. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
+
+### Suites without a verdict
+
+A blocked or inconclusive suite does not fail a run. The summary starts with the number of such
+suites. After the summary, the report job calls `lost-verdicts`, which compares the run with the
+previous one:
+
+- A planned suite that ended `blocked` or `inconclusive`, or that no shard reported, has no verdict.
+  Journeys with catalog status `blocked` or `spec-only` never count.
+- From the second run in a row on, one issue labelled `journeys-without-verdict` names the suite, its
+  journeys and the reason. Later runs update that issue, close it once every listed suite has a
+  verdict again, and reopen it when a suite is lost again.
+- Main and release runs form one sequence. A run that does not plan a suite, for example a main-only
+  suite in a release run, neither counts nor clears it. Runs narrowed with `only`, retests and runs
+  from other branches are not compared.
+- The counts travel from run to run in the artifact `suite-verdicts` (kept 90 days). The issue is
+  only written from them, so editing it by hand changes nothing.
+
+Without GitHub, compare two sets of reports locally; `--previous` takes the state the first call wrote:
+
+```sh
+plan=$(bun qa/runner/cli.ts plan --only <suite>)
+bun qa/runner/cli.ts lost-verdicts --plan "$plan" --state first.json run-1/reports.json
+bun qa/runner/cli.ts lost-verdicts --plan "$plan" --previous first.json --state second.json run-2/reports.json
+```
 
 ### Desktop retests on issue closure
 

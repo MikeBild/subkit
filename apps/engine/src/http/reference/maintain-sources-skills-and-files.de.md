@@ -150,3 +150,10 @@ Das Prüfdatum einer Quelle setzt oder entfernst du so:
 subkit knowledge-sources patch <source-id> --review-due 2026-12-31
 subkit knowledge-sources patch <source-id> --review-due none
 ```
+
+Eine Quelle aus einer Webadresse legst du so an. Mit `refresh` liest SubKit die Adresse später erneut, zum Beispiel nach einem Release:
+
+```bash
+subkit knowledge-sources create --url https://docs.example.com/handbook
+subkit knowledge-sources refresh <source-id>
+```

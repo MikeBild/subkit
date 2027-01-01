@@ -11,11 +11,12 @@ type Step = {
   env?: Record<string, string>;
   uses?: string;
   if?: string;
-  with?: { name?: string; path?: string };
+  with?: { name?: string; path?: string; overwrite?: boolean };
 };
 type Job = {
   needs?: string | string[];
   if?: string;
+  permissions?: Record<string, string>;
   outputs?: Record<string, string>;
   steps?: Step[];
 };
@@ -286,4 +287,20 @@ test("bug #1611: the Desktop job installs the journey tools the sign-in driver i
   expect(tools?.run).toContain(
     'echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"',
   );
+});
+
+test("bug #1788: the report job tracks suites without a verdict and keeps the state for the next run", () => {
+  const report = jobs.report;
+  const steps = report?.steps ?? [];
+  const summarize = steps.findIndex((step) => step.name === "Summarize");
+  const track = steps.findIndex((step) => step.run?.includes("cli.ts lost-verdicts"));
+  const keep = steps.findIndex((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  expect(track).toBeGreaterThan(summarize);
+  expect(keep).toBeGreaterThan(track);
+  expect(report?.permissions).toEqual({ actions: "read", contents: "read", issues: "write" });
+  expect(steps[track]?.if).toContain("!cancelled()");
+  expect(steps[track]?.if).toContain("needs.prepare.outputs.only == ''");
+  expect(steps[track]?.if).toContain("github.ref == 'refs/heads/main'");
+  expect(steps[keep]?.if).toContain("!cancelled()");
+  expect(steps[keep]?.with).toMatchObject({ name: "suite-verdicts", overwrite: true });
 });

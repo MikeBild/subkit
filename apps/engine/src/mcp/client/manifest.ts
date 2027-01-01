@@ -112,12 +112,12 @@ function toolsListMaxPages(tenant_id: string): number {
   }
 }
 
-export async function listAllRemoteTools(
+async function listAllRemoteTools(
   tenant_id: string,
   namespace: string,
   mcp_server_id: string,
   client: ManifestListingClient,
-): Promise<unknown[]> {
+): Promise<{ entries: unknown[]; unread_pages: boolean }> {
   const maxPages = toolsListMaxPages(tenant_id);
   const raw: unknown[] = [];
   let cursor: string | undefined;
@@ -127,7 +127,7 @@ export async function listAllRemoteTools(
     raw.push(...listed.tools);
     page += 1;
     cursor = listed.nextCursor;
-    if (cursor === undefined) break;
+    if (cursor === undefined) return { entries: raw, unread_pages: false };
     if (page >= maxPages) {
       logger.warn({
         module: "mcp_client",
@@ -139,10 +139,9 @@ export async function listAllRemoteTools(
         max_pages: maxPages,
         tool_count: raw.length,
       });
-      break;
+      return { entries: raw, unread_pages: true };
     }
   }
-  return raw;
 }
 
 export const PER_SERVER_MANIFEST_BYTE_CAP = 30_000;
@@ -249,4 +248,42 @@ export function capManifest(
     shed_output_schemas,
   });
   return kept;
+}
+
+export interface ToolsOutsidePalette {
+  readonly over_cap: readonly RemoteToolDescriptor[];
+  readonly malformed: readonly string[];
+  readonly unread_pages: boolean;
+}
+
+interface RemoteToolInventory {
+  tools: RemoteToolDescriptor[];
+  outside_palette: ToolsOutsidePalette;
+  rejected: ParsedRemoteManifest["rejected"];
+}
+
+export async function readRemoteTools(
+  tenant_id: string,
+  namespace: string,
+  mcp_server_id: string,
+  client: ManifestListingClient,
+  serves_tools: boolean,
+): Promise<RemoteToolInventory> {
+  const { entries, unread_pages } = serves_tools
+    ? await listAllRemoteTools(tenant_id, namespace, mcp_server_id, client)
+    : { entries: [], unread_pages: false };
+  const parsed = parseRemoteManifest(entries);
+  const tools = capManifest(tenant_id, namespace, mcp_server_id, parsed.tools);
+  const kept = new Set(tools.map((tool) => tool.name));
+  return {
+    tools,
+    outside_palette: {
+      over_cap: parsed.tools.filter((tool) => !kept.has(tool.name)),
+      malformed: parsed.rejected
+        .filter((entry) => entry.reason === "malformed")
+        .map((entry) => entry.name),
+      unread_pages,
+    },
+    rejected: parsed.rejected,
+  };
 }

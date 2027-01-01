@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { subjectEngineVersion } from '../../exploratory/subject-version.mjs';
 
 const env = process.env;
 const release = JSON.parse(env.QA_RELEASE ?? "{}");
@@ -133,7 +134,7 @@ async function execute(workflow, marker) {
 }
 
 try {
-  assert.equal((await api('/health')).version, (env.QA_RELEASE_TAG ?? release.tag ?? '').replace(/^v/, ''));
+  assert.equal((await api('/health')).version, subjectEngineVersion(env));
   const boot = await api('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.QA_USAGE_BOOTSTRAP, admin_email: 'usage-operator@example.test',
     tenant_name: 'Synthetic Usage Reporting', llm_provider: 'openai', llm_api_key: 'synthetic-offline',

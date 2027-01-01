@@ -1135,7 +1135,7 @@ A run that a client starts has the same limits as every run: it uses only what i
 
 The other direction: an MCP server your team already uses becomes a connector in SubKit. Workflows and the chat then call its tools.
 Each tool asks before it runs, unless the operator has enabled it individually. Only someone allowed to change the connector can do that; a normal edit of the connector does not change this list.
-`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
+`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. In the chat or from your AI client, ask for the tools of the connector; SubKit reads them with `inspect_mcp_connector`. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
 
 If the connection breaks after a connector tool started a change, SubKit does not send that write a second time automatically. The run reports that the outcome may be unclear. Check the target before you retry it yourself.
 
@@ -2557,6 +2557,13 @@ Set or remove the review date of a source like this:
 ```bash
 subkit knowledge-sources patch <source-id> --review-due 2026-12-31
 subkit knowledge-sources patch <source-id> --review-due none
+```
+
+Add a source from a web address, and read the address again later, for example after a release:
+
+```bash
+subkit knowledge-sources create --url https://docs.example.com/handbook
+subkit knowledge-sources refresh <source-id>
 ```
 ## Keep track of usage and costs
 
@@ -6839,7 +6846,7 @@ The `requires` column names the permission that shows a command in
 | `subkit intake` | `intake:read` | List collected items and start a selected Chat review | `default`, `discard`, `list`, `move`, `restore`, `review` |
 | `subkit invites` | `identity:read` | Manage user-provisioning invites | `list`, `revoke` |
 | `subkit join` | — | Redeem an invite to provision your personal API key (no login required) | — |
-| `subkit knowledge-sources` | `knowledge:read` | Manage knowledge sources | `analyze`, `create`, `delete`, `get`, `history`, `import`, `list`, `patch`, `restore`, `search` |
+| `subkit knowledge-sources` | `knowledge:read` | Manage knowledge sources | `analyze`, `create`, `delete`, `get`, `history`, `import`, `list`, `patch`, `refresh`, `restore`, `search` |
 | `subkit login` | — | Authenticate against a subkit engine | — |
 | `subkit logout` | — | Drop the active profile | — |
 | `subkit logs` | `audit:read` | Tail the engine's runtime log ring. --follow streams via SSE; --since accepts 5m / 2h / 1d / ISO-8601. | — |
@@ -7975,10 +7982,11 @@ Generate a description + tags for a knowledge source via the engine LLM
 
 #### `subkit knowledge-sources create`
 
-Upload a file as a knowledge source
+Create a knowledge source from a file or a web address
 
-- `--file` (string, required) — Path to file
-- `--name` (string) — Source name (defaults to the filename)
+- `--file` (string) — Path to file (either --file or --url)
+- `--url` (string) — Web address the engine reads (either --file or --url)
+- `--name` (string) — Source name (defaults to the filename or the address)
 - `--description` (string) — What it is for, in plain language — the assistant reads this to pick the right object. "" hands it back to automatic description.
 - `--category` (string) — Catalog block, lowercase words joined by dashes (see `subkit categories list`). "" hands it back to automatic categorisation.
 - `--tags` (string) — Comma-separated tags. When set, they are authoritative (no AI auto-tagging). Omit --description and --category to let the engine describe the source.
@@ -8038,6 +8046,13 @@ Update a knowledge source
 - `--tags` (string) — Comma-separated tags (replaces existing)
 - `--status` (string) — Status: active | inactive
 - `--review-due` (string) — When a person should check the source again: YYYY-MM-DD, ISO time, or none
+
+#### `subkit knowledge-sources refresh`
+
+Read the web address of a knowledge source again now
+
+- `<id>` (positional, required) — Knowledge source id
+- `--json` (default: false) — JSON output, also for errors
 
 #### `subkit knowledge-sources restore`
 

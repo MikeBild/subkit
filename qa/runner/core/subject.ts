@@ -39,6 +39,10 @@ export function validateSubject(subject: Subject): Subject {
     throw new Error("Subject artifact digest must be SHA-256");
   if (!/^v\d+\.\d+\.\d+/.test(subject.tag))
     throw new Error("Subject tag must start with a SemVer version");
+  const tag =
+    subject.kind === "main" ? mainTag(subject.version, subject.commit) : `v${subject.version}`;
+  if (subject.tag !== tag)
+    throw new Error(`Subject tag ${subject.tag} does not match its version and commit (${tag})`);
   if (subject.kind === "main" && !subject.assetsDir)
     throw new Error("A main subject needs its assets directory");
   return subject;

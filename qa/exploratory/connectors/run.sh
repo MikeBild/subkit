@@ -25,7 +25,8 @@ done
 openssl pkeyutl -verify -pubin -inkey "${QA_RELEASE_PUBLIC_KEY:-qa/release-public-key.pem}" -rawin -in "$assets/SHA256SUMS" -sigfile "$assets/SHA256SUMS.sig"
 (cd "$assets" && grep -E '  (docker-compose.yml|subkit-linux-x64)$' SHA256SUMS | sha256sum -c -)
 install -m 700 "$assets/subkit-linux-x64" "$QA_RUNTIME/subkit"
-[[ $("$QA_RUNTIME/subkit" --version) == "${QA_RELEASE_TAG#v}" ]]
+subject_version=$(python3 qa/lib/subject_version.py)
+[[ $("$QA_RUNTIME/subkit" --version) == "$subject_version" ]]
 project="${QA_PROJECT:-subkit-connectors-$(openssl rand -hex 5)}"
 compose=(docker compose -p "$project" -f "$assets/docker-compose.yml" -f "$QA_CONNECTORS_DIR/compose.yml")
 started=$(date +%s)

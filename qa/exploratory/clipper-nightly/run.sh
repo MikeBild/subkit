@@ -63,7 +63,8 @@ retry 3 env GITHUB_OUTPUT="$runtime/resolve-output" python3 qa/release.py resolv
 release_json="$runtime/evidence/release.json"
 tag=$(jq -er .tag "$release_json")
 commit=$(jq -er .product_commit "$release_json")
-export QA_RELEASE_TAG="$tag" QA_VERSION="${tag#v}" QA_PRODUCT_COMMIT="$commit"
+version=$(QA_RELEASE_TAG="$tag" QA_VERSION="" QA_RELEASE=$(<"$release_json") python3 qa/lib/subject_version.py)
+export QA_RELEASE_TAG="$tag" QA_VERSION="$version" QA_PRODUCT_COMMIT="$commit"
 archive="$runtime/subkit-clipper.zip"
 if [[ $(jq -r '.subject // "release"' "$release_json") == main ]]; then
   cp "$(jq -er .assets_dir "$release_json")/subkit-clipper.zip" "$archive" || exit 2

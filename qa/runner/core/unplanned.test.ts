@@ -90,7 +90,11 @@ describe("bug #1611: every requested journey appears in the report", () => {
 });
 
 describe("QA-14485 AC-4: a run that plans its own suites reports journeys it cannot start as blocked", () => {
-  const release: Subject = validateSubject({ ...subject, kind: "release", tag: "v1.0.0" });
+  const release: Subject = validateSubject({
+    ...subject,
+    kind: "release",
+    tag: "v14.17.0",
+  });
 
   test("a desktop-nightly journey requested on linux-x64 is blocked with the missing environment", () => {
     expect(blockedByEnvironment(catalog, "linux-x64", subject, ["d-signin"])).toEqual([
