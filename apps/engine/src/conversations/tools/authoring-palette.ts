@@ -151,6 +151,15 @@ const SKILL_UNLOCKS: ReadonlyArray<{ skill: string; tools: ReadonlyArray<Readonl
   },
 ];
 
+export const NAMED_PALETTE_TOOLS: ReadonlySet<string> = new Set([
+  ...ALWAYS_VISIBLE,
+  ...RELEVANT_READS,
+  ...ALWAYS_AVAILABLE_CLEANUP,
+  ...ALWAYS_AVAILABLE_EXECUTION,
+  ...REVIEW_DECISIONS,
+  ...SKILL_UNLOCKS.flatMap(({ tools }) => tools.flatMap((names) => [...names])),
+]);
+
 export function lockedToolsBySkill(
   loadedSkills: ReadonlySet<string>,
 ): Array<{ skill: string; tools: string[] }> {

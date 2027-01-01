@@ -9,7 +9,9 @@ import { redactToolArgsForPersist } from "../redact-tool-args.ts";
 import type { InvokeCall, InvokeEnv } from "./env.ts";
 import { logFirstToolMemory } from "./memory.ts";
 
-async function ensureAssistantMessageAnchor(env: InvokeEnv): Promise<string> {
+export async function ensureAssistantMessageAnchor(
+  env: Pick<InvokeEnv, "ctx" | "signals" | "db">,
+): Promise<string> {
   const { signals, db, ctx } = env;
   if (signals.assistantMessageId) return signals.assistantMessageId;
   const messageId = await appendMessage(db, ctx.tenant_id, ctx.conversation_id, "assistant", {});
