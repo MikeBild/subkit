@@ -143,10 +143,15 @@ export function didNotRun(verdict: {
   );
 }
 
-export function backgroundLabel(t: Translate, toolName: string, running: boolean): string {
-  const label = toolLabel(toolName);
+export function backgroundLabel(
+  t: Translate,
+  toolName: string,
+  running: boolean,
+  output?: unknown,
+): string {
+  const label = toolLabel(toolName, output);
   if (label.kind === "background") return t(running ? label.words.active : label.words.past);
-  return actionLabel(t, toolName);
+  return actionLabel(t, toolName, false, undefined, null, false, output);
 }
 
 export interface AttachmentPreview {

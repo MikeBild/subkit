@@ -177,6 +177,13 @@ export const toolEn = {
   "tool.name.pauseTask": "Paused a task",
   "tool.name.resumeTask": "Resumed a task",
   "tool.name.saveTask": "Saved a task",
+  "tool.name.saveTask.failed": "Task not saved",
+  "tool.name.rejected": "Action not run",
+  "tool.nextStep.describeTask": "Ask again with a name, a goal and how to tell that it is done.",
+  "tool.nextStep.readReason":
+    "The details of this step name the reason. Ask again once it is resolved.",
+  "tool.nextStep.askAgain":
+    "This action did not run and changed nothing. Ask again and say what you need.",
   "tool.name.scheduleTaskCheck": "Set the next check",
   "tool.background.aiConnectionStatus.active": "Checking the AI connection…",
   "tool.background.aiConnectionStatus.past": "Checked the AI connection",
@@ -494,6 +501,14 @@ export const toolDe: Record<keyof typeof toolEn, string> = {
   "tool.name.pauseTask": "Aufgabe pausiert",
   "tool.name.resumeTask": "Aufgabe fortgesetzt",
   "tool.name.saveTask": "Aufgabe gespeichert",
+  "tool.name.saveTask.failed": "Aufgabe nicht gespeichert",
+  "tool.name.rejected": "Aktion nicht ausgeführt",
+  "tool.nextStep.describeTask":
+    "Frag noch einmal und nenne einen Namen, ein Ziel und woran man erkennt, dass sie erledigt ist.",
+  "tool.nextStep.readReason":
+    "Die Details dieses Schritts nennen den Grund. Versuch es erneut, sobald er behoben ist.",
+  "tool.nextStep.askAgain":
+    "Diese Aktion lief nicht und hat nichts geändert. Frag noch einmal und sag, was du brauchst.",
   "tool.name.scheduleTaskCheck": "Nächste Prüfung festgelegt",
   "tool.background.aiConnectionStatus.active": "KI-Verbindung wird geprüft…",
   "tool.background.aiConnectionStatus.past": "KI-Verbindung geprüft",

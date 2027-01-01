@@ -8,6 +8,11 @@ export interface ActivityNames {
   workflowName: (slug: string) => string | null;
 }
 
+function stepLabel(t: Translate, step: ActivityStep): string {
+  const output = step.ok === false ? { ok: false, error_code: step.errorCode } : undefined;
+  return backgroundLabel(t, step.tool, true, output);
+}
+
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function stepSentence(t: Translate, step: ActivityStep, names: ActivityNames): string {
@@ -26,14 +31,14 @@ export function stepSentence(t: Translate, step: ActivityStep, names: ActivityNa
       });
     return t(writes ? "chat.activity.step.writes" : "chat.activity.step.reads", { connector });
   }
-  return backgroundLabel(t, step.tool, true);
+  return stepLabel(t, step);
 }
 
 export function stepName(t: Translate, step: ActivityStep, names: ActivityNames): string {
   const label = toolLabel(step.tool);
   if (label.kind === "workflow") return names.workflowName(label.slug) ?? label.slug;
   const connector = step.connectorId ? names.connectorName(step.connectorId) : null;
-  return connector ?? backgroundLabel(t, step.tool, true);
+  return connector ?? stepLabel(t, step);
 }
 
 export function activitySentence(

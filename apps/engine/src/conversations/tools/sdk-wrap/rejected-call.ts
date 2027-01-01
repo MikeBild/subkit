@@ -12,12 +12,12 @@ export function rejectedCallOutput(tool: string, rejection: CallRejection) {
         ok: false,
         error_code: "tool_not_offered",
         message: `${tool} was not available in this step, so it did not run and changed nothing.`,
-        next_best_actions: [],
+        next_best_actions: ["search_available_tools"],
       }
     : {
         ok: false,
         error_code: "tool_input_rejected",
         message: `${tool} did not accept the given arguments, so it did not run and changed nothing.`,
-        next_best_actions: [],
+        next_best_actions: [tool],
       };
 }

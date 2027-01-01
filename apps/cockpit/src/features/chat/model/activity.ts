@@ -7,6 +7,7 @@ export interface ActivityStep {
   startedAt: number;
   endedAt: number | null;
   ok: boolean | null;
+  errorCode?: string | null;
 }
 
 export interface ActivityRetry {
@@ -225,7 +226,11 @@ export function reduceActivity(
       const ok = toolOutputOk(event.output);
       return {
         ...state,
-        steps: updateStep(state.steps, index, { endedAt: now, ok }),
+        steps: updateStep(state.steps, index, {
+          endedAt: now,
+          ok,
+          ...(ok ? {} : { errorCode: text(record(event.output)?.error_code) }),
+        }),
         retry: ok ? null : state.retry,
         since: now,
       };

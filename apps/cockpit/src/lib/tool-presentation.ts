@@ -482,6 +482,27 @@ type ToolLabel =
 
 const PROPOSED_SKILL_ACTIONS: ReadonlySet<unknown> = new Set(["proposed", "updated"]);
 
+export const SAVE_TASK_TOOL = "save_task";
+const REJECTED_CALLS: ReadonlySet<unknown> = new Set(["tool_not_offered", "tool_input_rejected"]);
+const INCOMPLETE_TASKS: ReadonlySet<unknown> = new Set(["task_invalid", "task_plan_missing"]);
+
+export type FailedCall = { title: TranslationKey; nextStep: TranslationKey };
+
+export function failedCall(toolName: string, output: unknown): FailedCall | null {
+  const payload = runPayload(output);
+  if (payload?.ok !== false) return null;
+  const rejected = REJECTED_CALLS.has(payload.error_code);
+  if (toolName === SAVE_TASK_TOOL)
+    return {
+      title: "tool.name.saveTask.failed",
+      nextStep:
+        rejected || INCOMPLETE_TASKS.has(payload.error_code)
+          ? "tool.nextStep.describeTask"
+          : "tool.nextStep.readReason",
+    };
+  return rejected ? { title: "tool.name.rejected", nextStep: "tool.nextStep.askAgain" } : null;
+}
+
 function outcomeActionKey(toolName: string, output: unknown): TranslationKey | null {
   if (toolName !== "create_skill") return null;
   return PROPOSED_SKILL_ACTIONS.has(runPayload(output)?.action) ? "tool.name.proposeSkill" : null;
@@ -508,6 +529,8 @@ export function deviceStepKey(kind: DeviceCommandKind): TranslationKey {
 export function toolLabel(toolName: string, output?: unknown): ToolLabel {
   const slug = workflowSlugFromTool(toolName);
   if (slug) return { kind: "workflow", slug };
+  const failed = isWorkflowRunTool(toolName) ? null : failedCall(toolName, output);
+  if (failed) return { kind: "key", key: failed.title };
   const background = BACKGROUND_TOOLS[toolName];
   if (background) return { kind: "background", words: background };
   const action = outcomeActionKey(toolName, output) ?? ACTION_TOOLS[toolName];
