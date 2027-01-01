@@ -36,5 +36,5 @@ All in `apps/engine/src/http/tests/knowledge-sources-url-cli.integration.test.ts
 
 - Without `--name` the CLI sends no name, so the engine derives it from the address as it does for HTTP.
 - Both commands always print the source as JSON, like `get` and `patch`; `--json` also turns errors into JSON.
-- The refusal of both or neither option happens before the profile is read.
+- The profile is read before the options are compared, as before, so errors about the profile keep their form; no request is sent for a refused combination.
 - Rejected: checking the address in the CLI. The engine decides which addresses are allowed.
