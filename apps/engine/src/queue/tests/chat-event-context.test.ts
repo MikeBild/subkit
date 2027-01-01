@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { PgBoss } from "pg-boss";
 import { SYSTEM_TENANT_ID } from "../../audit/types.ts";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
-import type { ChatDelivery, ChatEvent, ChatPlatform } from "../../chat/types.ts";
+import type { ChatDelivery, ChatEvent, InboundChatPlatform } from "../../chat/types.ts";
 import { getConfig, installRuntimeConfig } from "../../config/index.ts";
 import { chatIdentities, chatWorkspaces, users } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
@@ -28,7 +28,7 @@ class ContextRecordingAdapter {
   sends: Array<{ delivery: ChatDelivery; context: LogContext }> = [];
   refused: ChatDelivery[] = [];
   refuseNext = false;
-  constructor(readonly platform: ChatPlatform) {}
+  constructor(readonly platform: InboundChatPlatform) {}
   async send(delivery: ChatDelivery) {
     if (this.refuseNext) {
       this.refuseNext = false;
@@ -55,7 +55,6 @@ beforeAll(async () => {
   installRuntimeConfig(config);
   provider = stubWorkspaceAi(KEY, ANSWER);
   testDb = await createTestDb("chat-event-context");
-  // The Engine starts its workers inside the boot context (engine-main.ts).
   await withContext(
     { tenant_id: SYSTEM_TENANT_ID, actor_id: "boot", request_source: "cli" },
     async () => {
@@ -72,7 +71,7 @@ afterAll(async () => {
   await testDb.cleanup();
 });
 
-async function linkedChannel(platform: ChatPlatform, name: string = platform) {
+async function linkedChannel(platform: InboundChatPlatform, name: string = platform) {
   const tenant = await seedTenant(testDb.db, {
     slug: `t-ctx-${name.replace("_", "-")}`,
     display_name: `Context ${name}`,

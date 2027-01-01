@@ -25,8 +25,7 @@ import {
 import type { RunLoopResult } from "../conversations/types.ts";
 import type { Db } from "../db/index.ts";
 import { chatIdentities, chatSessions, chatWorkspaces, withSystemScope } from "../db/index.ts";
-import { withContext } from "../logging/context.ts";
-import { errorFields, logger } from "../logging/index.ts";
+import { errorFields, logger, withContext } from "../logging/index.ts";
 import { tryAcquire } from "../notifications/index.ts";
 import { recordChatDelivery } from "../observability/index.ts";
 import { instrument } from "../observability/runtime-telemetry.ts";
