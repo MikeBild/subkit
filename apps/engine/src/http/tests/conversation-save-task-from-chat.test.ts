@@ -111,15 +111,23 @@ describe("a tool call that is rejected before it runs", () => {
       name: "a tool this step does not offer",
       step: { tool: "save_everything", args: { password: "hunter2" } },
       error_code: "tool_not_offered",
+      next_best_actions: ["search_available_tools"],
     },
     {
       name: "arguments the tool does not accept",
       step: { tool: "find_task", args: { query: { password: "hunter2" } } },
       error_code: "tool_input_rejected",
+      next_best_actions: ["find_task"],
+    },
+    {
+      name: "a task without a usable name",
+      step: { tool: "save_task", args: { name: { password: "hunter2" } } },
+      error_code: "tool_input_rejected",
+      next_best_actions: ["save_task"],
     },
   ] as const;
 
-  for (const { name, step, error_code } of rejected)
+  for (const { name, step, error_code, next_best_actions } of rejected)
     test(`bug #1826: ${name} is shown as a failed step, live and after a reload`, async () => {
       const { conversation_id, events } = await send("please help me", [
         { tool: step.tool, args: step.args },
@@ -136,8 +144,9 @@ describe("a tool call that is rejected before it runs", () => {
       expect(stored[0]).toMatchObject({
         tool: step.tool,
         outcome: "error",
-        output: { error_code },
+        output: { error_code, next_best_actions },
       });
+      expect(await tasksFrom(conversation_id)).toEqual([]);
       expect(stored[0]?.parent_message_id).not.toBeNull();
       expect(JSON.stringify([stored, events])).not.toContain("hunter2");
     }, 120_000);
