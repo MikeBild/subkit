@@ -85,6 +85,11 @@ cleanup() {
   if [ -n "$driver_pid" ]; then kill "$driver_pid" 2>/dev/null || true; wait "$driver_pid" 2>/dev/null || true; fi
   if [ -n "$provider_pid" ]; then kill "$provider_pid" 2>/dev/null || true; wait "$provider_pid" 2>/dev/null || true; fi
   if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  if [[ "$journey" == qa/task-budget/journey.mjs && ! -s "$output/spec-results.json" ]]; then
+    # Name the step that stopped the suite; a stop is never a verdict.
+    [[ -f "$output/launcher.json" ]] || printf '{"last_stage":"%s","command_exit":%d}\n' "$stage" "$rc" >"$output/launcher.json"
+    python3 "$root/qa/task-budget/receipt.py" "$output/observations.json" "${tag:-${QA_RELEASE_TAG:-}}" >"$output/spec-results.json" || true
+  fi
   source "$root/qa/provider-suites/compose-teardown.sh"
   qa_provider_compose_teardown "$project" "$output/teardown.json" "${compose[@]}"
   rm -rf "$runtime"
@@ -224,6 +229,10 @@ start_engine() {
 start_engine
 stage=journey
 result=0
+if [[ -z ${QA_STOP_FILE:-} ]]; then
+  export QA_STOP_FILE="$output/journey-stop.json"
+  export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=$root/qa/cloud/journey-stop.mjs"
+fi
 export SUBKIT_BOOTSTRAP_KEY="$bootstrap"
 case "$journey" in
   qa/knowledge-search/journey.mjs)

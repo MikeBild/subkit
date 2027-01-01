@@ -3,6 +3,12 @@ set -euo pipefail
 suite=$1
 output=$2
 status=0
+# A suite that stops early names its step and error in the receipt (qa/cloud/stopped.py).
+stderr_log=$(mktemp)
+trap 'rm -f "$stderr_log"' EXIT
+export QA_STOP_FILE="$output/journey-stop.json"
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=$PWD/qa/cloud/journey-stop.mjs"
+run_suite() {
 case "$suite" in
   personas)
     bash qa/personas/run.sh "$output" || status=$?
@@ -61,11 +67,23 @@ case "$suite" in
   branding|monthly-spend) bash "qa/exploratory/$suite/run.sh" "$output" || status=$? ;;
   *) QA_FIRST_PARTY_DIAGNOSTICS=1 bash qa/task-budget/run.sh "$output" "$suite" || status=$? ;;
 esac
+}
+run_suite 2> >(tee "$stderr_log" >&2)
+unset NODE_OPTIONS
+if [[ ! -s "$output/release.json" && -d "$output" ]]; then
+  # The launcher stopped before it copied the release identity; the receipt still names why.
+  cp "$stderr_log" "$output/launcher-stderr.txt"
+  python3 qa/cloud/first_party.py --stopped "$suite" "$output" "$QA_RELEASE_TAG" "$status" >"$output/spec-results.tmp" &&
+    mv "$output/spec-results.tmp" "$output/spec-results.json"
+  rm -f "$output/spec-results.tmp" "$output/launcher-stderr.txt"
+fi
 if [[ -s "$output/release.json" ]]; then
+  cp "$stderr_log" "$output/launcher-stderr.txt"
   if ! python3 qa/cloud/first_party.py "$suite" "$output" "$QA_RELEASE_TAG" >"$output/spec-results.tmp"; then
-    rm -f "$output/spec-results.tmp"
+    rm -f "$output/spec-results.tmp" "$output/launcher-stderr.txt"
     exit 1
   fi
+  rm -f "$output/launcher-stderr.txt"
   mv "$output/spec-results.tmp" "$output/spec-results.json"
   # A launcher that failed before producing a verdict still has a technical failure.
   if [[ "$status" != 0 ]] && jq -e 'all(.cases[]; .status == "inconclusive")' "$output/spec-results.json" >/dev/null; then

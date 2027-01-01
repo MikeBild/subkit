@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stopped import describe, stop_of  # noqa: E402
+
 
 def prefixed(prefix, labels):
     return {prefix + id_: (id_,) for id_ in labels}
@@ -353,13 +356,26 @@ REPORTS = {
 }
 
 
+def undecided(suite, stop, status="inconclusive"):
+    """A receipt for a suite that stopped before it wrote its observations."""
+    name, source = REPORTS[suite]
+    return [{
+        "id": id_, "status": status, "actual": describe(stop, id_, stop),
+        "steps": [{"id": label, "status": status, "actual": stop,
+                   "evidence": name, "assertion_source": source} for label in labels],
+    } for id_, labels in CASES[suite].items()]
+
+
 def receipt(suite, folder, tag):
     name, source = REPORTS[suite]
     missing = []
     path = folder / name
+    report = None
     release = json.loads((folder / "release.json").read_text())
     if release["tag"] != tag:
         raise ValueError("First-party receipt release mismatch")
+    if not path.exists():
+        return {"release": tag, "cases": undecided(suite, stop_of(folder))}
     if name.endswith(".jsonl"):
         rows = [row for row in map(json.loads, path.read_text().splitlines()) if row.get("event") == "goal"]
     else:
@@ -536,6 +552,11 @@ def receipt(suite, folder, tag):
     observed = {row.get("id", row.get("goal", row.get("name"))): row for row in rows}
     if len(observed) != len(rows):
         raise ValueError("Duplicate first-party assertions")
+    # These harnesses publish only named stages; their messages may quote private text.
+    private = suite in {"workflow-authoring", "feedback-offline"}
+    stop = {"stopped_at": "unknown", "error": "The journey ended without reaching this case"}
+    if not private:
+        stop = stop_of(folder, report)
     result = []
     for id_, labels in CASES[suite].items():
         steps = []
@@ -580,13 +601,20 @@ def receipt(suite, folder, tag):
                         status = "failed"
             if status not in {"passed", "failed"}:
                 status = "inconclusive"
-            steps.append({"id": label, "status": status, "actual": row,
+            steps.append({"id": label, "status": status, "actual": stop if row is None else row,
                           "evidence": name, "assertion_source": source})
         statuses = {step["status"] for step in steps}
         status = "failed" if "failed" in statuses else "passed" if statuses == {"passed"} else "inconclusive"
         case = {"id": id_, "status": status, "steps": steps}
         if suite == "connector-oauth" and missing and status == "inconclusive":
             case["actual"] = stopped_reason
+        elif status == "inconclusive":
+            open_step = next(step for step in steps if step["status"] == "inconclusive")
+            actual = open_step["actual"]
+            if private and actual.get("stoppedAt"):
+                case["actual"] = f"Stopped at {actual['stoppedAt']}"
+            else:
+                case["actual"] = describe(stop if private else actual, open_step["id"], stop)
         result.append(case)
     receipt_data = {"release": tag, "cases": result}
     if suite == "feedback-offline" and not rows and report.get("setupStage") in (
@@ -598,5 +626,11 @@ def receipt(suite, folder, tag):
 
 
 if __name__ == "__main__":
-    suite, directory, tag = sys.argv[1:]
-    print(json.dumps(receipt(suite, Path(directory), tag), indent=2))
+    if sys.argv[1] == "--stopped":
+        suite, directory, tag, code = sys.argv[2:]
+        # Exit 77 means the environment cannot run the suite.
+        cases = undecided(suite, stop_of(Path(directory)), "blocked" if code == "77" else "inconclusive")
+        print(json.dumps({"release": tag, "cases": cases}, indent=2))
+    else:
+        suite, directory, tag = sys.argv[1:]
+        print(json.dumps(receipt(suite, Path(directory), tag), indent=2))

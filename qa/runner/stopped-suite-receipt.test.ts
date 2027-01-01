@@ -137,16 +137,28 @@ for (const [suite, file, report, step] of STOPPED)
     );
   });
 
-test("bug #1799: a case that recorded its own error keeps it and carries it to the runner", () => {
+test("bug #1799: a case without an outcome carries the error that ended its suite", () => {
   const [row] = receipt("connector-maintenance", {
     "observations.json": {
       release: TAG,
-      observations: [{ label: "cockpit-http-rename-regression", outcome: { error: TIMEOUT } }],
+      observations: [{ label: "cockpit-http-rename-regression", status: "failed" }],
+      failure: { type: "TimeoutError", message: TIMEOUT },
     },
   });
   expect(row?.status).toBe("inconclusive");
   expect(String(row?.actual)).toContain("cockpit-http-rename-regression");
   expect(String(row?.actual)).toContain(TIMEOUT);
+});
+
+test("bug #1799: a case that recorded its own error carries that error to the runner", () => {
+  const [row] = receipt("usage-investigation", {
+    "observations.json": {
+      release: TAG,
+      goals: [{ id: "finance-usage-majority-contributor", status: "needs_review", error: TIMEOUT }],
+      diagnostic: "a later stop",
+    },
+  });
+  expect(row?.actual).toBe(`Stopped at finance-usage-majority-contributor: ${TIMEOUT}`);
 });
 
 test("bug #1799: a journey that crashed before its first observation reports the crash", () => {
@@ -207,6 +219,30 @@ test("a suite that reached its verdicts adds no stop", () => {
   });
   expect(cases.map((row) => row.status)).toEqual(["passed", "passed", "passed"]);
   expect(cases.some((row) => "actual" in row)).toBe(false);
+});
+
+test("bug #1799: the managed launcher writes a receipt when its suite never starts", () => {
+  inFolder({}, (dir) => {
+    const run = spawnSync("bash", ["qa/cloud/first-party-managed.sh", "no-such-pack", dir], {
+      encoding: "utf8",
+      cwd: ROOT,
+      env: { ...process.env, QA_RELEASE_TAG: TAG },
+    });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("Unknown journey: no-such-pack");
+  });
+  const cases = inFolder({ "launcher-stderr.txt": "compose could not pull postgres\n" }, (dir) => {
+    const run = spawnSync(
+      "python3",
+      ["qa/cloud/first_party.py", "--stopped", "branding", dir, TAG, "77"],
+      { encoding: "utf8", cwd: ROOT },
+    );
+    return JSON.parse(run.stdout).cases as Case[];
+  });
+  for (const row of cases) {
+    expect(row.status).toBe("blocked");
+    expect(row.actual).toBe("Stopped at launcher: compose could not pull postgres");
+  }
 });
 
 test("bug #1799: the managed launcher records an uncaught journey error with its harness line", () => {
