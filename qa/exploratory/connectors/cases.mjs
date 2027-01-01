@@ -140,8 +140,8 @@ async function main() {
   await step('cli-test-failing-b', [[], [call('/fail', 503)]], async () => {
     const probe = cli(['test', id], 1);
     assert.equal(probe.response.ok, false);
-    assert.match(probe.response.detail, /503/);
-    return { exit: probe.code, ok: false, detail: probe.response.detail };
+    assert.equal(probe.response.status, 503);
+    return { exit: probe.code, ok: false, status: probe.response.status };
   });
   await step('cli-correct-probe-path', [[], []], async () => {
     cli(['patch', id, '--file', define({ config: probeConfig('/check') })]);
@@ -182,7 +182,7 @@ async function main() {
       assert.equal(probe.ok, true);
       await page.getByTestId('connector-probe-result').waitFor();
       await page.screenshot({ path: results + '/cockpit-delivery.png', animations: 'disabled' });
-      return { http: res.status(), ok: true, detail: probe.detail };
+      return { http: res.status(), ok: true, status: probe.status };
     });
     async function editDialog() {
       await page.getByTestId('connector-menu').click();

@@ -179,6 +179,13 @@ try {
 
   stage='compare-audited-versions';
   await tab(page).click();
+  // Right after turning on a revision the tab may still list the versions it loaded before; reopening shows all.
+  const listedAtOnce=await page.getByTestId('kn-version-'+edited.version).waitFor({timeout:3000}).then(()=>true,()=>false);
+  note('versions-after-turning-on',{listedAtOnce});
+  if(!listedAtOnce){
+    await details(page,created.id);
+    await tab(page).click();
+  }
   await page.getByTestId('kn-version-'+edited.version).click({timeout:12000});
   await page.getByText(original,{exact:true}).first().waitFor({timeout:6000});
   await page.getByText(revised,{exact:true}).first().waitFor({timeout:6000});
