@@ -31,6 +31,7 @@ describe("conversation tools — registration", () => {
     "inspect_connector_draft",
     "inspect_execution",
     "inspect_execution_step",
+    "inspect_mcp_connector",
     "inspect_recipe",
     "inspect_workflow",
     "inspect_workflow_draft",
