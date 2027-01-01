@@ -42,6 +42,14 @@ export const TASK_TOOL_INSIDE_RUN: ToolResult = {
     "Tasks cannot be started, stopped, paused, resumed or saved from inside a task run. Open a normal chat for that.",
 };
 
+export const TASK_TOOLS_OUTSIDE_RUN: ReadonlySet<string> = new Set([
+  "run_task",
+  "abort_task_run",
+  "pause_task",
+  "resume_task",
+  "save_task",
+]);
+
 export function outsideTaskRun(tool: ConversationTool): ConversationTool {
   return {
     ...tool,

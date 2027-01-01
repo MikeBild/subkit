@@ -3,6 +3,7 @@ import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { loadDraft } from "../draft.ts";
 import { TASK_RUN_TOOLS } from "../tools/authoring-palette.ts";
+import { TASK_TOOLS_OUTSIDE_RUN } from "../tools/engine-api/tasks.ts";
 import { getTool, listTools, type ToolContext } from "../tools/index.ts";
 import { guardTaskRunTool } from "../tools/sdk-wrap/task-run-guard.ts";
 import { wrapTools } from "../tools/sdk-wrap.ts";
@@ -122,10 +123,10 @@ describe("the palette of a task run is closed", () => {
     }
   }, 60_000);
 
-  test("pausing or resuming a task by name is refused with its own code", async () => {
+  test("a task tool called by name is refused with its own code", async () => {
     const marker = markerFor();
     const conversation_id = await createRunConversation(ctx, owner.id, marker);
-    for (const name of ["pause_task", "resume_task"]) {
+    for (const name of TASK_TOOLS_OUTSIDE_RUN) {
       const tool = getTool(name);
       if (!tool) throw new Error(`${name} is not registered`);
       const guarded = guardTaskRunTool(tool, marker);
@@ -140,6 +141,27 @@ describe("the palette of a task run is closed", () => {
       });
     }
   }, 60_000);
+
+  test("a call to a task tool in the run's own turn is refused with the task code", async () => {
+    const marker = markerFor();
+    for (const name of TASK_TOOLS_OUTSIDE_RUN) {
+      for (const args of [{ task_id: marker.task_id }, {}]) {
+        const conversation_id = await createRunConversation(ctx, owner.id, marker);
+        await driveTurn(ctx, conversation_id, owner, [
+          { tool: name, args },
+          { text: "Open a normal chat for that." },
+        ]);
+        const calls = await toolCalls(ctx, conversation_id);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({
+          tool: name,
+          outcome: "error",
+          output: { error_code: "task_tool_unavailable_in_run" },
+        });
+        expect(lastPalette()).toEqual([...TASK_RUN_TOOLS].sort());
+      }
+    }
+  }, 120_000);
 
   test("a turn that asks for authoring does not author anything", async () => {
     const conversation_id = await createRunConversation(ctx, owner.id, markerFor());

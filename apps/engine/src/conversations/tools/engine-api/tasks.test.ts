@@ -29,9 +29,21 @@ import {
 } from "../authoring-palette.ts";
 import { type ConversationTool, getTool } from "../index.ts";
 import { normalizeToolResultPayload, toolCallOutcome } from "../result-payload.ts";
-import { findTaskTool, getTaskRunTool, getTaskTool, listTasksTool } from "./tasks.ts";
+import {
+  findTaskTool,
+  getTaskRunTool,
+  getTaskTool,
+  listTasksTool,
+  TASK_TOOLS_OUTSIDE_RUN,
+} from "./tasks.ts";
 import { SAVE_TASK_RESULT_STEP_ID, taskPlanTemplate } from "./writes/save-task.ts";
-import { abortTaskRunTool, pauseTaskTool, resumeTaskTool, runTaskTool } from "./writes/tasks.ts";
+import {
+  abortTaskRunTool,
+  pauseTaskTool,
+  resumeTaskTool,
+  runTaskTool,
+  taskWriteTools,
+} from "./writes/tasks.ts";
 
 const READ_TOOLS = ["find_task", "get_task", "get_task_run", "list_tasks"];
 const RUN_TOOLS = ["abort_task_run", "pause_task", "resume_task", "run_task"];
@@ -278,6 +290,12 @@ describe("stopping and pausing from the chat and over MCP", () => {
             readOnly,
           }),
         ).toBeDefined();
+  });
+
+  test("AC-8: every tool that changes a task is refused in a run with the task code", () => {
+    expect([...TASK_TOOLS_OUTSIDE_RUN].sort()).toEqual(
+      taskWriteTools.map((tool) => tool.name).sort(),
+    );
   });
 
   test("the descriptions stay short, so the catalog keeps its size", () => {

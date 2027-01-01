@@ -11,6 +11,7 @@ New
 - `api/operations/task-pause.ts` (pure): the answers of pausing and resuming.
 - `api/operations/http-refusal.ts`: a tool with this marker answers a missing permission with the HTTP code `forbidden`.
 - `abortExecutionTool` in `conversations/tools/engine-api/executions.ts`: `abort_execution` over the cancel operation.
+- `llm/runtime/unoffered-tools.ts`: the turn answers a call to a tool it does not offer. The model's request never lists these tools.
 
 Changed
 - `cancelExecutionRequest` says whether this call requested the stop (`{ applied }`) instead of `true`. HTTP still answers 202 without a body.
@@ -44,12 +45,14 @@ pauseAnswer(task, was_paused) / resumeAnswer(task, was_paused, run) -> { task_id
 | AC-4, AC-5, pause twice, resume active | `run-control-tools.integration.test.ts` |
 | AC-6 | `run-control.mcp.test.ts` over a real MCP connection, `tasks.test.ts` |
 | AC-7 | `run-control-tools.integration.test.ts` and `run-control.mcp.test.ts`: HTTP and tool codes compared |
-| AC-8, AC-9 | `tasks.test.ts`, `run-control-tools.integration.test.ts` |
+| AC-8 | `task-run-palette.integration.test.ts`: a model call in the run's own turn, for all five task tools; `unoffered-tools.test.ts`; `run-control-tools.integration.test.ts` |
+| AC-9 | `tasks.test.ts` |
 
 ## Decisions
 
 - All three tools are in the product catalog: who may start a run there may also stop it.
 - `forbidden` applies to the three new tools only; other tools keep `policy_denied` and `permission_denied`. The product-credential ceiling, which refuses every tool outside its list before permissions are read, also stays.
+- The palette of a task run stays closed. The AI SDK rejects a tool it does not know before the run guard is asked, so the turn registers the task tools as callable and removes them from every request to the model. Rejected: offering tools in every run that can only refuse.
 - The stop is recorded with the request source `chat` or `mcp`, not `api`.
 - An answer about an open run names the state the operation returned; a sleeping run is not read as a paused task.
 - Rejected: reading the run before the stop to tell whether it changed anything (two callers at once would both claim it).

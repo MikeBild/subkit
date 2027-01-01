@@ -160,6 +160,7 @@ export { loadVisibleCatalog } from "./runtime/tenant-summary.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";
+export { answerUnoffered } from "./runtime/unoffered-tools.ts";
 export * from "./runtime/workspace-access.ts";
 export * from "./runtime-context.ts";
 export {
