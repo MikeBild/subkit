@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   RECIPIENT, criteria, dailyCron, expected, followUp, ids, judgeHymer, judgeTesla, listings, prompts, qualifying, watcherShape,
 } from "../cockpit/qa14516-web-watcher/cases.mjs";
@@ -7,8 +11,9 @@ import {
   DONE, FORM, QUESTION, SOLUTION, draftPatches, goalOf, nextMove, transcriptOf, watcherDefinition,
 } from "../cockpit/qa14516-web-watcher/author.mjs";
 import { anthropicChat, isWebSearch, openAiChat, responsesChat, searchReply, startProvider } from "../cockpit/qa14516-web-watcher/provider.mjs";
-import { decodeMail, startMailbox } from "../cockpit/qa14516-web-watcher/mailbox.mjs";
+import { GMAIL_HOST, decodeMail, startMailbox } from "../cockpit/qa14516-web-watcher/mailbox.mjs";
 import { parseWebSearchResponse, settleWebSearch } from "../../apps/engine/src/execution/core/web-search.ts";
+import { FORM_FIELD_TYPES } from "../../apps/engine/src/conversations/tools/ask-user/form.ts";
 import solutions from "../../apps/engine/src/connectors/solutions.json";
 import catalog from "../journeys/catalog.json";
 import { germanTextLines } from "../../apps/engine/scripts/audit/german-text.ts";
@@ -225,6 +230,17 @@ test("author: the watcher is the solution's own shape with the goal's schedule, 
   expect(patches.length).toBeLessThanOrEqual(64);
 });
 
+test("author: the declared report delivery names the settings' recipient and is left out while it is open", () => {
+  const goal = goalOf([prompts[ids[1]]]);
+  const send = (recipient) => watcherDefinition(solution, { goal, recipient, connection: "anthropic", gmail: GMAIL }).steps.find((step) => step.id === "send_mail");
+  expect(send(RECIPIENT).report_delivery).toEqual({ kind: "gmail_report", to: RECIPIENT, from: RECIPIENT, content_type: "text/html" });
+  expect(send(null).report_delivery).toBeUndefined();
+});
+
+test("author: the recipient form uses a field type SubKit's ask_user_form accepts", () => {
+  for (const field of FORM.fields) expect(FORM_FIELD_TYPES).toContain(field.type);
+});
+
 // ---- The synthetic provider and mailbox ----
 
 for (const wire of ["openai", "anthropic"]) {
@@ -305,6 +321,49 @@ test("mailbox: accepts the Gmail send with its token only and keeps the message"
     await mailbox.close();
   }
 });
+
+const host = `${dir}/gmail-host.py`;
+const namespaces = spawnSync("python3", [host, "--probe"]).status === 0;
+const freePort = () => new Promise((resolve) => {
+  const server = createServer().listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); });
+});
+
+test.skipIf(!namespaces)("gmail-host: the command reaches the mailbox as gmail.googleapis.com, serves its port and has no other way out", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "qa14516-tls-"));
+  let mailbox, child;
+  try {
+    const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", `/CN=${GMAIL_HOST}`,
+      "-addext", `subjectAltName=DNS:${GMAIL_HOST}`, "-keyout", key, "-out", cert], { stdio: "ignore" });
+    mailbox = await startMailbox(() => {}, { tls: { cert: readFileSync(cert, "utf8"), key: readFileSync(key, "utf8") } });
+    expect(mailbox.origin).toBe("https://gmail.googleapis.com");
+    const [port, provider] = [await freePort(), await freePort()];
+    // Stands in for the Engine: each request sends one mail and tries one foreign address.
+    const script = `Bun.serve({ hostname: "127.0.0.1", port: ${port}, fetch: async () => {
+      const sent = await fetch("${mailbox.origin}/gmail/v1/users/me/messages/send", { method: "POST",
+        headers: { authorization: "Bearer ${mailbox.token}" }, body: ${JSON.stringify(JSON.stringify({ raw: mime(RECIPIENT, ["https://a.example/1"]) }))} });
+      const foreign = await fetch("http://192.0.2.1/", { signal: AbortSignal.timeout(2000) }).then(() => "reached", () => "unreachable");
+      return Response.json({ sent: sent.status, foreign });
+    } });`;
+    child = spawn("python3", [join(process.cwd(), host), "--mailbox", String(mailbox.port), "--provider", String(provider), "--", process.execPath, "-e", script],
+      { cwd: folder, env: { PATH: process.env.PATH, HOME: folder, PORT: String(port), NODE_EXTRA_CA_CERTS: cert } });
+    let answer = null;
+    for (let n = 0; n < 50 && !answer; n++) {
+      answer = await fetch(`http://127.0.0.1:${port}/`).then((res) => res.json(), () => null);
+      if (!answer) await Bun.sleep(100);
+    }
+    expect(answer).toEqual({ sent: 200, foreign: "unreachable" });
+    expect(mailbox.sent.map((mail) => mail.to)).toEqual([RECIPIENT]);
+    const exited = new Promise((resolve) => child.once("exit", resolve));
+    child.kill("SIGTERM");
+    await exited;
+    expect(await fetch(`http://127.0.0.1:${port}/`).then(() => "up", () => "down")).toBe("down");
+  } finally {
+    child?.kill("SIGTERM");
+    await mailbox?.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}, 20000);
 
 // ---- The verdicts ----
 
