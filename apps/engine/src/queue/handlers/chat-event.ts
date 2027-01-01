@@ -29,11 +29,10 @@ import {
 import { getConfig } from "../../config/index.ts";
 import type { Db } from "../../db/index.ts";
 import { chatWorkspaces, withSystemScope, withTenantScope } from "../../db/index.ts";
-import { beginTenantWork } from "../../execution/index.ts";
-import { assertTenantActive } from "../../identity/index.ts";
 import { log, logger } from "../../logging/index.ts";
 import { tryAcquire } from "../../notifications/index.ts";
 import { chatReplyEnqueuer } from "../chat-reply.ts";
+import { withActiveTenantJobContext } from "../job-context.ts";
 import { CHAT_EVENT_QUEUE, type ChatEventJob } from "../queues.ts";
 
 interface RegisterChatEventOptions {
@@ -90,9 +89,7 @@ async function deliverQueuedReply(
       .limit(1),
   );
   if (!workspace) return;
-  const finishTenantWork = beginTenantWork(data.tenant_id);
-  try {
-    await assertTenantActive(data.tenant_id, db);
+  await withActiveTenantJobContext({ tenant_id: data.tenant_id }, db, async () => {
     const adapter = await adapterFor(opts, data.tenant_id, {
       platform,
       workspace_id: target.workspace_id,
@@ -109,9 +106,7 @@ async function deliverQueuedReply(
       platform,
       status,
     });
-  } finally {
-    finishTenantWork();
-  }
+  });
 }
 
 async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions): Promise<void> {
@@ -252,14 +247,13 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
     }
   }
 
-  const finishTenantWork = beginTenantWork(workspace.tenant_id);
-  try {
-    await assertTenantActive(workspace.tenant_id, db);
-    const adapter = await adapterFor(opts, workspace.tenant_id, event);
+  const { id: workspaceRowId, tenant_id } = workspace;
+  await withActiveTenantJobContext({ tenant_id }, db, async () => {
+    const adapter = await adapterFor(opts, tenant_id, event);
     if (event.event_key) {
       const fresh = await markChatEventSeen(db, {
-        tenant_id: workspace.tenant_id,
-        workspace_id: workspace.id,
+        tenant_id,
+        workspace_id: workspaceRowId,
         platform_event_id: event.event_key,
       });
       if (!fresh) {
@@ -273,7 +267,7 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
         });
         await auditAwait(
           {
-            tenant_id: workspace.tenant_id,
+            tenant_id,
             actor_type: "system",
             actor_id: null,
             action: AuditAction.CHAT_MESSAGE_DENIED,
@@ -320,9 +314,7 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
       });
       throw err;
     }
-  } finally {
-    finishTenantWork();
-  }
+  });
 }
 
 export async function registerChatEventHandler(opts: RegisterChatEventOptions): Promise<string> {

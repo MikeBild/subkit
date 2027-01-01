@@ -26,6 +26,7 @@ for (const driver of ["operator-caller-turn-conflict", "operator-replay-after-cr
           "qa/release-pin.sh",
           "qa/coverage/release_pin.py",
           "qa/lib/cli-subject-version.sh",
+          "qa/lib/subject_version.py",
         ]) {
           await cp(file, join(root, file));
         }

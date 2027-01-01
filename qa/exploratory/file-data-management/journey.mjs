@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const report = {
@@ -233,7 +234,7 @@ async function check(page, id, exercise) {
   }
 }
 try {
-  assert.equal((await get('/health')).version, env.QA_RELEASE_TAG.slice(1));
+  assert.equal((await get('/health')).version, subjectEngineVersion(env));
   const boot = ensure(await call('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.QA_FIRST_BOOTSTRAP, admin_email: 'data-steward@example.test',
     tenant_name: 'Synthetic file stewardship', llm_provider: 'mock', llm_api_key: 'mock',

@@ -22,4 +22,10 @@ describe("connector-creation-guidance dialogue rules", () => {
       "Only\n  create that self-connection when the operator explicitly confirms it is\n  intentional",
     );
   });
+
+  it("AC-7: reads the remote tools in the conversation and leaves only sign-in outside", () => {
+    expect(body).toContain("`inspect_mcp_connector({ connector_id })`");
+    expect(body).toContain("One operator action lives outside the conversation palette");
+    expect(body).not.toContain("Two operator actions live outside the conversation palette");
+  });
 });

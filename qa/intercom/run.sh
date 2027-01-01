@@ -55,13 +55,7 @@ else
 fi
 QA_RELEASE=$(sed -n "s/^release=//p" "$runtime/resolved.out")
 cp "$runtime/evidence/release.json" "$output/release.json"
-read -r release_tag release_version < <(python3 - "$QA_RELEASE" <<'PY'
-import json, sys
-release=json.loads(sys.argv[1]); tag=release.get("tag")
-if not isinstance(tag,str) or not tag.startswith("v"): raise SystemExit("resolved release lacks a tag")
-print(tag,tag.removeprefix("v"))
-PY
-)
+read -r release_tag release_version < <(QA_RELEASE="$QA_RELEASE" python3 qa/lib/subject_version.py --with-tag)
 test "${QA_RELEASE_TAG:-$release_tag}" = "$release_tag"
 export QA_RELEASE_TAG="$release_tag"
 binary="$runtime/engine_linux_x64"

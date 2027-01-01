@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { awaitFeedback, cockpitVerdict, markSeenToasts, observeFeedback } from './cases.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const report = {
@@ -217,7 +218,7 @@ const deliverySummary = row =>
 try {
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + provider.address().port;
-  assert.equal((await get('/health')).version, report.release.slice(1));
+  assert.equal((await get('/health')).version, subjectEngineVersion(env));
   const boot = ensure(await call('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.QA_FIRST_BOOTSTRAP, admin_email: 'connector-operator@example.test',
     tenant_name: 'Synthetic connector sign-in', llm_provider: 'mock', llm_api_key: 'mock',

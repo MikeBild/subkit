@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { PIN } from '../../release-pin.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const out = env.QA_RESULTS;
@@ -109,7 +110,7 @@ async function goal(page, id, expected, work) {
 }
 
 try {
-  assert.equal((await api('/health')).version, report.release.slice(1));
+  assert.equal((await api('/health')).version, subjectEngineVersion(env, PIN.tag));
   const boot = await api('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.SUBKIT_BOOTSTRAP_KEY, admin_email: 'help-en@example.test',
     tenant_name: 'Synthetic Help QA', llm_provider: 'mock', llm_api_key: 'mock',

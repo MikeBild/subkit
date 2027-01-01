@@ -15,7 +15,7 @@ const signedCommit = "4".repeat(40);
 const olderCommit = "3".repeat(40);
 const main = {
   kind: "main",
-  tag: "v14.12.4-main.732f478f2fff",
+  tag: "v14.12.4-main.777777777777",
   version: "14.12.4",
   commit: "7".repeat(40),
   engineImage: "fixture",

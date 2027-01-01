@@ -16,11 +16,10 @@ import type { RequestSource } from "../../observability/service-metadata.ts";
 import { observeMcpCredential, withMcpCredentialObserver } from "./credential-observation.ts";
 import { mcpEgressContext } from "./egress-context.ts";
 import {
-  capManifest,
   hashManifest,
-  listAllRemoteTools,
-  parseRemoteManifest,
   type RemoteToolDescriptor,
+  readRemoteTools,
+  type ToolsOutsidePalette,
 } from "./manifest.ts";
 import {
   CLIENT_CAPABILITIES,
@@ -254,6 +253,7 @@ function buildTransport(
 export interface OpenMcpSessionResult {
   client: McpClientLike;
   tools: RemoteToolDescriptor[];
+  outside_palette: ToolsOutsidePalette;
   manifest_hash: string;
   capabilities: NegotiatedServerCapabilities | null;
   server_version: Record<string, unknown> | null;
@@ -358,12 +358,14 @@ async function openMcpSessionWithContext(
     const capabilities = negotiatedCapabilities(client);
     const server_version = client.getServerVersion?.() ?? null;
     const instructions = client.getInstructions?.() ?? null;
-    const raw =
-      capabilities && !capabilities.tools
-        ? []
-        : await listAllRemoteTools(tenant_id, row.slug, row.id, client);
-    const parsed = parseRemoteManifest(raw);
-    if (parsed.rejected.length > 0) {
+    const { tools, outside_palette, rejected } = await readRemoteTools(
+      tenant_id,
+      row.slug,
+      row.id,
+      client,
+      capabilities?.tools !== false,
+    );
+    if (rejected.length > 0) {
       logger.warn({
         module: "mcp_client",
         action: "manifest.tools_rejected",
@@ -371,14 +373,14 @@ async function openMcpSessionWithContext(
         tenant_id,
         connector_id: row.id,
         connector_slug: row.slug,
-        rejected_count: parsed.rejected.length,
-        rejected: parsed.rejected,
+        rejected_count: rejected.length,
+        rejected,
       });
     }
-    const tools = capManifest(tenant_id, row.slug, row.id, parsed.tools);
     return {
       client,
       tools,
+      outside_palette,
       manifest_hash: hashManifest(tools),
       capabilities,
       server_version,

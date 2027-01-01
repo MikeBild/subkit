@@ -1135,7 +1135,7 @@ A run that a client starts has the same limits as every run: it uses only what i
 
 The other direction: an MCP server your team already uses becomes a connector in SubKit. Workflows and the chat then call its tools.
 Each tool asks before it runs, unless the operator has enabled it individually. Only someone allowed to change the connector can do that; a normal edit of the connector does not change this list.
-`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
+`subkit connectors mcp-inspect <id>` shows which tools the server actually offers. In the chat or from your AI client, ask for the tools of the connector; SubKit reads them with `inspect_mcp_connector`. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
 
 If the connection breaks after a connector tool started a change, SubKit does not send that write a second time automatically. The run reports that the outcome may be unclear. Check the target before you retry it yourself.
 
@@ -6859,7 +6859,7 @@ The `requires` column names the permission that shows a command in
 | `subkit profile` | — | Manage named profiles (environments) | `add`, `delete`, `list`, `show`, `use` |
 | `subkit rbac` | `rbac:read` | Manage RBAC roles, permissions, grants, groups, and hooks | `can`, `grants`, `groups`, `permissions`, `request-hooks`, `roles`, `users`, `whatcan` |
 | `subkit rename` | — | Assign or change a short alias for a session (used by `subkit -r <alias>`) | — |
-| `subkit review` | `workflow:read` | Aggregated approval digest: pending patch candidates, proposed skill candidates, and recent failed executions. | — |
+| `subkit review` | `workflow:read` | Everything that needs your attention: open Inbox items, pending patch candidates, proposed skill candidates, and recent failed executions. | — |
 | `subkit rm` | — | Drop a session from the local cache (the server-side conversation row is preserved) | — |
 | `subkit schedules` | `workflow:read` | Scheduled workflow runs | `create`, `delete`, `list`, `pause`, `resume`, `update` |
 | `subkit self-healing` | `workflow:write` | Trigger and review proactive drift scans (admin) | `list`, `scan`, `show` |
@@ -8375,9 +8375,9 @@ Assign or change a short alias for a session (used by `subkit -r <alias>`)
 
 ### `subkit review`
 
-Aggregated approval digest: pending patch candidates, proposed skill candidates, and recent failed executions.
+Everything that needs your attention: open Inbox items, pending patch candidates, proposed skill candidates, and recent failed executions.
 
-- `--limit` (string, default: 10) — Max rows per section
+- `--limit` (string, default: 10) — Max rows per candidate and execution section; open Inbox items are never cut
 - `--json` (default: false) — JSON output
 
 

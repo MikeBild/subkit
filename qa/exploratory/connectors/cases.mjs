@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { PIN } from '../../release-pin.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const e = process.env;
@@ -16,7 +17,7 @@ const edited = 'Shard Connector Cockpit';
 const started = performance.now();
 const report = {
   release: process.env.QA_RELEASE_TAG ?? PIN.tag,
-  version: (process.env.QA_RELEASE_TAG ?? PIN.tag).slice(1),
+  version: subjectEngineVersion(process.env, PIN.tag),
   started_utc: new Date().toISOString(),
   image: e.SUBKIT_IMAGE,
   running_image_config: e.QA_ENGINE_ID,

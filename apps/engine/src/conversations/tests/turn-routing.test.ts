@@ -45,6 +45,24 @@ describe("planTurnRouting", () => {
     expect(plan.action).toContain("subkit mcp");
   });
 
+  test.each([
+    "Which tools does my MCP connector acc-three offer? I want a workflow step that calls read_docs.",
+    "Show me the tools of my connector acc-three",
+    "What tools does my MCP server offer?",
+    "Welche Tools bietet mein MCP-Connector acc-three an?",
+  ])("routes a question about the tools of a connector to inspect_mcp_connector: %s", (message) => {
+    const plan = planTurnRouting({ draft: draft(), user_message: message });
+    expect(plan.intent).toBe("tenant_read");
+    expect(plan.required_grounding).toEqual(["inspect_mcp_connector", "list_connectors"]);
+  });
+
+  test.each([
+    "Which tools does the SubKit MCP server offer?",
+    "how to use subkit as mcp in claude code?",
+  ])("a question about SubKit's own MCP server stays surface help: %s", (message) => {
+    expect(planTurnRouting({ draft: draft(), user_message: message }).intent).toBe("surface_help");
+  });
+
   test("routes schedule questions to the real schedule tool surface", () => {
     const plan = planTurnRouting({
       draft: draft(),

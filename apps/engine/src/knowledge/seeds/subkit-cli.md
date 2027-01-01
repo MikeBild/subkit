@@ -209,7 +209,7 @@ The engine decides which addresses are allowed. An address it cannot read, a mis
 - `subkit self-healing` (`workflow:write`, admin) — trigger and review proactive drift scans: `list`, `scan`, `show`.
 - `subkit patch-candidates` (`workflow:read`) — manage workflow patch candidates: `approve`, `get`, `list`, `reject`.
 - `subkit skill-candidates` (`skill:read`) — manage skill proposals the engine detected from recurring patterns: `approve`, `get`, `list`, `reject`. Session learnings are not candidates; they are collected in Intake (`subkit intake list`).
-- `subkit review` (`workflow:read`) — aggregated approval digest: pending patch candidates, proposed skill candidates, and recent failed executions.
+- `subkit review` (`workflow:read`) — everything that needs your attention: the open Inbox items of `GET /v1/attention` (without snoozed ones), pending patch candidates, proposed skill candidates, and recent failed executions, each with its next step as a command or a Cockpit link. A source that cannot be read is named, and the command exits with 1 instead of reporting an empty Inbox.
 
 # Coding-Agent Integration: subkit agent, subkit intake, subkit skills sync
 

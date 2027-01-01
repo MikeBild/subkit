@@ -12,6 +12,7 @@ import { reviewCommand } from "../commands/review.ts";
 import { skillCandidatesCommand } from "../commands/skill-candidates.ts";
 import { skillsCommand } from "../commands/skills.ts";
 import { EngineClient, type FetchLike } from "../engine-client.ts";
+import { attention } from "./_helpers/operator-digest-fixtures.ts";
 
 type Schemas = components["schemas"];
 
@@ -336,6 +337,7 @@ describe("skill reads follow the contract", () => {
         };
       if (path === "/v1/executions")
         return { status: 200, body: { items: [], total: 0, next_cursor: null } };
+      if (path === "/v1/attention") return { status: 200, body: attention() };
       return undefined;
     });
 

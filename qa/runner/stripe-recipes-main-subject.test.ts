@@ -95,7 +95,7 @@ async function launchAgainstMain(options: Launch = {}) {
       QA_VERSION: version,
       SUBKIT_IMAGE: engineImage,
       FAKE_DOCKER_LOG: join(dir, "docker.log"),
-      FAKE_ENGINE_VERSION: options.engineVersion ?? `subkit-engine ${version}`,
+      FAKE_ENGINE_VERSION: options.engineVersion ?? version,
       FAKE_RUNNING_IMAGE_ID: options.runningImageId ?? localImageId,
       FAKE_LOCAL_IMAGE_ID: localImageId,
     },
@@ -141,7 +141,7 @@ describe("bug #1616: stripe-recipes runs against the main subject", () => {
 
   test("an engine that reports another version fails at compose with a readable reason", async () => {
     const { exitCode, runner } = await launchAgainstMain({
-      engineVersion: "subkit-engine 14.18.1",
+      engineVersion: "14.18.1",
     });
     expect(exitCode).toBe(1);
     expect(runner.stage).toBe("compose");
