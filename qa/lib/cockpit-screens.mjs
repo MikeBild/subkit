@@ -4,6 +4,9 @@ const visible = (page, id) => page.getByTestId(id).filter({ visible: true }).fir
 // Skills, Connectors, Files and Usage live in Settings since the rail holds only the daily places
 // (apps/cockpit/src/features/settings/model/settings-nav.ts).
 export async function openSettingsPlace(page, id) {
+  // A chat writes its own address when its answer is complete, which undoes a way taken before that.
+  await page.getByTestId('chat-composer-submit').and(page.getByRole('button', { name: 'Stop', exact: true }))
+    .waitFor({ state: 'hidden' });
   await visible(page, 'nav-settings').click();
   await visible(page, 'settings-area-nav-' + id).click();
 }

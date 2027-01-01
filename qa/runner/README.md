@@ -67,9 +67,11 @@ first source that has an error:
 3. the stage in `launcher.json` and the last line the launcher printed.
 
 Keys, tokens, and passwords in addresses are redacted. `harness-screens.test.ts` compares the test
-IDs in these harnesses with the Cockpit sources, so a renamed or moved control fails the runner tests
-instead of a nightly run. Shared ways through the Cockpit live in
-[`qa/lib/cockpit-screens.mjs`](../lib/cockpit-screens.mjs).
+IDs and the awaited texts in these harnesses with the Cockpit sources, so a renamed control or a
+reworded message fails the runner tests instead of a nightly run. Shared ways through the Cockpit live
+in [`qa/lib/cockpit-screens.mjs`](../lib/cockpit-screens.mjs). A harness that reads the answers of a
+page it opens records them with [`qa/lib/page-responses.mjs`](../lib/page-responses.mjs): Chromium
+drops the answers of the page being left.
 
 ## Outcomes
 
