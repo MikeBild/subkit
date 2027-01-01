@@ -23,21 +23,6 @@ const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
 import {execFileSync} from 'node:child_process';
 import { PIN } from '../release-pin.mjs';
 const admin=boot.api_key;
-// Prices apply to the OpenAI provider, so its address points at the local fixture.
-const setting=(path,value,query='')=>api('/v1/settings/'+path+query,admin,'PUT',{value});
-await setting('egress.mode','permissive');
-await setting('llm.providers.openai.base_url',process.env.QA_OPENAI_URL);
-await setting('llm.providers.openai.api_key','synthetic-offline');
-await setting('llm.provider','openai');
-for(const [path,value] of [['llm.model','gpt-4.1-mini'],['llm.provider','openai'],['llm.api_key','synthetic-offline']])
-  await setting(path,value,'?tenant='+boot.tenant_id);
-const {active_revision:revision}=(await api('/v1/settings',admin)).data;
-for(let n=0;n<40;n++){
-  if(readFileSync('engine.private.log','utf8').split('\n').some(line=>{
-    try{const row=JSON.parse(line);return row.action==='revision.applied'&&row.revision===revision;}catch{return false;}
-  })) break;
-  await new Promise(resolve=>setTimeout(resolve,250));
-}
 const report={release:process.env.QA_RELEASE_TAG??PIN.tag,pricing:{model:'gpt-4.1-mini',input_per_mtok:10,output_per_mtok:20,cache_read_per_mtok:2},calls:[],goals:[],browserRequests:[]};
 const save=()=>writeFileSync('evidence/observations.json',JSON.stringify(report,null,2)+'\n');
 async function actor(name,role){
@@ -147,7 +132,15 @@ try{
   const finance=await actor('Finance administrator','admin');
   const ratePath='/v1/settings/tokens.prices?tenant='+boot.tenant_id;
   await api(ratePath,finance.key,'PUT',{value:[report.pricing]});
-  report.effectivePrice=(await api(ratePath,finance.key)).data.value;
+  for(let n=0;n<40;n++){
+    report.effectivePrice=(await api(ratePath,finance.key)).data.value;
+    if(report.effectivePrice?.length) break;
+    await delay(250);
+  }
+  // At an address of its own, only a known gateway prices its calls from the workspace prices.
+  const gateway=(await api('/v1/settings/ai/connections',finance.key,'POST',{name:'Synthetic gateway',kind:'openai_compatible',
+    preset_id:'litellm',base_url:process.env.QA_OPENAI_URL,api_key:'synthetic-offline',verify_model:report.pricing.model},201)).data;
+  await api('/v1/settings/ai/roles/chat',finance.key,'PUT',{targets:[{connection_id:gateway.id,model:report.pricing.model}]});
   const from=new Date().toISOString();
   const one=await send(alpha,'Inventory count review','QA-HEAVY-CACHED');
   const two=await send(beta,'Dispatch handoff check','QA-LIGHT-NO-CACHE');

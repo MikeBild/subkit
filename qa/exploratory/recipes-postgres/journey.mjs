@@ -283,8 +283,7 @@ async function directControls(tenant) {
       index: 0, id: 'call_' + invocation.marker, type: 'function',
       function: { name: toolName, arguments: JSON.stringify(invocation.args) },
     } : null;
-    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior,
-      ...(allowed ? {} : { workflowTools: (body.tools ?? []).map(tool => tool.function.name).filter(name => /^wf_|workflow/.test(name)) }) });
+    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior });
     const meta = { id: 'postgres-control-model', created: 1, model: body.model };
     const content = call ? null : 'Synthetic PostgreSQL control finished.';
     const finish = call ? 'tool_calls' : 'stop';
@@ -338,14 +337,14 @@ async function directControls(tenant) {
     const marker = 'ledger-' + randomUUID().slice(0, 8);
     const row = { id, sql, parameters, expected, before, modelEvents: [] };
     controls.push(row);
-    invocation = { marker, tool: workflow ? 'wf_' + workflow.draftSlug : 'call_connector',
-      args: workflow ? workflow.input : { connector_id: connector.id, sql, parameters, allow_writes: true }, modelEvents: row.modelEvents };
+    // The chat runs a saved workflow by its slug and holds its writes for one decision.
+    invocation = { marker, tool: workflow ? 'run_workflow' : 'call_connector',
+      args: workflow ? { workflow: workflow.draftSlug, input: workflow.input, execute_writes: true } : { connector_id: connector.id, sql, parameters, allow_writes: true }, modelEvents: row.modelEvents };
     row.tool = invocation.tool;
     const page = session.page;
     const started = performance.now();
     try {
       await page.goto(base + '/cockpit/chat/new');
-      // The chat offers a saved workflow for the turn that names it.
       await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation ' +
         (workflow ? workflow.draftSlug + ' ' : '') + 'using Owned merchant datastore. Reference ' + marker);
       await page.getByTestId('chat-composer-submit').click();

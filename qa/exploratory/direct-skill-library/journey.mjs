@@ -222,19 +222,23 @@ try {
   assert.ok(lifecycleAudit.some(row=>row.action==='skill.archived'&&row.actor_id===boot.user_id));
   const archivedVersionRow=await page.getByTestId('kn-version-'+archived.version).count();
   const editedRowText=await lastEdited.innerText();
+  // The list holds content versions. The page names the archived head itself, in its status and its facts.
+  const skillPage=await page.getByTestId('knowledge-skill').innerText();
+  const archivedHeadNamed=/Off · not applied/.test(skillPage) && new RegExp('\\bv'+archived.version+'\\b').test(skillPage);
   await lastEdited.click();
   const archivedSheet=page.getByTestId('kn-version-sheet');
   await archivedSheet.waitFor();
   const editedRestoreAvailable=await page.getByTestId('kn-version-restore').isVisible();
   note('archive-history-current-label',{actual:facts(await independent()),archiveHistory:archivedHistory,
-    archivedVersionRow,editedRowText,editedRestoreAvailable,lifecycleAudit});
+    archivedVersionRow,archivedHeadNamed,editedRowText,editedRestoreAvailable,lifecycleAudit});
   await page.keyboard.press('Escape');
   await archivedSheet.waitFor({state:'hidden'});
   await screenshot(page,'archive-history-current-label');
   report.historyDiscrepancy=archivedVersionRow===0 && /Current/.test(editedRowText)
     && !editedRestoreAvailable && archived.version>edited.version;
 
-  if (report.historyDiscrepancy || (archivedVersionRow===1 && !/Current/.test(editedRowText) && editedRestoreAvailable)) {
+  const headRecognisable=archivedVersionRow===1 || archivedHeadNamed;
+  if (report.historyDiscrepancy || (headRecognisable && !/Current/.test(editedRowText) && editedRestoreAvailable)) {
     checkpoint('skill-library-history-accurately-flags-archived-head-and-restore',['archive-history-current-label'],
       report.historyDiscrepancy?'failed':'passed');
   }
