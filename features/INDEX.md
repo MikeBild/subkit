@@ -118,3 +118,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14520 | Automate 4 cli journeys | Spec ready | features/QA-14520-automate-4-cli-journeys |
 | QA-14521 | Prove that nothing runs or writes before the final-run confirmation | Spec ready | features/QA-14521-prove-that-nothing-runs-or-writes-before-the-fin |
 | PROJ-14 | Stop a workflow run and pause or resume a task from the chat and over MCP | Spec ready | features/PROJ-14-stop-a-workflow-run-and-pause-or-resume-a-task-f |
+| PROJ-15 | Read the tools of a connected MCP server from the chat and over MCP | Spec ready | features/PROJ-15-read-the-tools-of-a-connected-mcp-server-from-th |

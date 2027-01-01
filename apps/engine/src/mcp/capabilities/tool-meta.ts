@@ -61,6 +61,7 @@ const EXTERNAL_REACHING_TOOLS: ReadonlySet<string> = new Set([
   "probe_connector",
   "probe_connector_draft",
   "test_connector",
+  "inspect_mcp_connector",
   "fetch_connector_docs",
   "fetch_connector_self_description",
   "manage_service_package_skill",

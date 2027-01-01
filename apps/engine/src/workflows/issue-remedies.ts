@@ -281,8 +281,8 @@ const MCP_BOUNDARY_REMEDY =
   'may make (1 without `for_each`). `effect` is what the call does, `"read"` or `"write"`, as ' +
   "the person approving will read it; leave it out and it counts as a write, and never state " +
   "`read` for a tool that changes anything. `descriptor` pins the tool as the server lists it " +
-  "now: copy `boundary_descriptor` of that tool from `POST /v1/connectors/{id}/mcp/inspect` " +
-  "unchanged — do not invent the digest or the annotations; the review compares the pin with " +
+  "now: call `inspect_mcp_connector({ connector_id, tool_name })` and copy `boundary_descriptor` " +
+  "of that tool (over HTTP: `POST /v1/connectors/{id}/mcp/inspect`) unchanged — do not invent the digest or the annotations; the review compares the pin with " +
   "the server and refuses a mismatch. A call stated as `write` (or with no stated effect) also " +
   "needs `max_retries: 0` on the step, because a retry could repeat the write. Before every call the engine compares the server's current " +
   "description of the tool with this pin; when the server changes the tool, the run is refused " +

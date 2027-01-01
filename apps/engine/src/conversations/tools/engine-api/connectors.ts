@@ -1,5 +1,6 @@
 import {
   getConnectorOperation,
+  inspectMcpConnectorOperation,
   listConnectorsOperation,
 } from "../../../api/operations/connectors.ts";
 import { toConversationTool } from "../../../api/operations/tool.ts";
@@ -9,4 +10,13 @@ export const listConnectorsTool: ConversationTool = toConversationTool(listConne
 
 export const getConnectorTool: ConversationTool = toConversationTool(getConnectorOperation);
 
-export const connectorReadTools: ConversationTool[] = [listConnectorsTool, getConnectorTool];
+export const inspectMcpConnectorTool: ConversationTool = {
+  ...toConversationTool(inspectMcpConnectorOperation),
+  external_output: "mcp",
+};
+
+export const connectorReadTools: ConversationTool[] = [
+  listConnectorsTool,
+  getConnectorTool,
+  inspectMcpConnectorTool,
+];

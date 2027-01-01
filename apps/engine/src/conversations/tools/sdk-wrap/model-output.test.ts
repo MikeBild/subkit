@@ -18,6 +18,7 @@ const DECLARED: ReadonlyArray<readonly [string, UntrustedSource]> = [
   ["test_connector", "connector"],
   ["discover_connector_endpoints", "connector"],
   ["get_raw_result", "connector"],
+  ["inspect_mcp_connector", "mcp"],
   ["fetch_connector_docs", "web"],
   ["fetch_connector_self_description", "web"],
   ["search_docs", "web"],

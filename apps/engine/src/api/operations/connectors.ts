@@ -36,6 +36,8 @@ import { ConnectorListResponse, ConnectorSchema, serialize } from "./connector-r
 import { connectorWriteRejection } from "./connector-write-rejection.ts";
 import { defineOperation, isRejection, type OperationScope, reject } from "./index.ts";
 
+export { inspectMcpConnectorOperation } from "./connector-mcp.ts";
+
 const ListConnectorsQuery = z
   .object({
     environment: z.enum(["dev", "prod"]).optional(),
