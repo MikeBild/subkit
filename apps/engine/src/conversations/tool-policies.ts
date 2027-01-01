@@ -15,7 +15,14 @@ import { getTaskRunMarker } from "./core/draft.ts";
 import { isDangerousTool } from "./dangerous-tools.ts";
 import { personCoverRule } from "./instruction-cover/policy.ts";
 import { TaskRunLockedError } from "./service/task-run-errors.ts";
-import { abortTaskRunCard, runTaskCard, saveTaskCard } from "./task-tool-cards.ts";
+import {
+  abortExecutionCard,
+  abortTaskRunCard,
+  pauseTaskCard,
+  resumeTaskCard,
+  runTaskCard,
+  saveTaskCard,
+} from "./task-tool-cards.ts";
 
 export interface ToolPolicyAuditCtx {
   actor_type: AuditActorType;
@@ -326,6 +333,18 @@ export const TOOL_POLICIES: Readonly<Record<string, ToolPolicyDefinition>> = {
   abort_task_run: {
     defaultMode: "confirm_before_execution",
     buildPendingOutput: (input) => abortTaskRunCard(input),
+  },
+  abort_execution: {
+    defaultMode: "confirm_before_execution",
+    buildPendingOutput: (input) => abortExecutionCard(input),
+  },
+  pause_task: {
+    defaultMode: "confirm_before_execution",
+    buildPendingOutput: (input) => pauseTaskCard(input),
+  },
+  resume_task: {
+    defaultMode: "confirm_before_execution",
+    buildPendingOutput: (input) => resumeTaskCard(input),
   },
   save_task: {
     defaultMode: "confirm_before_execution",

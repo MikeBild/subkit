@@ -1,4 +1,5 @@
 import type { Tool } from "ai";
+import { z } from "zod";
 import {
   recordChatPaletteSurfaceEnforced,
   recordMcpExternalToolPaletteAssemblyFailed,
@@ -19,6 +20,7 @@ import {
   withoutTaskRunOnlyTools,
 } from "./authoring-palette.ts";
 import { buildDeviceTools } from "./device-tools/index.ts";
+import { TASK_TOOLS_OUTSIDE_RUN } from "./engine-api/tasks.ts";
 import { filterBySkillGate } from "./gated.ts";
 import { listTools, type ToolContext } from "./index.ts";
 import { buildExternalMcpTools } from "./sdk-wrap/external-mcp-tools.ts";
@@ -134,6 +136,25 @@ async function wrapTaskRunTools(
     }
   }
   return compatiblePalette(ctx, out);
+}
+
+export function taskToolsRefusedInRun(
+  ctx: ToolContext,
+  signals: TurnSignals,
+  events: TurnEvent[],
+  db: Db,
+  toolPolicies: ToolPolicies,
+): WrappedPalette {
+  const marker = taskRunMarkerOf(ctx);
+  if (!marker) return {};
+  const policies = taskRunToolPolicies(toolPolicies);
+  const out: WrappedPalette = {};
+  for (const tool of listTools()) {
+    if (!TASK_TOOLS_OUTSIDE_RUN.has(tool.name)) continue;
+    const refusing = guardTaskRunTool({ ...tool, inputSchema: z.looseObject({}) }, marker);
+    out[tool.name] = wrapOne(refusing, ctx, signals, events, db, policies);
+  }
+  return out;
 }
 
 export async function wrapTools(

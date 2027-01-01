@@ -57,10 +57,13 @@ describe("tools/registry — providers (active)", () => {
       .list({ surface: "mcp", mcpMode: "admin", readOnly: true })
       .filter((d) => d.category === "tenant_write");
     expect(writes.map((d) => d.name).sort()).toEqual([
+      "abort_execution",
       "abort_task_run",
       "approve_skill_candidate",
+      "pause_task",
       "propose_workflow_repair",
       "reject_skill_candidate",
+      "resume_task",
       "run_task",
       "run_workflow",
       "save_learning",

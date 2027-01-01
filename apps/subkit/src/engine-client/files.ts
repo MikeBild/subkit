@@ -28,6 +28,10 @@ export interface FileWire {
   replaced_at?: string | null | undefined;
 }
 
+export interface UploadedFileWire extends FileWire {
+  dedup?: boolean | undefined;
+}
+
 export interface FileVersionWire {
   version: number;
   current: boolean;
@@ -120,6 +124,8 @@ const FileWireSchema = z
   })
   .passthrough();
 
+const UploadedFileWireSchema = FileWireSchema.extend({ dedup: z.boolean().optional() });
+
 const FileVersionListSchema = z.object({
   items: z.array(
     z.object({
@@ -182,11 +188,11 @@ export const filesMethods = {
       content_type?: string;
       content_base64: string;
     },
-  ): Promise<FileWire> {
+  ): Promise<UploadedFileWire> {
     const { data: raw } = await this.api.POST("/v1/files/inline", {
       body: file as ApiBody<"/v1/files/inline", "post">,
     });
-    return FileWireSchema.parse(raw);
+    return UploadedFileWireSchema.parse(raw);
   },
 
   async batchCreateFiles(
@@ -226,14 +232,14 @@ export const filesMethods = {
     if (onProgress) onProgress(0, 0);
   },
 
-  async finalizeFile(this: EngineClient, id: string, sha256: string): Promise<FileWire> {
+  async finalizeFile(this: EngineClient, id: string, sha256: string): Promise<UploadedFileWire> {
     const { data: raw } = await this.api.POST("/v1/files/{id}/finalize", {
       params: { path: { id } },
       body: {
         sha256,
       } as ApiBody<"/v1/files/{id}/finalize", "post">,
     });
-    return FileWireSchema.parse(raw);
+    return UploadedFileWireSchema.parse(raw);
   },
 
   async downloadFile(

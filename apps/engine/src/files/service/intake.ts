@@ -31,7 +31,7 @@ import { buildObjectKey, composeStorageUri } from "../object-key.ts";
 import { persistInlineUpload } from "../persist-inline-upload.ts";
 import { removeStoredFile } from "../remove-stored-file.ts";
 import { storageKey } from "../resolver.ts";
-import { findFileByContent, insertFileRow, reviveFileRow } from "../slug.ts";
+import { findFileByContent, insertFileRow, reviveFileRow, writeFileContent } from "../slug.ts";
 import {
   auditedBy,
   creatorId,
@@ -283,7 +283,7 @@ export type FinalizeOutcome =
   | { kind: "object_missing" }
   | { kind: "sha256_mismatch" }
   | { kind: "update_failed" }
-  | { kind: "finalized"; row: FileRow; scan_timed_out: boolean };
+  | { kind: "finalized"; row: FileRow; dedup: boolean; scan_timed_out: boolean };
 
 async function digestObject(key: string): Promise<{ sha256: string; size: number }> {
   const it = await getObjectStore().openRead(key);
@@ -294,6 +294,51 @@ async function digestObject(key: string): Promise<{ sha256: string; size: number
     size += chunk.byteLength;
   }
   return { sha256: h.digest("hex"), size };
+}
+
+async function finalizeAsExisting(
+  db: Db,
+  actor: FileActor,
+  upload: {
+    row: FileRow;
+    existing: FileRow;
+    digest: { sha256: string; size: number };
+    started_at: number;
+  },
+): Promise<FinalizeOutcome> {
+  const { row, existing, digest, started_at } = upload;
+  const tenant_id = row.tenant_id;
+  const sibling = await reuseCanonical(db, tenant_id, existing);
+  await removeStoredFile(db, row.tenant_id, row.id, eq(files.status, row.status));
+  await auditAwait(
+    {
+      ...auditedBy(actor),
+      action: AuditAction.FILE_FINALIZED,
+      resource_type: "file",
+      resource_id: sibling.id,
+      result: "success",
+      metadata: FileFinalizedMetadataSchema.parse({
+        file_id: sibling.id,
+        status: "ready",
+        dedup: true,
+        size_bytes_bucket: bucketSize(digest.size),
+        sha256_prefix: digest.sha256.slice(0, 16),
+        request_source: actor.request_source,
+      }),
+    },
+    db,
+  );
+  await writeEvent(db, {
+    tenant_id,
+    channel: "notification.emitted",
+    type: "file.finalized",
+    payload: { file_id: toFileId(sibling.id), dedup: true },
+  });
+  observeFileUploadDuration({
+    outcome: "success",
+    duration_ms: Date.now() - started_at,
+  });
+  return { kind: "finalized", row: sibling, dedup: true, scan_timed_out: false };
 }
 
 export async function finalizeFile(
@@ -353,10 +398,17 @@ export async function finalizeFile(
     return { kind: "object_missing" };
   }
   if (digest.sha256 !== input.sha256 || (row.sha256 && row.sha256 !== digest.sha256)) {
-    await db
-      .update(files)
-      .set({ status: "failed", sha256: digest.sha256, size_bytes: digest.size })
-      .where(and(eq(files.tenant_id, tenant_id), eq(files.id, row.id)));
+    const rejected = await writeFileContent(db, row, {
+      status: "failed",
+      sha256: digest.sha256,
+      size_bytes: digest.size,
+    });
+    if (rejected.kind === "taken") {
+      await db
+        .update(files)
+        .set({ status: "failed", sha256: null, size_bytes: digest.size })
+        .where(and(eq(files.tenant_id, tenant_id), eq(files.id, row.id)));
+    }
     await auditAwait(
       {
         ...auditedBy(actor),
@@ -383,40 +435,9 @@ export async function finalizeFile(
     return { kind: "sha256_mismatch" };
   }
 
-  const sibling = await findFileByContent(db, tenant_id, digest.sha256);
-  if (sibling && sibling.id !== row.id) {
-    await removeStoredFile(db, row.tenant_id, row.id, eq(files.status, row.status));
-    recordFileDedupHit();
-    await recordFilesDedupSeen(db, tenant_id);
-    await auditAwait(
-      {
-        ...auditedBy(actor),
-        action: AuditAction.FILE_FINALIZED,
-        resource_type: "file",
-        resource_id: sibling.id,
-        result: "success",
-        metadata: FileFinalizedMetadataSchema.parse({
-          file_id: sibling.id,
-          status: "ready",
-          dedup: true,
-          size_bytes_bucket: bucketSize(digest.size),
-          sha256_prefix: digest.sha256.slice(0, 16),
-          request_source: actor.request_source,
-        }),
-      },
-      db,
-    );
-    await writeEvent(db, {
-      tenant_id,
-      channel: "notification.emitted",
-      type: "file.finalized",
-      payload: { file_id: toFileId(sibling.id), dedup: true },
-    });
-    observeFileUploadDuration({
-      outcome: "success",
-      duration_ms: Date.now() - input.started_at,
-    });
-    return { kind: "finalized", row: sibling, scan_timed_out: false };
+  const existing = await findFileByContent(db, tenant_id, digest.sha256);
+  if (existing && existing.id !== row.id) {
+    return finalizeAsExisting(db, actor, { row, existing, digest, started_at: input.started_at });
   }
 
   const scan = await scanWithTimeout(await getObjectStore().openRead(key), {
@@ -426,12 +447,22 @@ export async function finalizeFile(
   recordFileScanResult({ verdict: scan.verdict });
   const status =
     scan.verdict === "clean" ? "ready" : scan.verdict === "timeout" ? "scanning" : "failed";
-  const [updated] = await db
-    .update(files)
-    .set({ status, sha256: digest.sha256, size_bytes: digest.size, scan_result: scan.verdict })
-    .where(and(eq(files.tenant_id, tenant_id), eq(files.id, row.id)))
-    .returning();
-  if (!updated) return { kind: "update_failed" };
+  const written = await writeFileContent(db, row, {
+    status,
+    sha256: digest.sha256,
+    size_bytes: digest.size,
+    scan_result: scan.verdict,
+  });
+  if (written.kind === "gone") return { kind: "update_failed" };
+  if (written.kind === "taken") {
+    return finalizeAsExisting(db, actor, {
+      row,
+      existing: written.active,
+      digest,
+      started_at: input.started_at,
+    });
+  }
+  const updated = written.row;
 
   await auditAwait(
     {
@@ -487,5 +518,10 @@ export async function finalizeFile(
           : "scan_infected",
     duration_ms: Date.now() - input.started_at,
   });
-  return { kind: "finalized", row: updated, scan_timed_out: scan.verdict === "timeout" };
+  return {
+    kind: "finalized",
+    row: updated,
+    dedup: false,
+    scan_timed_out: scan.verdict === "timeout",
+  };
 }

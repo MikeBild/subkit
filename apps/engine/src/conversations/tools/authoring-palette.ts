@@ -83,7 +83,10 @@ const ALWAYS_AVAILABLE_CLEANUP: ReadonlySet<string> = new Set([
   "set_default_intake_category",
   "revise_intake_proposal",
   "run_task",
+  "abort_execution",
   "abort_task_run",
+  "pause_task",
+  "resume_task",
   "save_task",
 ]);
 

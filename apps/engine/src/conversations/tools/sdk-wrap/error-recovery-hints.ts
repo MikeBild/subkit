@@ -46,7 +46,7 @@ export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
   task_invalid:
     "the task was not saved because fields are missing or not valid. Read details.issues, correct exactly those fields and call save_task once more; ask the person when a value is theirs to decide, and never invent a goal, a done-when or a schedule.",
   task_tool_unavailable_in_run:
-    "tasks cannot be started, stopped or saved from inside a task run, so nothing changed. Continue the work of this run with its bound tools and tell the person to open a normal chat for the task change; do not retry here.",
+    "tasks cannot be started, stopped, paused, resumed or saved from inside a task run, so nothing changed. Continue the work of this run with its bound tools and tell the person to open a normal chat for the task change; do not retry here.",
   workflow_archived:
     "this workflow is archived, so nothing ran. Look for its current replacement with find_workflow and run that one; do not restore the archived workflow unless the user asks.",
   structured_input_required:

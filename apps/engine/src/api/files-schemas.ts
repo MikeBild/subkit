@@ -154,6 +154,13 @@ export const FinalizeRequestSchema = z
   .object({ sha256: z.string().regex(SHA256_REGEX) })
   .openapi("FinalizeRequest");
 
+export const UploadedFileSchema = FileSchema.extend({
+  dedup: z.boolean().optional().openapi({
+    description:
+      "True when a file with this content already existed: the transferred bytes were verified and discarded, and this is the existing file. A separate upload id is gone. False when the upload became a new file.",
+  }),
+}).openapi("UploadedFile");
+
 export { FILE_LINK_RESOURCE_TYPES };
 
 const FileLinkResourceTypeSchema = z.enum(FILE_LINK_RESOURCE_TYPES).openapi("FileLinkResourceType");

@@ -176,6 +176,8 @@ Das Ereignis kommt nur, wenn das Ende etwas ändern würde: Der Workflow hat ein
 1. Öffne den laufenden Run.
 2. Wähle **Diesen Run stoppen** und bestätige mit **Run stoppen**.
 
+Oder verlange es im Chat oder in einem KI-Client, der per MCP angebunden ist.
+
 Der Run endet sofort. Der Zeitplan bleibt aktiv. Schritte, die ein Fremdsystem schon erreicht haben, können ausgeführt sein.
 
 ### Einen Run mit unklarem Ausgang klären

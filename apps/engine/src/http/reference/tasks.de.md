@@ -206,7 +206,7 @@ Ein Ergebnis, das du noch nicht bestätigt hast, hält den Zeitplan nicht auf. D
 
 ### Pausieren, ändern und löschen
 
-**Pausieren** hält eine Aufgabe an. Es startet kein Run, weder von Hand noch nach Zeitplan, und ein laufender Run schläft ein. **Fortsetzen** nimmt sie wieder auf, und ein Run, der die Pause verschlafen hat, arbeitet weiter. Die Dauererlaubnis bleibt, wie sie ist.
+**Pausieren** hält eine Aufgabe an. Es startet kein Run, weder von Hand noch nach Zeitplan, und ein laufender Run schläft ein. **Fortsetzen** nimmt sie wieder auf, und ein Run, der die Pause verschlafen hat, arbeitet weiter. Die Dauererlaubnis bleibt, wie sie ist. Beides kannst du auch im Chat verlangen.
 
 **Bearbeiten** ändert eine Aufgabe. Ein neuer Name, eine neue Beschreibung oder Kategorie ist unbedenklich. Jede andere Änderung beendet den offenen Run und die Dauererlaubnis, weil die Erlaubnis für die Aufgabe galt, wie sie war. Erlaube sie danach erneut.
 
@@ -304,6 +304,6 @@ subkit tasks delete <task-id>
 
 `subkit tasks update <task-id> --run-at <time>` legt einen einzelnen Start fest. Wartet ein Run auf einen Menschen, gibt `subkit` die Adresse der Aufgabe im Cockpit aus. Die Dauererlaubnis lässt sich in `subkit` nicht erteilen, und ein Ergebnis lässt sich dort weder bestätigen noch verwerfen. `subkit tasks get` zeigt, ob eine Dauererlaubnis gilt.
 
-KI-Clients, die per MCP angebunden sind, können Aufgaben finden, lesen, starten und abbrechen. Anlegen und Ändern braucht die Stufe **Bearbeiten**. Rückfragen eines Runs beantwortest du im Cockpit, und dort bestätigst du auch Ergebnisse. Mehr dazu in „KI-Clients per MCP anbinden“.
+KI-Clients, die per MCP angebunden sind, können Aufgaben finden, lesen, starten, abbrechen, pausieren und fortsetzen. Anlegen und Ändern braucht die Stufe **Bearbeiten**. Rückfragen eines Runs beantwortest du im Cockpit, und dort bestätigst du auch Ergebnisse. Mehr dazu in „KI-Clients per MCP anbinden“.
 
 Über die HTTP-API liegen dieselben Aktionen unter `/v1/tasks` und `/v1/task-runs`. Sie stehen in der API-Referenz deiner Engine unter `/openapi.json`.
