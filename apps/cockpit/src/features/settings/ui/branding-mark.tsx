@@ -70,7 +70,7 @@ export function BrandingSubtitle() {
   if (!branding?.configured || !branding.subtitle) return null;
   return (
     <p
-      className="mt-1 line-clamp-3 w-16 text-center text-[0.6875rem] leading-tight break-words hyphens-auto text-muted-foreground [hyphenate-limit-chars:10]"
+      className="mt-1 line-clamp-3 w-16 text-center text-xs leading-tight break-words hyphens-auto text-muted-foreground [hyphenate-limit-chars:10]"
       title={branding.subtitle}
       data-testid="branding-subtitle-line"
     >
@@ -84,7 +84,7 @@ export function BrandingAttribution() {
   if (!session.branding?.configured) return null;
   return (
     <p
-      className="mt-auto w-16 shrink-0 pt-3 text-center text-[0.6875rem] leading-tight text-muted-foreground"
+      className="mt-auto w-16 shrink-0 pt-3 text-center text-xs leading-tight text-muted-foreground"
       data-testid="branding-attribution"
     >
       powered by <span className="font-medium text-foreground">SubKit</span>
