@@ -3,7 +3,7 @@ import {
   recordExecutionDryRun,
   recordExecutionWarningsEmitted,
 } from "../../../observability/instrumentation.ts";
-import { unsetWriteInputs } from "../../../workflows/index.ts";
+import { normalizeWorkflowRunInput, unsetWriteInputs } from "../../../workflows/index.ts";
 import { withJudgeBreaker, withLatestPreview } from "../../authoring-state/index.ts";
 import {
   blockingRepairWarnings,
@@ -38,7 +38,7 @@ export async function reportPreview(
 ): Promise<ToolResult> {
   const { ctx, steps } = env;
   const { run, definition, autoRepair } = preview;
-  const previewInput = env.previewInput ?? null;
+  const previewInput = normalizeWorkflowRunInput(env.previewInput, definition.input_schema) ?? null;
 
   const previewScope = buildStepOutputFixtures(run.steps);
   if (Object.keys(previewScope).length > 0) {
