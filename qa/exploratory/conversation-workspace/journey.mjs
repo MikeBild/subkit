@@ -122,7 +122,9 @@ async function rename(page,key,id,title) {
   assert.equal((await detail(key,id)).conversation.title,title);
 }
 async function select(page,id,title) {
-  await page.getByTestId('conversation-list').getByRole('button',{name:title,exact:true}).click();
+  // The row button also announces time and excerpt, so match its title element, not its accessible name.
+  const rowTitle=page.getByTestId(/^conversation-item-\d+-title$/).and(page.getByText(title,{exact:true}));
+  await page.getByTestId('conversation-list').getByRole('button').filter({has:rowTitle}).click();
   await page.waitForURL(url=>url.pathname===path(id),{timeout:12000});
 }
 async function visibility(page,id,action) {
