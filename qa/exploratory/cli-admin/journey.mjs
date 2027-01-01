@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env=process.env;
 const base=env.QA_BASE;
@@ -49,7 +50,7 @@ try{
   key=bootstrap.api_key;
   secrets.push(key);
   report.cli_version=cli('--version');
-  assert.equal(report.cli_version,env.QA_RELEASE_TAG.slice(1));
+  assert.equal(report.cli_version,subjectEngineVersion(env));
   await goal('cli-admin-provision-named-automation-identity',
     'A new system account appears exactly once in the administrator’s service identity roster. The existing automation identity remains unchanged.',async row=>{
       const path='/v1/identity/system-accounts';

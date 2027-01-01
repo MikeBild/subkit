@@ -15,6 +15,7 @@
 # storage (qa/lib/object-store.sh) and exports QA_BOOTSTRAP_KEY for POST /v1/bootstrap/complete.
 # QA_ENGINE_EXTRA_CA_CERTS names a PEM file the Engine trusts in addition to the public roots (HTTPS fixtures).
 # QA_ENGINE_BINARIES_DIR names a verified CLI bundle (SHA256SUMS, its signature, the binaries) the Engine serves under /install.
+# QA_ENGINE_SLACK_API_URL points the Engine's Slack adapter at a synthetic Slack Web API (loopback).
 # QA_KEEP_ENGINE_LOG=1 keeps engine.raw in the evidence folder (debugging only).
 # QA_RUNTIME_PARENT (default: the parent of the checkout) holds the runtime folder with the Engine binary.
 # Database: the release's Compose Postgres, or QA_EXTERNAL_DATABASE_URL (sofakit factory jobs).
@@ -193,6 +194,7 @@ qa_launcher_start_engine() {
       ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
       ${QA_ENGINE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$QA_ENGINE_EXTRA_CA_CERTS"} \
       ${QA_ENGINE_BINARIES_DIR:+SUBKIT_BINARIES_DIR="$QA_ENGINE_BINARIES_DIR"} \
+      ${QA_ENGINE_SLACK_API_URL:+SLACK_API_URL="$QA_ENGINE_SLACK_API_URL"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
       SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &

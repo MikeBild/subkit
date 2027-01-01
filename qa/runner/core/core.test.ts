@@ -118,6 +118,14 @@ describe("subject", () => {
       subject: "main",
     });
   });
+  test("bug #1645: refuses a tag that contradicts the version or the commit", () => {
+    const release: Subject = { ...subject, kind: "release", tag: "v14.5.0" };
+    expect(validateSubject(release)).toEqual(release);
+    for (const tag of ["v14.5.1", "v14.5.0-rc.1", subject.tag])
+      expect(() => validateSubject({ ...release, tag })).toThrow("does not match");
+    for (const tag of ["v14.5.0", "v14.5.1-main.aaaaaaaaaaaa", "v14.5.0-main.bbbbbbbbbbbb"])
+      expect(() => validateSubject({ ...subject, tag })).toThrow("does not match");
+  });
   test.each(["main", "release"] as const)("exports the binary version for a %s pin", (kind) => {
     const target = {
       ...subject,

@@ -1,11 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
-import { apiCall } from "@/api/call";
 import { TextField } from "@/components/cockpit/form-field";
 import { ActionFailureHost, Button } from "@/components/cockpit/patterns";
-import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
+import { useSaveWebhookSecret } from "../hooks/use-save-webhook-secret";
 
 export function WebhookSecret({
   hookId,
@@ -21,29 +18,9 @@ export function WebhookSecret({
   testId: string;
 }) {
   const { t } = useI18n();
-  const client = useQueryClient();
   const [secret, setSecret] = useState("");
   const [empty, setEmpty] = useState(false);
-  const save = useMutation({
-    mutationFn: (value: string) =>
-      apiCall("put", "/v1/webhooks/inbound/{id}/secret", {
-        path: { id: hookId },
-        body: { secret: value },
-      }),
-    retry: false,
-    gcTime: 0,
-    meta: { sensitive: true },
-    onSuccess: async () => {
-      save.reset();
-      setSecret("");
-      toast.success(t("webhookSecret.saved"));
-      await client.invalidateQueries({ queryKey: ["workflow-invocation", workflowId] });
-    },
-    onError: (failure) => {
-      save.reset();
-      reportFailure(t("webhookSecret.failed"), failure, { scope: testId });
-    },
-  });
+  const save = useSaveWebhookSecret({ hookId, workflowId, testId, onSaved: () => setSecret("") });
   return (
     <div className="flex flex-col gap-2">
       {missing ? (

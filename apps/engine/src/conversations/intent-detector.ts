@@ -1,3 +1,4 @@
+import { mentionsConnectorTools } from "@shared/i18n/connector-tools-question.ts";
 import {
   keepsWorkflowOff,
   LIVE_ONLY_RUN_NEGATION,
@@ -113,6 +114,7 @@ function enumerationIntent(text: string, coverage: EnumerationCoverage): Detecte
   if (coverage.names_existing_workflow === true) {
     return { reason: "enumeration_names_workflow" };
   }
+  if (mentionsConnectorTools(text)) return { reason: "connector_tools_question" };
   if (isCountOnly(text)) {
     return { forceNoTools: true, reason: "enumeration_count_from_snapshot" };
   }

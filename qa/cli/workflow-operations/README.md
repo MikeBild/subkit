@@ -90,9 +90,8 @@ bun qa/runner/cli.ts run --target main --only cli-download-uses-original-unicode
 - Maximum page: with 101 fixture files, `files list --limit 101` and HTTP `limit=101`
   must be refused with `bad_request` and no rows; limit 100 returns exactly 100 IDs and
   its continuation the remaining one, identical to the reader's pages. It runs first, so
-  the tenant holds only its own files. Known failing: the continuation cursor is the last
-  row's millisecond `created_at`, so a file created in the same millisecond is skipped;
-  the receipt lists the missing IDs with their `created_at`.
+  the tenant holds only its own files. Files that share a creation time must still be
+  listed exactly once; the receipt lists any missing IDs with their `created_at`.
 - Offset windows: two CLI runs of one saved workflow; `executions list` with adjacent
   UTC+05:45 windows `[first, second)` and `[second, second + 1 s)` must each list exactly
   one execution, matching the reader's equivalent UTC windows (total one).

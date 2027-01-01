@@ -34,7 +34,7 @@ export async function fetchOperatorDigest(
   return digest && !digest.all_clear ? digest : null;
 }
 
-export function attentionItemLine(item: AttentionItem): string {
+export function attentionItemSummary(item: AttentionItem): string {
   const subject = item.subject
     ? `${item.subject.kind} ${item.subject.name ?? item.subject.id}`
     : item.kind.replace(/_/g, " ");
@@ -55,15 +55,21 @@ export function attentionItemLine(item: AttentionItem): string {
       ? `${item.counts.missed_runs} missed run${item.counts.missed_runs === 1 ? "" : "s"}`
       : null,
   ].filter((part): part is string => part !== null);
-  const primary = item.actions.find((action) => action.primary);
   return [
     `[${item.class}] ${subject}: ${item.reason.replace(/_/g, " ")}`,
     counts.length > 0 ? ` (${counts.join(", ")})` : "",
+  ].join("");
+}
+
+export function attentionItemLine(item: AttentionItem): string {
+  const primary = item.actions.find((action) => action.primary);
+  return [
+    attentionItemSummary(item),
     primary ? ` → ${primary.verb.replace(/_/g, " ")} at ${primary.href}` : "",
   ].join("");
 }
 
-export function unreadAttentionSources(digest: OperatorHealthDigest): string[] {
+export function unreadAttentionSources(digest: Pick<OperatorHealthDigest, "attention">): string[] {
   return Object.entries(digest.attention.sources)
     .filter(([, state]) => state === "failed")
     .map(([source]) => source);

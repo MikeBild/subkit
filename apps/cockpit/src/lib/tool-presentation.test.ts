@@ -64,6 +64,9 @@ describe("toolLabel", () => {
     const actions = {
       run_task: ["Aufgabe gestartet", "Started a task"],
       abort_task_run: ["Run einer Aufgabe abgebrochen", "Stopped a task run"],
+      abort_execution: ["Workflow-Run abgebrochen", "Stopped a workflow run"],
+      pause_task: ["Aufgabe pausiert", "Paused a task"],
+      resume_task: ["Aufgabe fortgesetzt", "Resumed a task"],
       save_task: ["Aufgabe gespeichert", "Saved a task"],
       schedule_task_check: ["Nächste Prüfung festgelegt", "Set the next check"],
     };

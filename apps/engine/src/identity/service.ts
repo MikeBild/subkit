@@ -93,7 +93,7 @@ export async function listUsers(tenantId: string, opts: ListOptions = {}, db: Ex
     .select()
     .from(users)
     .where(userTenantConds(tenantId, opts.productId))
-    .orderBy(desc(users.created_at))
+    .orderBy(desc(users.created_at), desc(users.id))
     .limit(clampLimit(opts.limit))
     .offset(opts.offset ?? 0);
 }
@@ -239,7 +239,7 @@ export async function listSystemAccounts(tenantId: string, opts: ListOptions = {
     .select()
     .from(systemAccounts)
     .where(and(eq(systemAccounts.tenant_id, tenantId), isNull(systemAccounts.deleted_at)))
-    .orderBy(desc(systemAccounts.created_at))
+    .orderBy(desc(systemAccounts.created_at), desc(systemAccounts.id))
     .limit(clampLimit(opts.limit))
     .offset(opts.offset ?? 0);
 }

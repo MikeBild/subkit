@@ -6,6 +6,11 @@ import { type ApprovalBinding, approvalBinding, namedAccount } from "./policy";
 import { type TaskWriteAction, taskActionLine, taskActionOf } from "./task-approval";
 import { runMarker } from "./task-run";
 
+export interface RunStop {
+  executionId: string | null;
+  workflowName: string | null;
+}
+
 export interface ChatApproval {
   id: string;
   toolCallId: string;
@@ -28,6 +33,7 @@ export interface ChatApproval {
   connectorCall?: { connector: string; method: string; target: string | null };
   gatedTool?: string;
   taskAction?: TaskWriteAction;
+  runStop?: RunStop;
   subjects?: string[];
   transferBytes?: number;
   decidedByOthers?: boolean;
@@ -72,6 +78,30 @@ export function withWorkflowName(
   return name ? { ...approval, workflowName: name } : approval;
 }
 
+export function withStoppedWorkflow(
+  approval: ChatApproval,
+  stored: string | null | undefined,
+): ChatApproval {
+  const name = stored?.trim();
+  return approval.runStop && name
+    ? { ...approval, runStop: { ...approval.runStop, workflowName: name } }
+    : approval;
+}
+
+function runStopOf(tool: string | undefined, input: unknown): RunStop | null {
+  if (tool !== "abort_execution") return null;
+  const id = record(input).execution_id;
+  return { executionId: typeof id === "string" && id ? id : null, workflowName: null };
+}
+
+function runStopLine(stop: RunStop, t: Translate, mark: Mark): string {
+  if (!stop.executionId) return t("chat.runStop.unnamed");
+  const run = mark(stop.executionId);
+  return stop.workflowName
+    ? t("chat.runStop.named", { run, name: mark(stop.workflowName) })
+    : t("chat.runStop.run", { run });
+}
+
 export function chatApproval(
   detail: ConversationDetail | undefined,
   viewerId?: string | null,
@@ -105,6 +135,7 @@ export function chatApproval(
       ? call.tool
       : undefined;
   const taskAction = taskActionOf(gatedTool, call.input);
+  const runStop = runStopOf(gatedTool, call.input);
   const bound = approvalBinding(call);
   const binding = bound
     ? { ...bound, action: namedAccount(bound.action, () => connectorCall?.connector) }
@@ -129,6 +160,7 @@ export function chatApproval(
     ...(connectorCall ? { connectorCall } : {}),
     ...(gatedTool ? { gatedTool } : {}),
     ...(taskAction ? { taskAction } : {}),
+    ...(runStop ? { runStop } : {}),
     ...(decidedByOthers ? { decidedByOthers } : {}),
     ...(binding ? { binding } : {}),
     ...(device ? { device } : {}),
@@ -203,6 +235,7 @@ type ApprovalSubject = Pick<
   | "connectorCall"
   | "gatedTool"
   | "taskAction"
+  | "runStop"
 >;
 
 type Mark = (value: string) => string;
@@ -247,6 +280,7 @@ function approvalSentence(
   }
   const taskLine = subject.taskAction ? taskActionLine(subject.taskAction, t, mark) : null;
   if (taskLine) return taskLine;
+  if (subject.runStop) return runStopLine(subject.runStop, t, mark);
   if (subject.gatedTool) return t("chat.decision.gatedAction");
   return readable(subject.question);
 }
@@ -303,6 +337,7 @@ export function pendingApprovalSubject(
   const connectorCall = externalTool ? undefined : pending.prompt?.effect;
   const gated = !externalTool && !connectorCall && intent === "execute_confirmed_tool_call";
   const taskAction = gated ? taskActionOf(pending.tool_name, null) : null;
+  const runStop = gated ? runStopOf(pending.tool_name, null) : null;
   return {
     question: pending.prompt?.question ?? pending.summary,
     ...(pending.prompt?.kind ? { kind: pending.prompt.kind } : {}),
@@ -311,6 +346,7 @@ export function pendingApprovalSubject(
     ...(connectorCall ? { connectorCall } : {}),
     ...(gated ? { gatedTool: pending.tool_name } : {}),
     ...(taskAction ? { taskAction } : {}),
+    ...(runStop ? { runStop } : {}),
     savesInactiveWorkflow: intent === "save_workflow_draft",
     ...(intent === "run_workflow"
       ? { singleRun: true, workflowName: workflowName ?? undefined }

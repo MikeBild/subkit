@@ -70,6 +70,35 @@ export function runTaskCard(raw: unknown, task_name: string | null = null): Card
   };
 }
 
+function taskSubject(raw: unknown, task_name: string | null) {
+  const task_id = text(record(raw).task_id);
+  return { task_id, shown: task_name ? `“${task_name}”` : (task_id ?? "(unknown)") };
+}
+
+export function pauseTaskCard(raw: unknown, task_name: string | null = null): Card {
+  const { task_id, shown } = taskSubject(raw, task_name);
+  return {
+    summary: `Pause the task ${shown}: no run starts, and a running run sleeps until the task is resumed.`,
+    task_id,
+  };
+}
+
+export function resumeTaskCard(raw: unknown, task_name: string | null = null): Card {
+  const { task_id, shown } = taskSubject(raw, task_name);
+  return {
+    summary: `Resume the task ${shown}: runs may start again, and a run that slept through the pause continues.`,
+    task_id,
+  };
+}
+
+export function abortExecutionCard(raw: unknown): Card {
+  const execution_id = text(record(raw).execution_id);
+  return {
+    summary: `Stop the workflow run ${execution_id ?? "(unknown)"}; steps that already ran are not undone.`,
+    execution_id,
+  };
+}
+
 export function abortTaskRunCard(raw: unknown, task_name: string | null = null): Card {
   const task_run_id = text(record(raw).task_run_id);
   const subject = task_name

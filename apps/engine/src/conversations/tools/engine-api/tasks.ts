@@ -14,6 +14,10 @@ export function lazyTaskTool(
   flags: TaskToolFlags = {},
 ): ConversationTool {
   let loaded: Promise<ConversationTool> | null = null;
+  const loadOnce = () => {
+    loaded ??= load();
+    return loaded;
+  };
   return {
     name: contract.name,
     description: contract.description,
@@ -21,9 +25,12 @@ export function lazyTaskTool(
     category: contract.category,
     permission: contract.permission,
     ...flags,
+    async precheck(ctx, args) {
+      const tool = await loadOnce();
+      return tool.precheck ? tool.precheck(ctx, args) : { ok: true };
+    },
     execute(ctx, args) {
-      loaded ??= load();
-      return loaded.then((tool) => tool.execute(ctx, args));
+      return loadOnce().then((tool) => tool.execute(ctx, args));
     },
   };
 }
@@ -32,12 +39,24 @@ export const TASK_TOOL_INSIDE_RUN: ToolResult = {
   ok: false,
   error_code: "task_tool_unavailable_in_run",
   message:
-    "Tasks cannot be started, stopped or saved from inside a task run. Open a normal chat for that.",
+    "Tasks cannot be started, stopped, paused, resumed or saved from inside a task run. Open a normal chat for that.",
 };
+
+export const TASK_TOOLS_OUTSIDE_RUN: ReadonlySet<string> = new Set([
+  "run_task",
+  "abort_task_run",
+  "pause_task",
+  "resume_task",
+  "save_task",
+]);
 
 export function outsideTaskRun(tool: ConversationTool): ConversationTool {
   return {
     ...tool,
+    async precheck(ctx, args) {
+      if (getTaskRunMarker(ctx.getDraft())) return { ok: false, result: TASK_TOOL_INSIDE_RUN };
+      return tool.precheck ? tool.precheck(ctx, args) : { ok: true };
+    },
     async execute(ctx, args) {
       if (getTaskRunMarker(ctx.getDraft())) return TASK_TOOL_INSIDE_RUN;
       return tool.execute(ctx, args);
@@ -45,8 +64,8 @@ export function outsideTaskRun(tool: ConversationTool): ConversationTool {
   };
 }
 
-const taskOperations = () => import("../../../api/operations/tasks.ts");
-const taskRunOperations = () => import("../../../api/operations/task-runs.ts");
+export const taskOperations = () => import("../../../api/operations/tasks.ts");
+export const taskRunOperations = () => import("../../../api/operations/task-runs.ts");
 
 export const listTasksTool: ConversationTool = lazyTaskTool(
   TASK_TOOL_CONTRACTS.list_tasks,

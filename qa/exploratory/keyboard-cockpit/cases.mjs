@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { PIN } from '../../release-pin.mjs';
+import { subjectEngineVersion } from '../subject-version.mjs';
 
 const env = process.env;
 const started = performance.now();
@@ -93,7 +94,7 @@ async function check(goal, path, acceptance, run) {
 }
 
 try {
-  assert.equal((await get('/health')).version, report.release.slice(1));
+  assert.equal((await get('/health')).version, subjectEngineVersion(env, PIN.tag));
   const boot = ensure(await call('/v1/bootstrap/complete', { method: 'POST', body: {
     token: env.SUBKIT_BOOTSTRAP_KEY, admin_email: 'keyboard@subkit-qa.example', tenant_name: 'Keyboard Cockpit QA',
     llm_provider: 'mock', llm_api_key: 'mock',

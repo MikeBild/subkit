@@ -54,6 +54,7 @@ export function toConversationTool<I, R>(op: Operation<I, R>): ConversationTool 
         get actor() {
           return principal ? actorOfPrincipal(principal) : engineClientActor(ctx);
         },
+        ...(tool.requestSource ? { request_source: tool.requestSource(ctx) } : {}),
       };
       const input = await tool.toInput(args, ctx);
       const run = async (): Promise<ToolResult> => {

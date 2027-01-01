@@ -38,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 
+import desktop_process  # noqa: E402
 import diagnosis as diagnosis_module  # noqa: E402
 import expectations as expectations_module  # noqa: E402
 import update_source
@@ -436,6 +437,9 @@ def running(executable: str) -> list[int]:
 # phase checks for leftovers. Wait for it (bounded) instead of blocking at the first look.
 EXIT_WAIT_SECONDS = 20.0
 EXIT_POLL_SECONDS = 0.25
+# bug #1791: how long a journey's own Desktop process gets to quit, and to disappear after it was killed.
+QUIT_SECONDS = 8.0
+KILL_SECONDS = 5.0
 
 
 def wait_for_exit(executable: str, seconds: float, probe=None, poll: float | None = None) -> dict:
@@ -458,6 +462,38 @@ def wait_for_exit(executable: str, seconds: float, probe=None, poll: float | Non
 def exit_bound(deadline: float, reserve: float = 0) -> float:
     """The exit wait never runs into the time a journey or the whole run still needs."""
     return max(0.0, min(EXIT_WAIT_SECONDS, deadline - time.time() - reserve))
+
+
+def end_own(desktops: desktop_process.Desktops, executable: str, grace: float | None = None,
+            skip=()) -> list[dict]:
+    """End every running Desktop process that belongs to this journey, and no other (bug #1791)."""
+    if not desktops.launched and not desktops.installed:
+        return []
+    try:
+        pids = [pid for pid in running(executable) if pid not in skip]
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return desktops.end(pids, QUIT_SECONDS if grace is None else grace, KILL_SECONDS)
+
+
+def end_leftovers(earlier, executable: str, grace: float) -> list[dict]:
+    """End what earlier journeys of this run left behind and name the journey of each process. Update journeys
+    install to the same path, so the newest journey that owns a process is the one that left it."""
+    rows = {}
+    for desktops in reversed(earlier):
+        for row in end_own(desktops, executable, grace, skip=rows):
+            rows[row["pid"]] = {"journey": desktops.journey, **row}
+    return list(rows.values())
+
+
+def await_restart(desktops: desktop_process.Desktops, executable: str, seconds: float):
+    """The app the updater started again after "Restart now", or None when none appears within `seconds`."""
+    limit = time.monotonic() + seconds
+    while True:
+        found = [i for i in desktops.own(running(executable)) if i not in desktops.launched]
+        if found or time.monotonic() >= limit:
+            return desktop_process.Restarted(max(found, key=lambda i: i.started)) if found else None
+        time.sleep(EXIT_POLL_SECONDS)
 
 
 def stop(process: subprocess.Popen | None, grace: float = 8) -> bool:
@@ -543,7 +579,7 @@ def wait_for_update(app: Path, version: str, executable: str, seconds: float = 1
     deadline = time.time() + seconds
     while time.time() < deadline and bundle_version(app) != version:
         time.sleep(2)
-    # An updater relaunch is not a Popen owned by this runner. Never signal it by name.
+    # The updater starts the app again; run_journey takes that process over by its identity (await_restart).
     time.sleep(3)
     try:
         check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True,
@@ -703,11 +739,16 @@ def steps_on(driver: Path, pid: int, deadline: float, env: dict, directory: Path
 
 
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
-                hard_deadline: float | None = None, previous=None) -> dict:
+                hard_deadline: float | None = None, previous=None, desktops=None, earlier=()) -> dict:
+    """`desktops` records the Desktop processes of this journey; `earlier` holds those of the journeys before it."""
+    desktops = desktops or desktop_process.Desktops(journey.id)
     work = out / journey.id
     if work.exists():
         shutil.rmtree(work)
     (work / "profile").mkdir(parents=True)
+    # bug #1791: what an earlier journey of this run left behind is ended here, so it cannot block this one.
+    quit_seconds = min(QUIT_SECONDS, exit_bound(hard_deadline or float("inf"), reserve=MIN_JOURNEY_SECONDS))
+    ended_leftovers = end_leftovers(earlier, executable, quit_seconds)
     # The previous journey's Desktop may still be exiting. The wait ends before the hard deadline leaves
     # less than the minimum journey time main() launches with; a hard deadline that is already the
     # journey's own (hosted predecessor discovery) would otherwise leave no wait at all (bug #1589).
@@ -721,6 +762,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     result = {"id": journey.id, "title": journey.title, "started": utc(started, timespec=precision), "phases": []}
     if preflight["pids"]:
         result["exit_waits"] = [preflight]
+    if ended_leftovers:
+        result["leftovers_ended"] = ended_leftovers
     leftovers = preflight["remaining"]
     if leftovers:
         result.update(status="blocked", reason="Desktop is already running; close it before retrying",
@@ -742,6 +785,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     folder_root = None
     update_root = None
     owned_processes = []
+    restarted = None
+    ended = []
     console = None
     bound_identity = None
     bound_path = app.resolve()
@@ -750,7 +795,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
             shutil.rmtree(update_root, ignore_errors=True)
+            installing = time.time()
             app, from_version = install_previous_release(update_root, deadline, previous)
+            desktops.install(app / "Contents/MacOS" / executable, installing)
             if previous:
                 ctx.update["source"] = update_source.proof(previous)
             ctx.update.update(from_version=from_version, version_before=bundle_version(app))
@@ -834,7 +881,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
                 break
-            leftover = wait_for_exit(executable, exit_bound(deadline, reserve=10))
+            taken_over = restarted.pid if restarted else None
+            leftover = wait_for_exit(executable, exit_bound(deadline, reserve=10),
+                                     probe=lambda name, own=taken_over: [pid for pid in running(name) if pid != own])
             if leftover["pids"]:
                 result.setdefault("exit_waits", []).append({"boundary": f"phase-{index}", **leftover})
             if leftover["remaining"]:
@@ -866,10 +915,14 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             script.write_text(json.dumps(substitute(phase, phase_mapping(ctx, mapping)), indent=1))
             console = open(os.devnull, "ab") if journey.local_stdio else (work / "console.raw").open("ab")
             ctx.phase_starts.append(time.time())
-            process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
-                                       cwd=work if journey.local_stdio else None,
-                                       stdout=console, stderr=subprocess.STDOUT, start_new_session=True)
-            owned_processes.append(process)
+            if restarted and restarted.poll() is None:
+                process = restarted
+            else:
+                process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
+                                           cwd=work if journey.local_stdio else None,
+                                           stdout=console, stderr=subprocess.STDOUT, start_new_session=True)
+                owned_processes.append(process)
+                desktops.launch(process.pid)
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
@@ -1039,12 +1092,31 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
             if journey.id == "desktop-launch-at-login-from-menu-bar" and index == 0:
                 ctx.login_items = login_items()
-            ctx.exited_by_itself = stop(process) or exited
+            if process is restarted:
+                ended += desktops.end([process.pid], QUIT_SECONDS, KILL_SECONDS)
+                ctx.exited_by_itself = exited
+            else:
+                ctx.exited_by_itself = stop(process) or exited
+            restarted = None
             console.close()
             if journey.signin_fixture and index == 0:
                 ctx.engine_log_offset = engine_log_size()
             if journey.update_from_previous and index == 0 and transcript.get("status") == "completed":
                 ctx.update.update(wait_for_update(app, version, executable))
+                # bug #1791: the restart is part of the update. Phase 1 reads the restarted app itself when it runs
+                # on the journey's profile; the updater may start it without arguments, on the account's profile.
+                # That app is quit, and phase 1 launches the updated bundle on the journey's profile.
+                restarted = await_restart(desktops, executable, exit_bound(deadline, reserve=40))
+                ctx.update["restart"] = None
+                if restarted:
+                    own_profile = desktop_process.uses_profile(restarted.pid, ctx.profile)
+                    ctx.update["restart"] = {
+                        "pid": restarted.pid, "started": utc(restarted.identity.started),
+                        "version": bundle_version(app), "codesign_ok": ctx.update["codesign_ok"],
+                        "journey_profile": own_profile}
+                    if not own_profile:
+                        ended += desktops.end([restarted.pid], QUIT_SECONDS, KILL_SECONDS)
+                        restarted = None
             result["phases"].append({"index": index, "status": transcript.get("status", "missing"),
                                      "exited_by_itself": ctx.exited_by_itself})
             if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
@@ -1101,15 +1173,22 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
         assertions = driver_assertions(ctx.legs)
     finally:
-        fixtures.close()
-        if ctx.outage.get("stopped") and not ctx.outage.get("started"):
-            # Never leave the shared fixture Engine down for the next journey.
-            ctx.outage["started"] = engine_control("start", ctx.outage)
-        if journey.local_stdio and hasattr(ctx, "stdio_args"):
-            (work / "qa-node").unlink(missing_ok=True)
-            (work / ctx.stdio_args[0]).unlink(missing_ok=True)
-        for process in owned_processes:
-            stop(process)
+        try:
+            fixtures.close()
+            if ctx.outage.get("stopped") and not ctx.outage.get("started"):
+                # Never leave the shared fixture Engine down for the next journey.
+                ctx.outage["started"] = engine_control("start", ctx.outage)
+            if journey.local_stdio and hasattr(ctx, "stdio_args"):
+                (work / "qa-node").unlink(missing_ok=True)
+                (work / ctx.stdio_args[0]).unlink(missing_ok=True)
+        finally:
+            # bug #1791: a failing cleanup step or a process that does not end never keeps the others running.
+            for process in owned_processes:
+                try:
+                    stop(process)
+                except (OSError, subprocess.TimeoutExpired):
+                    print(f"{journey.id}: process {process.pid} did not end", flush=True)
+            ended += end_own(desktops, executable)
         if console:
             console.close()
         # Browsers opened through LaunchServices belong to the login session, not this run.
@@ -1142,6 +1221,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
     downscale(work, keep_png=status != "passed" or bool(journey.vault_plan))
     # bug #1589: the stopped Desktop may still be exiting; record its PID and the wait in this receipt.
+    # An app the updater started only now is ended first (bug #1791).
+    ended += end_own(desktops, executable)
     exit_wait = wait_for_exit(executable, exit_bound(hard_deadline or float("inf")))
     if status == "passed" and ((work / "profile").exists() or (folder_root and folder_root.exists())):
         status, reason = "inconclusive", "harness: owned files remain after teardown"
@@ -1153,7 +1234,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         harness_actions=[action for t in ctx.transcripts for action in t.get("harness_actions", [])] or None,
         min_server=ctx.min_server,
         teardown={"profile_removed": not (work / "profile").exists(), "remaining_pids": exit_wait["remaining"],
-                  "exit_wait": exit_wait, "folder_removed": not folder_root or not folder_root.exists()},
+                  "exit_wait": exit_wait, "folder_removed": not folder_root or not folder_root.exists(),
+                  **({"ended": ended} if ended else {})},
         expected=journey.expected, action=journey.action, persona=journey.persona,
         basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
     if journey.id == "desktop-language-persists":
@@ -1165,17 +1247,18 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     return result
 
 
-def run_private_vault(journey, app, executable, driver, out, version, lan, hard_deadline):
+def run_private_vault(journey, app, executable, driver, out, version, lan, hard_deadline, **desktops):
     """The profile, native diagnostics and unreviewed captures stay outside uploaded evidence."""
     target = out / journey.id
     target.mkdir(exist_ok=False)
     with tempfile.TemporaryDirectory(dir=os.environ["QA_RUNTIME"], prefix="vault-native-") as tmp:
-        result = run_journey(journey, app, executable, driver, Path(tmp), version, lan, hard_deadline)
+        result = run_journey(journey, app, executable, driver, Path(tmp), version, lan, hard_deadline, **desktops)
         source = Path(tmp) / journey.id
         safe = {k: result[k] for k in ("id", "title", "started", "finished", "seconds", "status", "reason",
                                        "persona", "action", "expected", "basis", "assertions", "phases")}
         # A blocked journey launched nothing, so it has no teardown; the waits hold PIDs and seconds only (bug #1589).
-        safe.update({k: result[k] for k in ("teardown", "exit_waits", "existing_pids") if k in result})
+        safe.update({k: result[k] for k in ("teardown", "exit_waits", "existing_pids", "leftovers_ended")
+                     if k in result})
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
@@ -1639,6 +1722,7 @@ def main():
     (out / f"harness-{(args.shard or 'all').replace('/', 'of')}.json").write_text(json.dumps(harness, indent=2) + "\n")
     lan = lan_address()
     results = []
+    earlier = []  # the Desktop processes of every journey that ran, newest last (bug #1791)
     skips = json.loads(os.environ.get("QA_SKIP_JOURNEYS") or "{}")
     if not os.environ.get("QA_MIN_SERVER_VERSION") and "QA_SKIP_JOURNEYS" not in os.environ:
         expected = release_expectations()
@@ -1706,10 +1790,12 @@ def main():
                 continue
             print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
                   flush=True)
+            desktops = desktop_process.Desktops(journey_id)
             try:
                 execute = run_private_vault if journey.vault_plan else run_journey
                 result = execute(journey, app, executable, driver, out, version, lan,
-                                 hard_deadline=deadline, **({"previous": previous} if previous else {}))
+                                 hard_deadline=deadline, desktops=desktops, earlier=tuple(earlier),
+                                 **({"previous": previous} if previous else {}))
             except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
                 reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
                           else f"harness crash: {type(error).__name__}: {error}")
@@ -1717,7 +1803,10 @@ def main():
                           "reason": reason, "action": journey.action,
                           "expected": journey.expected, "assertions": []}
                 write_result(out, result)
+            earlier.append(desktops)
             print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+            for row in result.get("leftovers_ended", []):
+                print(f"Leftover Desktop process {row['pid']} of {row['journey']}: {row['ended']}", flush=True)
             print("::endgroup::", flush=True)
             results.append(result)
             if result["status"] not in ("not_run", "skipped"):
@@ -1730,12 +1819,14 @@ def main():
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)
                           for s in ("passed", "failed", "inconclusive", "blocked", "not_run", "skipped")},
-               "journeys": [{k: r.get(k) for k in ("id", "title", "status", "reason", "seconds", "diagnosis")}
-                            for r in results]}
+               "journeys": [{**{k: r.get(k) for k in ("id", "title", "status", "reason", "seconds", "diagnosis")},
+                             **{k: r[k] for k in ("leftovers_ended",) if k in r}} for r in results]}
     (out / f"summary-{(args.shard or 'all').replace('/', 'of')}.json").write_text(json.dumps(summary, indent=2) + "\n")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         lines = [f"### Nightly Desktop {args.shard or ''}", "", "| Journey | Status | Seconds | Reason |", "|---|---|---|---|"]
         lines += [f"| {r['id']} | {r['status']} | {r.get('seconds', '')} | {str(r.get('reason', ''))[:120]} |" for r in results]
+        lines += [f"\nBefore {r['id']}: Desktop process {row['pid']} left by {row['journey']}: {row['ended']}"
+                  for r in results for row in r.get("leftovers_ended", [])]
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
             stream.write("\n".join(lines) + "\n\n")
     return 1 if any(r.get("teardown", {}).get("profile_removed") is False

@@ -153,6 +153,35 @@ async function findActiveTwin(db: Executor, row: typeof files.$inferSelect) {
   return twin;
 }
 
+export type FileContentWrite =
+  | { kind: "written"; row: typeof files.$inferSelect }
+  | { kind: "taken"; active: typeof files.$inferSelect }
+  | { kind: "gone" };
+
+export async function writeFileContent(
+  db: Db,
+  row: typeof files.$inferSelect,
+  content: Pick<typeof files.$inferSelect, "status" | "size_bytes"> & {
+    sha256: string;
+    scan_result?: string;
+  },
+): Promise<FileContentWrite> {
+  return retryTransient(() =>
+    db.transaction(async (tx): Promise<FileContentWrite> => {
+      await lockFileContent(tx as unknown as Db, row.tenant_id, content.sha256);
+      const active = await findActiveTwin(tx, { ...row, sha256: content.sha256 });
+      if (active) return { kind: "taken", active };
+      await lockCatalogVocabulary(tx, row.tenant_id);
+      const [written] = await tx
+        .update(files)
+        .set(content)
+        .where(and(eq(files.tenant_id, row.tenant_id), eq(files.id, row.id)))
+        .returning();
+      return written ? { kind: "written", row: written } : { kind: "gone" };
+    }),
+  );
+}
+
 export async function reviveFileRow(
   db: Db,
   row: typeof files.$inferSelect,

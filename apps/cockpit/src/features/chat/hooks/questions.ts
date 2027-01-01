@@ -4,7 +4,7 @@ import { apiCall } from "@/api/call";
 import type { ConversationDetail } from "@/api/client";
 import { useSession } from "@/app/session";
 import { taskKeys } from "@/features/tasks/model";
-import { chatApproval } from "../model/approval";
+import { chatApproval, type RunStop, withStoppedWorkflow } from "../model/approval";
 import { chatChoice } from "../model/choice";
 import { chatForm } from "../model/form";
 import { type TaskWriteAction, withTaskName } from "../model/task-approval";
@@ -29,6 +29,18 @@ function useTaskActionName(action: TaskWriteAction | null): string | null {
   return task.data?.name ?? null;
 }
 
+function useStoppedWorkflowName(stop: RunStop | null): string | null {
+  const { permissions } = useSession();
+  const runId = stop?.executionId ?? "";
+  const run = useQuery({
+    queryKey: ["run", runId],
+    enabled: Boolean(runId) && permissions.includes("execution:read"),
+    retry: false,
+    queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: runId } }),
+  });
+  return run.data?.workflow_name ?? null;
+}
+
 export function useChatQuestions(data: ConversationDetail | undefined) {
   const queryClient = useQueryClient();
   const resume = data?.resume_summary;
@@ -42,9 +54,10 @@ export function useChatQuestions(data: ConversationDetail | undefined) {
   const viewer = useSession().principal;
   const askedDecision = chatApproval(data, viewer.id, viewer.role_name === "admin");
   const taskName = useTaskActionName(askedDecision?.taskAction ?? null);
+  const stoppedWorkflow = useStoppedWorkflowName(askedDecision?.runStop ?? null);
   const pendingDecision = askedDecision?.taskAction
     ? { ...askedDecision, taskAction: withTaskName(askedDecision.taskAction, taskName) }
-    : askedDecision;
+    : askedDecision && withStoppedWorkflow(askedDecision, stoppedWorkflow);
   const pendingChoice = chatChoice(data);
   const pendingForm = useMemo(() => chatForm(data), [data]);
   const pendingText = useMemo(() => chatText(data), [data]);

@@ -234,7 +234,7 @@ export async function listDiscoveryRuns(
     .select()
     .from(discoveryRuns)
     .where(and(...tenantConds))
-    .orderBy(desc(discoveryRuns.created_at))
+    .orderBy(desc(discoveryRuns.created_at), desc(discoveryRuns.id))
     .limit(limit)
     .offset(offset);
 
@@ -259,7 +259,7 @@ export async function listDiscoveryArtifacts(
     .select()
     .from(discoveryArtifacts)
     .where(and(...tenantConds))
-    .orderBy(desc(discoveryArtifacts.created_at))
+    .orderBy(desc(discoveryArtifacts.created_at), desc(discoveryArtifacts.id))
     .limit(limit)
     .offset(offset);
 

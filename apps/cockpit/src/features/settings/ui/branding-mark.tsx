@@ -65,12 +65,26 @@ export function BrandingWordmark() {
   );
 }
 
+export function BrandingSubtitle() {
+  const { branding } = useSession();
+  if (!branding?.configured || !branding.subtitle) return null;
+  return (
+    <p
+      className="mt-1 line-clamp-3 w-16 text-center text-xs leading-tight break-words hyphens-auto text-muted-foreground [hyphenate-limit-chars:10]"
+      title={branding.subtitle}
+      data-testid="branding-subtitle-line"
+    >
+      {branding.subtitle}
+    </p>
+  );
+}
+
 export function BrandingAttribution() {
   const session = useSession();
   if (!session.branding?.configured) return null;
   return (
     <p
-      className="px-2 text-xs leading-4 text-muted-foreground group-data-[collapsible=icon]:sr-only"
+      className="mt-auto w-16 shrink-0 pt-3 text-center text-xs leading-tight text-muted-foreground"
       data-testid="branding-attribution"
     >
       powered by <span className="font-medium text-foreground">SubKit</span>

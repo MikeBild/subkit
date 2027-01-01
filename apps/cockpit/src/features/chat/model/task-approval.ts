@@ -1,6 +1,12 @@
 import type { Translate } from "@/lib/i18n";
 
-export const TASK_WRITE_TOOLS = ["run_task", "abort_task_run", "save_task"] as const;
+export const TASK_WRITE_TOOLS = [
+  "run_task",
+  "abort_task_run",
+  "pause_task",
+  "resume_task",
+  "save_task",
+] as const;
 export type TaskWriteTool = (typeof TASK_WRITE_TOOLS)[number];
 
 export interface TaskWriteAction {
@@ -51,6 +57,8 @@ export function taskActionLine(
     : t("chat.taskAction.task.unnamed");
   if (action.tool === "run_task") return t("chat.taskAction.run", { task });
   if (action.tool === "abort_task_run") return t("chat.taskAction.abort", { task });
+  if (action.tool === "pause_task") return t("chat.taskAction.pause", { task });
+  if (action.tool === "resume_task") return t("chat.taskAction.resume", { task });
   if (action.taskId) return t("chat.taskAction.update", { task });
   if (!action.name) return null;
   return t(action.scheduled ? "chat.taskAction.createScheduled" : "chat.taskAction.create", {

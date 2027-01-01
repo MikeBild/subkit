@@ -148,7 +148,7 @@ Deine Rolle begrenzt trotzdem jeden einzelnen Aufruf. Ein Scope gibt dem Client 
 
 | Auf der Zugriffsseite | Scope | Der Client kann |
 | --- | --- | --- |
-| **Lesen** | `mcp:read` | Workflows, Runs, Connectors, Wissen und Aufgaben lesen, gespeicherte Workflows starten und Aufgaben starten und abbrechen. |
+| **Lesen** | `mcp:read` | Workflows, Runs, Connectors, Wissen und Aufgaben lesen, gespeicherte Workflows starten und ihre Runs abbrechen sowie Aufgaben starten, abbrechen, pausieren und fortsetzen. |
 | **Bearbeiten** | `mcp:authoring` | Zusätzlich Workflows und Connectors in einer geführten Unterhaltung bauen und Aufgaben anlegen und ändern. |
 | **Verwalten** | `mcp:admin` | Zusätzlich im Arbeitsbereich anlegen, ändern und löschen. |
 | **Betriebszähler** | `metrics:read` | Die Betriebszähler lesen, sonst nichts. |
@@ -209,6 +209,7 @@ Eine Aufgabe ist ein Ziel mit Grenzen, auf das SubKit alleine hinarbeitet. Das K
 | `get_task_run` | Den Zustand eines Runs lesen. | **Lesen** |
 | `run_task` | Jetzt einen Run starten, als du. Der Aufruf liefert den Run und wartet nicht auf das Ergebnis. | **Lesen** |
 | `abort_task_run` | Einen Run abbrechen, der läuft, wartet oder schläft. | **Lesen** |
+| `pause_task`, `resume_task` | Eine Aufgabe pausieren und später fortsetzen. Solange sie pausiert ist, startet kein Run, und ein laufender Run schläft. Die Dauererlaubnis bleibt, wie sie ist. | **Lesen** |
 | `save_task` | Eine Aufgabe anlegen oder ändern. Es speichert die Aufgabe nur und startet nichts. | **Bearbeiten** |
 
 Du siehst deine eigenen Aufgaben. Mit der Rolle Admin siehst du alle. `get_attention` listet auch Aufgaben, die auf dich warten.
@@ -220,13 +221,15 @@ Was ein Client nicht kann:
 - **Ein Ergebnis bestätigen oder verwerfen.** Das tut nur ein Mensch, der im Browser im Cockpit angemeldet ist.
 - **Aufgaben ohne Bearbeiten anlegen oder ändern.** Ohne `mcp:authoring` antwortet `save_task` mit `authoring_scope_required`.
 
+`abort_execution` bricht den Run eines Workflows ab. Schritte, die schon gelaufen sind, werden nicht rückgängig gemacht. Ob diese Tools vorher fragen, bestimmt **Wie oft SubKit fragt**; siehe „Wann SubKit fragt“.
+
 Ein Run, den ein Client startet, hat dieselben Grenzen wie jeder Run: Er nutzt nur, was an die Aufgabe gebunden ist, und alles, was schreibt, fragt vorher einen Menschen, außer eine gültige Freigabe eines gebundenen Workflows deckt es.
 
 ### MCP-Server als Connector nutzen
 
 Der umgekehrte Weg: Ein MCP-Server, den dein Team schon nutzt, wird in SubKit ein Connector. Workflows und der Chat rufen dann seine Tools auf.
 Jedes Tool fragt vor dem Run nach, es sei denn, der Betreiber hat es einzeln freigeschaltet. Das darf nur, wer den Connector ändern darf; eine normale Bearbeitung des Connectors ändert diese Liste nicht.
-`subkit connectors mcp-inspect <id>` zeigt, welche Tools der Server wirklich anbietet. Verlangt der Server OAuth-Zugangsdaten, folge „OAuth-Zugangsdaten für externe MCP-Server“.
+`subkit connectors mcp-inspect <id>` zeigt, welche Tools der Server wirklich anbietet. Im Chat oder in deinem KI-Client fragst du nach den Tools des Konnektors; SubKit liest sie mit `inspect_mcp_connector`. Verlangt der Server OAuth-Zugangsdaten, folge „OAuth-Zugangsdaten für externe MCP-Server“.
 
 Bricht die Verbindung ab, nachdem ein Connector-Tool eine Änderung gestartet hat, sendet SubKit diesen Schreibvorgang nicht automatisch ein zweites Mal. Der Run zeigt, dass sein Ergebnis unklar sein kann. Prüfe das Ziel, bevor du selbst erneut startest.
 

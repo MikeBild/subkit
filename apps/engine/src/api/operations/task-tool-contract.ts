@@ -1,5 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { TASK_COLLECTION_STATES, TASK_STATE_DESCRIPTION } from "@shared/collection-states.ts";
+import { HTTP_REFUSAL } from "./http-refusal.ts";
+import type { ToolDenial } from "./index.ts";
 
 const Id = z.string().uuid();
 
@@ -64,6 +66,14 @@ export const AbortTaskRunToolInput = z
   .object({ task_run_id: Id.describe("The run to stop, from get_task or run_task.") })
   .openapi("AbortTaskRunToolInput");
 
+export const PauseTaskToolInput = z
+  .object({ task_id: Id.describe("The task to pause, from list_tasks or find_task.") })
+  .openapi("PauseTaskToolInput");
+
+export const ResumeTaskToolInput = z
+  .object({ task_id: Id.describe("The paused task, from list_tasks or find_task.") })
+  .openapi("ResumeTaskToolInput");
+
 export interface TaskToolContract {
   readonly name: string;
   readonly description: string;
@@ -73,7 +83,7 @@ export interface TaskToolContract {
     readonly action: string;
     readonly resourceType: string;
     readonly resourceIdArg?: string;
-  };
+  } & ToolDenial;
 }
 
 export const TASK_TOOL_CONTRACTS = {
@@ -120,13 +130,39 @@ export const TASK_TOOL_CONTRACTS = {
   abort_task_run: {
     name: "abort_task_run",
     description:
-      "Stop a run of a task that is still running, waiting or sleeping. Use it only when the person asks to stop that run; a stopped run cannot be continued, a new one is started with `run_task`. To keep a task from starting on its schedule, pause the task in the Cockpit instead.",
+      "Stop a run of a task that is still running, waiting or sleeping. Use it only when the person asks to stop that run; a stopped run cannot be continued, a new one is started with `run_task`. To keep a task from starting on its schedule, use `pause_task`.",
     input: AbortTaskRunToolInput,
     category: "tenant_write",
     permission: {
       action: "task_run:abort",
       resourceType: "task_run",
       resourceIdArg: "task_run_id",
+    },
+  },
+  pause_task: {
+    name: "pause_task",
+    description:
+      "Pause a task when the person asks for it: no run starts, by hand or on schedule, and a running run sleeps until `resume_task`. The standing permission stays as it is. To end one run for good use `abort_task_run`.",
+    input: PauseTaskToolInput,
+    category: "tenant_write",
+    permission: {
+      action: "task:pause",
+      resourceType: "task",
+      resourceIdArg: "task_id",
+      ...HTTP_REFUSAL,
+    },
+  },
+  resume_task: {
+    name: "resume_task",
+    description:
+      "Resume a paused task when the person asks for it: its schedule applies again and a run that slept through the pause continues. It gives no standing permission and starts no new run; for that use `run_task`.",
+    input: ResumeTaskToolInput,
+    category: "tenant_write",
+    permission: {
+      action: "task:resume",
+      resourceType: "task",
+      resourceIdArg: "task_id",
+      ...HTTP_REFUSAL,
     },
   },
 } as const satisfies Record<string, TaskToolContract>;

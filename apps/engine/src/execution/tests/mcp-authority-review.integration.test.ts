@@ -7,6 +7,7 @@ import {
   signBrowserSession,
 } from "../../auth/browser-session.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
+import { getTool } from "../../conversations/tools/index.ts";
 import { assertReviewedToolPinsCurrent } from "../../conversations/workflow-review-tool-pins.ts";
 import { closeDb } from "../../db/client.ts";
 import {
@@ -16,6 +17,7 @@ import {
   workflowExecutionAuthorities,
   workflowReviewReceipts,
 } from "../../db/schema/index.ts";
+import { buildMcpStubCtx } from "../../mcp/adapter.ts";
 import {
   __resetMcpClientPoolForTests,
   __setMcpPoolFactoriesForTests,
@@ -515,3 +517,50 @@ test("the pin is compared with the server of the environment the approval is for
     code: "mcp_tool_changed",
   });
 });
+
+const HUGE_SEARCH = {
+  ...SEARCH,
+  inputSchema: { type: "object", description: "x".repeat(500_000) },
+};
+
+test.each([
+  ["the chat", false, "a small tool", [SEARCH]],
+  ["an MCP client", true, "a small tool", [SEARCH]],
+  ["the chat", false, "a tool over the palette cap", [{ ...SEARCH, name: "small" }, HUGE_SEARCH]],
+])(
+  "AC-2: a step saved with the descriptor inspect_mcp_connector gives %s (direct call: %p) for %s is approvable as it is",
+  async (_surface, direct_mcp_invocation, _size, tools) => {
+    remote.tools = tools;
+    const { principal, request, now } = await human("admin");
+    const inspected = await getTool("inspect_mcp_connector")?.execute(
+      { ...buildMcpStubCtx({ db: ctx.testDb.db, principal }), direct_mcp_invocation },
+      { connector_id: connectorId, tool_name: "search" },
+    );
+    const answer = inspected?.data as
+      | { tools: Array<{ name: string; boundary_descriptor: Record<string, unknown> }> }
+      | undefined;
+    const tool = answer?.tools[0];
+    if (!tool) throw new Error("inspect_mcp_connector returned no tool");
+    const f = await fixture(tool.boundary_descriptor, tool.name);
+    const review = await previewWorkflowAuthority(f.reference, ctx.testDb.db, {
+      include_review: true,
+      compare_tool_pins: true,
+    });
+    expect(review.request_refusals).toEqual([]);
+    expect(review.tool_pins_compared).toBe(true);
+    expect(
+      await grantWorkflowAuthority(
+        f.reference.workflow_id,
+        {
+          workflow_version_id: f.reference.workflow_version_id,
+          expected_manifest_digest: f.preview.digest,
+          execution_environment: "dev",
+          valid_from: now.toISOString(),
+          valid_until: new Date(now.getTime() + 3_600_000).toISOString(),
+          max_runs: 2,
+        },
+        { db: ctx.testDb.db, request, principal },
+      ),
+    ).toMatchObject({ workflow_id: f.reference.workflow_id });
+  },
+);

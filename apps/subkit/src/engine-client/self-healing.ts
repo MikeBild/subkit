@@ -41,6 +41,11 @@ export type DigestAttention = Schemas["AttentionV1"];
 export type OperatorHealthDigest = Schemas["OperatorHealthDigest"];
 
 export const selfHealingMethods = {
+  async getAttention(this: EngineClient): Promise<DigestAttention> {
+    const { data } = await this.api.GET("/v1/attention");
+    return data as DigestAttention;
+  },
+
   async getOperatorHealthDigest(
     this: EngineClient,
     query: ApiQuery<"/v1/operator/health-digest", "get"> = {},

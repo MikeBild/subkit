@@ -7,6 +7,7 @@ import {
   TASK_RUN_TOOLS,
   WORKFLOW_TOOL_PREFIX,
 } from "../authoring-palette.ts";
+import { TASK_TOOL_INSIDE_RUN, TASK_TOOLS_OUTSIDE_RUN } from "../engine-api/tasks.ts";
 import type { ConversationTool, ToolContext, ToolResult } from "../index.ts";
 import type { WrappedToolOutput } from "./state.ts";
 import {
@@ -115,6 +116,7 @@ export async function taskRunToolRefusal(
   memo?: ResultQuestionMemo,
 ): Promise<ToolResult | null> {
   if (tool.name === "run_workflow") return runWorkflowRefusal(marker, ctx, args);
+  if (TASK_TOOLS_OUTSIDE_RUN.has(tool.name)) return TASK_TOOL_INSIDE_RUN;
   if (!TASK_RUN_TOOLS.has(tool.name))
     return taskRunRefusal(
       "task_run_tool_not_allowed",

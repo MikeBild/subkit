@@ -108,25 +108,32 @@ describe("subkit UX additions smoke", () => {
     },
   );
 
-  test.skipIf(skip)("`subkit review --json` returns the three-section digest shape", () => {
-    const home = withProfileHome();
-    try {
-      const r = run(["review", "--json"], home);
-      expect(r.status).toBe(0);
-      const parsed = JSON.parse(r.stdout as string) as {
-        patch_candidates: unknown[];
-        skill_candidates: unknown[];
-        failed_executions: unknown[];
-        total: number;
-      };
-      expect(Array.isArray(parsed.patch_candidates)).toBe(true);
-      expect(Array.isArray(parsed.skill_candidates)).toBe(true);
-      expect(Array.isArray(parsed.failed_executions)).toBe(true);
-      expect(typeof parsed.total).toBe("number");
-    } finally {
-      rmSync(home, { recursive: true, force: true });
-    }
-  });
+  test.skipIf(skip)(
+    "`subkit review --json` keeps its shape and exits 1 when no source can be read",
+    () => {
+      const home = withProfileHome();
+      try {
+        const r = run(["review", "--json"], home);
+        expect(r.status).toBe(1);
+        const parsed = JSON.parse(r.stdout as string) as {
+          patch_candidates: unknown[];
+          skill_candidates: unknown[];
+          failed_executions: unknown[];
+          attention: unknown[];
+          total: number;
+          notes: string[];
+        };
+        expect(Array.isArray(parsed.patch_candidates)).toBe(true);
+        expect(Array.isArray(parsed.skill_candidates)).toBe(true);
+        expect(Array.isArray(parsed.failed_executions)).toBe(true);
+        expect(Array.isArray(parsed.attention)).toBe(true);
+        expect(typeof parsed.total).toBe("number");
+        expect(parsed.notes.some((note) => note.startsWith("attention: "))).toBe(true);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
 
   test.skipIf(skip)("bare `subkit` with no profile on non-TTY keeps the exit-2 contract", () => {
     const home = mkdtempSync(path.join(tmpdir(), "subkit-ux-noauth-"));
