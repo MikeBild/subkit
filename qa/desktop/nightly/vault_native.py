@@ -1,6 +1,7 @@
 """Run a vault chat with the paired Desktop and the bundled Engine on the macOS nightly."""
 from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
+from functools import cache
 import json
 import os
 import re
@@ -116,6 +117,64 @@ def configure_model(operator, tenant_id, model_url, log, deadline):
     wait_revision(log, offset, revision, min(deadline, time.time() + 25))
 
 
+class CertificateSetupError(RuntimeError):
+    """A failed trust step of the fixture certificate, with the output of its command."""
+
+
+def certificate_command(step, command, private, **options):
+    try:
+        return subprocess.run(command, check=True, capture_output=True, timeout=40, **options).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        ended = (f"exited {error.returncode}" if isinstance(error, subprocess.CalledProcessError)
+                 else f"timed out after {error.timeout} s")
+        text = b" ".join(part for part in (error.stderr, error.stdout) if part).decode("utf-8", "replace")
+        text = " ".join(text.replace(str(private), "<private>").split())[:300]
+        raise CertificateSetupError(f"{step} {ended}: {text or 'no output'}") from None
+
+
+@contextmanager
+def undone(action):
+    """Run `action` at the end. Its failure never replaces an earlier error."""
+    try:
+        yield
+    except BaseException:
+        try:
+            action()
+        except CertificateSetupError as failed:
+            print(f"Cleanup after an earlier error also failed: {failed}", flush=True)
+        raise
+    action()
+
+
+def hosted_mac():
+    return (os.environ.get("QA_EXECUTION_HOST") == "github-actions-journeys"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("RUNNER_OS") == "macOS")
+
+
+def fresh_authorization():
+    """macOS asks for a password from the second trust change on; a new authorization service does not.
+
+    Only a disposable hosted Mac restarts it, because nobody can answer there. Any other Mac keeps its prompt.
+    """
+    subprocess.run(["sudo", "-n", "/usr/bin/pkill", "-x", "authd"], capture_output=True, timeout=15)
+    time.sleep(1)
+
+
+@cache
+def keep_trust_settings():
+    """Removing the last entry of the trust settings always asks for a password, so one denied certificate stays."""
+    with tempfile.TemporaryDirectory(prefix="vault-denied-") as directory:
+        denied = Path(directory) / "denied.pem"
+        certificate_command("creating the denied certificate", [
+            "/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj",
+            "/CN=SubKit QA denied certificate", "-keyout", str(denied) + ".key", "-out", str(denied)], directory)
+        fresh_authorization()
+        certificate_command("denying the placeholder certificate", [
+            "sudo", "-n", "/usr/bin/security", "add-trusted-cert", "-d", "-r", "deny", "-k",
+            "/Library/Keychains/System.keychain", str(denied)], directory)
+
+
 @contextmanager
 def paired_session(work, runtime, plan):
     with tempfile.TemporaryDirectory(dir=runtime, prefix="vault-fixture-") as directory:
@@ -126,11 +185,15 @@ def paired_session(work, runtime, plan):
         tool = local_connectors.mkcert_binary(private)
         env = {**os.environ, "CAROOT": str(ca), "TRUST_STORES": "system"}
         def mkcert(*args):
-            subprocess.run([tool, *args], check=True, env=env, capture_output=True, timeout=40)
+            certificate_command(f"mkcert {args[0]}", [tool, *args], private, env=env)
         mkcert("-cert-file", str(cert), "-key-file", str(key), *vb.FIXTURE_HOSTS)
-        with ExitStack() as stack:
-            stack.callback(mkcert, "-uninstall")
-            mkcert("-install")
+        def trust(action):
+            if hosted_mac():
+                keep_trust_settings()
+                fresh_authorization()
+            mkcert(action)
+        with undone(lambda: trust("-uninstall")), ExitStack() as stack:
+            trust("-install")
             plans_for = None
             if plan == "redaction":
                 def plans_for(origins):
@@ -296,11 +359,26 @@ PAYMENT_CASES = ("binding", "pay-expiry", "pay-drop", "pay-injection", "pay-fram
 EXPIRY_MARGIN_S = 30
 
 
+def script_stop(record):
+    """Which scripted step could not run, and how each tool call before it ended, without any page content."""
+    def ended(result):
+        if not isinstance(result, dict):
+            return "no result"
+        for key in ("error_code", "reason", "outcome", "status"):
+            value = result.get(key)
+            if isinstance(value, str) and re.fullmatch(r"[a-z_]{1,60}", value):
+                return value
+        return "ok" if result.get("ok") is True else "no code"
+    calls = ", ".join(f"{call['tool']}: {ended(call['result'])}" for call in vm.tool_calls(record.get("body") or {}))
+    return f"scripted model stopped: {record['stop']} for {record.get('wanted')} after {calls or 'no call'}"
+
+
 def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
     while time.time() < deadline:
         records = session.collect(plan, polling=True)["records"]
-        if any(r.get("stop") for r in records):
-            raise RuntimeError("scripted model stopped before the requested tool or page control was available")
+        stopped = next((r for r in records if r.get("stop")), None)
+        if stopped:
+            raise RuntimeError(script_stop(stopped))
         detail = reader.get("/v1/conversations/" + chat)
         if detail["conversation"]["id"] != chat:
             raise RuntimeError("different conversation in turn readback")

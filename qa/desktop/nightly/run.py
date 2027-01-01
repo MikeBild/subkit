@@ -1730,10 +1730,12 @@ def main():
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
     fixture = signin_fixture.not_started()
-    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+    selected = [journeys[i] for i in ids if i not in skips]
+    if signin_fixture.needed(selected, os.environ):
         print("::group::Start the bundled Engine sign-in fixture", flush=True)
         fixture = signin_fixture.start(runtime, app, version,
-                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)),
+                                       environ=signin_fixture.environment(selected, os.environ))
         if fixture["status"] == "ready":
             os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
         print(json.dumps(signin_fixture.summary(fixture)), flush=True)
@@ -1797,7 +1799,8 @@ def main():
                                  hard_deadline=deadline, desktops=desktops, earlier=tuple(earlier),
                                  **({"previous": previous} if previous else {}))
             except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                detail = f": {error}" if isinstance(error, vault_native.CertificateSetupError) else ""
+                reason = (f"vault setup or readback failed ({type(error).__name__}{detail})" if journey.vault_plan
                           else f"harness crash: {type(error).__name__}: {error}")
                 result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
                           "reason": reason, "action": journey.action,
