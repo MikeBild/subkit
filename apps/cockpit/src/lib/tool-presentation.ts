@@ -105,6 +105,10 @@ const BACKGROUND_TOOLS: Record<string, BackgroundWords> = {
     active: "tool.background.inspectConnectorDraft.active",
     past: "tool.background.inspectConnectorDraft.past",
   },
+  inspect_mcp_connector: {
+    active: "tool.background.inspectMcpConnector.active",
+    past: "tool.background.inspectMcpConnector.past",
+  },
   inspect_authoring_context: {
     active: "tool.background.inspectAuthoringContext.active",
     past: "tool.background.inspectAuthoringContext.past",
