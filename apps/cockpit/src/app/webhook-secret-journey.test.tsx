@@ -113,6 +113,30 @@ isolated("Webhook secret (de) › set the missing signing secret", () => setMiss
 
 isolated("Webhook secret (en) › set the missing signing secret", () => setMissingSecret("en"));
 
+async function separateNames(locale: Locale) {
+  const app = await mount(PAGE, {
+    locale,
+    permissions: ALL_PERMISSIONS,
+    routes: scenario(MISSING).routes,
+  });
+  await app.click(CARD);
+  const field = app.find(FIELD) as HTMLInputElement | null;
+  expect([...(field?.labels ?? [])].map((label) => label.textContent)).toEqual([
+    app.t("webhookSecret.set"),
+  ]);
+  expect(app.find(`${FIELD}-help`)?.getAttribute("aria-label")).toBe(
+    `${app.t("pattern.help")}: ${app.t("webhookSecret.set")}`,
+  );
+}
+
+isolated("bug #1820 (de) › the secret field and its help button have different names", () =>
+  separateNames("de"),
+);
+
+isolated("bug #1820 (en) › the secret field and its help button have different names", () =>
+  separateNames("en"),
+);
+
 isolated("Webhook secret › a refused save keeps the warning and the typed value", async () => {
   const flow = scenario(MISSING, true);
   const app = await mount(PAGE, { permissions: ALL_PERMISSIONS, routes: flow.routes });
