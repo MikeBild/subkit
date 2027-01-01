@@ -26,7 +26,7 @@ const ok = (body: unknown): Answer => ({ status: 200, body });
 const rows = (...items: unknown[]): Answer => ok({ items, total: items.length });
 const refused = (status: number, code: string): Answer => ({
   status,
-  body: { error: { code, message: `refused: ${code}` } },
+  body: { code, message: `refused: ${code}` },
 });
 
 interface Engine {
@@ -140,7 +140,7 @@ const skillProposals = attentionItem({
   kind: "skill_candidates",
   reason: "skills_proposed",
   counts: { skills: 1 },
-  actions: [action("review", "/cockpit/inbox?item=skills")],
+  actions: [action("review", "/cockpit/intake?review=skills")],
 });
 const patchProposal = attentionItem({
   id: "workflow:wf-2",
@@ -149,7 +149,7 @@ const patchProposal = attentionItem({
   subject: { kind: "workflow", id: "wf-2", name: "Report" },
   reason: "patch_proposed",
   counts: { patches: 1 },
-  actions: [action("review", "/cockpit/inbox?item=workflow%3Awf-2")],
+  actions: [action("review", "/cockpit/intake?review=workflow:wf-2")],
 });
 const patchRow = { id: "patch-1", workflow_id: "wf-2", status: "proposed" };
 const skillRow = { id: "skill-1", title: "Retry on 429", status: "proposed" };
@@ -174,7 +174,7 @@ describe("bug #1783: subkit review reports the same open items as the Inbox", ()
 
   test("an item without an action points at the Inbox", async () => {
     const result = await review({ attention: { items: [attentionItem({ id: "risk:x" })] } });
-    expect(result.stdout).toContain(`open: ${ENGINE}/cockpit/inbox`);
+    expect(result.stdout).toContain(`open: ${ENGINE}/cockpit/intake`);
   });
 
   test("--limit never hides an open Inbox item", async () => {
