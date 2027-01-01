@@ -1,4 +1,3 @@
-import { DESTINATION_QUESTION_WORDS } from "@shared/i18n/authoring-patterns.ts";
 import { findPlaceholderDestinations } from "../../../workflows/index.ts";
 import { creationKind } from "../../loop/creation-request.ts";
 import {
@@ -6,16 +5,13 @@ import {
   RECOMMENDED_OPTION_APPLIED,
 } from "../../loop/stop-conditions.ts";
 import type { ToolResult } from "../index.ts";
+import { mentionsDestination } from "../preview-destinations.ts";
 
 const MESSAGE =
-  "Build and preview first; ask for the recipient on the result. Model the missing destination as a workflow input without a default (for example `recipient`, referenced as ${input.recipient} in the write step), fill every other input with a stated default, call author_workflow and dry_run_workflow (the write is held and the recipient is marked missing), show the real output, then ask for the recipient with one ask_user_form on that result. Never fill it with a placeholder.";
+  "Build and preview first; ask for the recipient on the result. Model the missing destination as a workflow input without a default (for example `recipient`, referenced as ${input.recipient} in the write step), fill every other input with a stated default, call author_workflow and dry_run_workflow (the write is held and the recipient is marked missing), show the real output, then ask for the recipient with one ask_user_form on that result. Exception: when a step before the write reads the destination (for example a transform that builds the mail), the preview cannot run without it, so build the draft and ask for it once before dry_run_workflow. Never fill it with a placeholder.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function mentionsDestination(text: unknown): boolean {
-  return typeof text === "string" && DESTINATION_QUESTION_WORDS.test(text.replace(/[_-]+/g, " "));
 }
 
 function destinationField(field: unknown): boolean {
@@ -43,9 +39,10 @@ export function destinationQuestionBeforePreview(params: {
   input: unknown;
   userMessage: string | null | undefined;
   previewed: boolean;
+  previewBlocked?: boolean;
 }): ToolResult | null {
   const { userMessage } = params;
-  if (params.previewed || !userMessage) return null;
+  if (params.previewed || params.previewBlocked || !userMessage) return null;
   const kind = creationKind(userMessage);
   if (kind !== "workflow" && kind !== "agent") return null;
   if (namesExampleDestination(userMessage)) return null;

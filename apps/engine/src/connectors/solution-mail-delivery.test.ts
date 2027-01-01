@@ -86,7 +86,7 @@ describe("bug #1793: the built-in web watcher can be turned on", () => {
     });
     const message = inspectReportMessage({ raw: mail.raw });
     const [send] = gmailSends(steps);
-    expect(message.ok && message.boundary).toEqual(send?.report_delivery);
+    expect(message).toMatchObject({ ok: true, boundary: send?.report_delivery ?? "none" });
   });
 });
 

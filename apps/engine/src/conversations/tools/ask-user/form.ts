@@ -6,6 +6,7 @@ import {
   validateCredentialFormFields,
 } from "../../persistence/credential-form-contract.ts";
 import type { ConversationTool, ToolResult } from "../index.ts";
+import { destinationsBlockingPreview } from "../preview-destinations.ts";
 import { commitIntentSchema } from "./commit-intent.ts";
 import { pauseForUserInput } from "./common.ts";
 import { destinationQuestionBeforePreview } from "./destination-first.ts";
@@ -183,6 +184,7 @@ export const askUserFormTool: ConversationTool = {
       input: args,
       userMessage: ctx.recentUserMessage,
       previewed: hasCurrentWorkflowPreview(ctx.getDraft()),
+      previewBlocked: destinationsBlockingPreview(ctx.getDraft().workflow, null).length > 0,
     });
     if (askedTooEarly) return askedTooEarly;
     const hasSensitiveField = args.fields.some(
