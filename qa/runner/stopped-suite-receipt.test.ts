@@ -251,7 +251,7 @@ test("bug #1799: the managed launcher records an uncaught journey error with its
     const harness = join(dir, "qa", "journey.mjs");
     writeFileSync(
       harness,
-      "const open = async () => { throw new Error('Timeout wf_live_abc-123'); };\nawait open('Overview');\n",
+      "const open = async () => { throw new Error('Timeout wf_live_abc-123'); };\nawait open('Overview').catch(error => {\n  // Playwright names files without a URL scheme.\n  error.stack = error.stack.replaceAll('file://', '');\n  throw error;\n});\n",
     );
     const stop = join(dir, "journey-stop.json");
     const run = spawnSync("node", [harness], {

@@ -407,6 +407,8 @@ try {
     const chosen=row.handoff.at(-1);
     if(chosen.sourceConversation) {
       assert.equal(chosen.prompt,'');
+      // The scripted model repeats this marker; the run results keep their own.
+      writeFileSync('conversion-variant','QA_HANDOFF_'+chosen.label);
       await test(owner,'chat-composer-input').fill('Build a workflow that carries out the same steps as this run.');
     }
     await test(owner,'chat-composer-submit').click();
@@ -415,7 +417,7 @@ try {
     for(let i=0;i<45;i++) {
       const transcript=(await api('/v1/conversations/'+chatId,planner.key)).data;
       row.sentMessages=transcript.messages.filter(m=>m.role==='user').flatMap(m=>m.parts??[]).filter(p=>p.type==='text').map(p=>p.text);
-      if(transcript.messages.some(m=>m.role==='assistant'&&m.parts?.some(p=>p.text?.includes('before I draft')))) break;
+      if(transcript.messages.some(m=>m.role==='assistant'&&m.parts?.some(p=>/before I draft|QA_HANDOFF_/.test(p.text??'')))) break;
       await new Promise(resolve=>setTimeout(resolve,500));
     }
     row.writesAfterSend=[...writes];

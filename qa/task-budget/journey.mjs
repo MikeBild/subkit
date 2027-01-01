@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {openTaskControls} from '../lib/cockpit-screens.mjs';
+import {localAgentProvider} from '../lib/create-agent-from-chat.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const base = new URL(process.env.QA_BASE);
@@ -20,7 +21,7 @@ async function api(path, key, method = 'GET', body, expected = 200) {
 }
 const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
   token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'qa-bootstrap@example.test',
-  tenant_name: 'Synthetic task QA', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'qa-offline',
+  tenant_name: 'Synthetic task QA', ...localAgentProvider(process.env.QA_OPENAI_URL),
 })).data;
 async function account(name, role) {
   const user = (await api('/v1/identity/users', boot.api_key, 'POST', {

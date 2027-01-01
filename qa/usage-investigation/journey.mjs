@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {localAgentProvider} from '../lib/create-agent-from-chat.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const base = new URL(process.env.QA_BASE);
@@ -17,7 +18,7 @@ async function api(path, key, method = 'GET', body, expected = 200) {
 }
 const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
   token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'finance-bootstrap@example.test',
-  tenant_name: 'Synthetic finance investigation', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'gpt-4.1-mini',
+  tenant_name: 'Synthetic finance investigation', ...localAgentProvider(process.env.QA_OPENAI_URL), llm_model: 'gpt-4.1-mini',
 })).data;
 import {execFileSync} from 'node:child_process';
 import { PIN } from '../release-pin.mjs';

@@ -344,7 +344,9 @@ async function directControls(tenant) {
     const started = performance.now();
     try {
       await page.goto(base + '/cockpit/chat/new');
-      await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation using Owned merchant datastore. Reference ' + marker);
+      // The chat offers a saved workflow for the turn that names it.
+      await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation ' +
+        (workflow ? workflow.draftSlug + ' ' : '') + 'using Owned merchant datastore. Reference ' + marker);
       await page.getByTestId('chat-composer-submit').click();
       const allow = page.getByRole('button', { name: workflow ? 'Run once' : 'Allow once', exact: true }).first();
       await allow.waitFor({ timeout: 14000 });

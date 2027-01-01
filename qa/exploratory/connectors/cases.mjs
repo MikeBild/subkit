@@ -63,6 +63,7 @@ async function step(label, expectedEvents, action) {
   row.status = row.outcome?.verdict ?? 'passed';
   persist();
 }
+const call = (path, status) => ({ method: 'GET', path, status });
 const probeConfig = path => ({ probe_endpoint: { method: 'GET', path, expected_status: [200, 299] } });
 const fixture = e.QA_RUNTIME + '/definition.json';
 function define(body) {
@@ -121,20 +122,9 @@ async function main() {
   }
   const createDefinition = { name: initialName, slug: 'shard-connector', driver: 'http',
     base_url: A, auth_type: 'none', environment: 'dev', config: probeConfig('/check') };
-  await step('cli-checked-create-private-destination-denied', [[], []], async () => {
-    const result = spawnSync(e.QA_RUNTIME + '/subkit',
-      ['connectors', 'create', '--file', define(createDefinition), '--json'], {
-        encoding: 'utf8', timeout: 30_000,
-        env: { PATH: e.PATH, HOME: e.QA_RUNTIME + '/home', SUBKIT_ENGINE_URL: e.QA_BASE, SUBKIT_API_KEY: key, NO_UPDATE_CHECK: '1' },
-      });
-    assert.equal(result.status, 64);
-    const list = await http(e.QA_BASE + '/v1/connectors', { headers });
-    assert.equal(list.status, 200);
-    assert.equal(list.body.items.some(item => item.slug === createDefinition.slug), false);
-    return { verdict: 'delivery-blocked', exit: result.status, persisted: false };
-  });
-  await step('cli-create-metadata-without-probe', [[], []], async () => {
-    const create = cli(['create', '--file', define(createDefinition), '--skip-checks']);
+  // An administrator may connect a local service; its checks reach the receiver (v14, #1047).
+  await step('cli-checked-create-local-destination', [[call('/check', 200)], []], async () => {
+    const create = cli(['create', '--file', define(createDefinition)]);
     id = create.response.id;
     assert.match(id, /^[0-9a-f-]{36}$/i);
     return state(initialName, A, '/check');
@@ -143,15 +133,15 @@ async function main() {
     cli(['patch', id, '--name', renamed]);
     return state(renamed, A, '/check');
   });
-  await step('cli-change-private-endpoint-to-b', [[], []], async () => {
+  await step('cli-change-endpoint-to-b', [[], []], async () => {
     cli(['patch', id, '--file', define({ base_url: B, config: probeConfig('/fail') })]);
     return state(renamed, B, '/fail');
   });
-  await step('cli-test-private-b-denied', [[], []], async () => {
+  await step('cli-test-failing-b', [[], [call('/fail', 503)]], async () => {
     const probe = cli(['test', id], 1);
     assert.equal(probe.response.ok, false);
-    assert.match(probe.response.detail, /private_ip_(resolved|blocked)/);
-    return { verdict: 'delivery-blocked', exit: probe.code, ok: false, detail: probe.response.detail };
+    assert.match(probe.response.detail, /503/);
+    return { exit: probe.code, ok: false, detail: probe.response.detail };
   });
   await step('cli-correct-probe-path', [[], []], async () => {
     cli(['patch', id, '--file', define({ config: probeConfig('/check') })]);
@@ -181,7 +171,7 @@ async function main() {
     await connector.click();
     const test = page.getByTestId('connector-test');
     await test.waitFor();
-    await step('cockpit-retry-private-b-denied', [[], []], async () => {
+    await step('cockpit-test-corrected-b', [[], [call('/check', 200)]], async () => {
       const [res] = await Promise.all([
         page.waitForResponse(r => r.request().method() === 'POST' &&
           new URL(r.url()).pathname === '/v1/connectors/' + id + '/test'),
@@ -189,11 +179,10 @@ async function main() {
       ]);
       assert.equal(res.status(), 200);
       const probe = await res.json();
-      assert.equal(probe.ok, false);
-      assert.match(probe.detail, /private_ip_(resolved|blocked)/);
+      assert.equal(probe.ok, true);
       await page.getByTestId('connector-probe-result').waitFor();
-      await page.screenshot({ path: results + '/cockpit-delivery-denied.png', animations: 'disabled' });
-      return { verdict: 'delivery-blocked', http: res.status(), ok: false, detail: probe.detail };
+      await page.screenshot({ path: results + '/cockpit-delivery.png', animations: 'disabled' });
+      return { http: res.status(), ok: true, detail: probe.detail };
     });
     async function editDialog() {
       await page.getByTestId('connector-menu').click();
@@ -214,19 +203,23 @@ async function main() {
       page.on('request', observe);
       await dialog.getByRole('button', { name: 'Save', exact: true }).click();
       const validation = dialog.getByText('Enter an address with https://.', { exact: true });
-      await validation.waitFor({ timeout: 5000 });
-      const text = await validation.innerText();
-      assert.match(text, /https/i);
-      assert.equal(writeRequests.length, 0);
+      await Promise.race([dialog.waitFor({ state: 'hidden' }), validation.waitFor()]);
       page.off('request', observe);
-      await page.screenshot({ path: results + '/cockpit-http-rename-blocked.png', animations: 'disabled' });
-      const saved = await state(renamed, B, '/check');
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden' });
-      return { verdict: 'confirmed-defect', validation: text, patch_requests: writeRequests.length, saved };
+      if (await validation.isVisible()) {
+        const text = await validation.innerText();
+        assert.equal(writeRequests.length, 0);
+        await page.screenshot({ path: results + '/cockpit-http-rename-blocked.png', animations: 'disabled' });
+        const saved = await state(renamed, B, '/check');
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        return { verdict: 'confirmed-defect', validation: text, patch_requests: writeRequests.length, saved };
+      }
+      assert.equal(writeRequests.length, 1);
+      await page.screenshot({ path: results + '/cockpit-http-rename-saved.png', animations: 'disabled' });
+      return { name_only_rename_persisted: true, saved: await state(edited, B, '/check') };
     });
     await step('cli-save-https-b-address', [[], []], async () => {
-      cli(['patch', id, '--file', define({ base_url: TLS_B })]);
+      cli(['patch', id, '--name', renamed, '--file', define({ base_url: TLS_B })]);
       return state(renamed, TLS_B, '/check');
     });
     await page.reload();

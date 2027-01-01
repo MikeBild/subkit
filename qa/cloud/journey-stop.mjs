@@ -15,7 +15,7 @@ function lineOf(path, number) {
 if (file && /[\\/]qa[\\/].*\.m?js$/.test(process.argv[1] ?? ''))
   process.on('uncaughtExceptionMonitor', error => {
     if (existsSync(file)) return;
-    const frames = [...String(error?.stack).matchAll(/file:\/\/(\/[^\s):]*\/qa\/[^\s):]+):(\d+)/g)]
+    const frames = [...String(error?.stack).matchAll(/(?:file:\/\/)?(\/[^\s():]*\/qa\/[^\s():]+):(\d+)/g)]
       .map(([, path, line]) => ({ path: decodeURIComponent(path), line: Number(line) }));
     // The outermost frame is the step of the journey; the inner ones are its helpers.
     const step = frames.at(-1);
