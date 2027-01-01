@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { NAVIGATION } from "../../apps/cockpit/src/app/navigation.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -69,9 +68,14 @@ function screenIds(): (id: string) => boolean {
     ];
   });
   // The places in Settings keep a navigation ID that no rail or header shows.
-  const navigation = new Set(
-    NAVIGATION.filter((item) => item.place !== "settings").map((item) => item.testId),
-  );
+  const places = [
+    ...readFileSync(join(ROOT, "apps/cockpit/src/app/navigation.ts"), "utf8").matchAll(
+      /place: "(\w+)",\s*testId: "([\w-]+)"/g,
+    ),
+  ];
+  if (!places.length)
+    throw new Error("navigation.ts names no places; adapt this test to its shape");
+  const navigation = new Set(places.flatMap(([, place, id]) => (place === "settings" ? [] : [id])));
   const known = (id: string, depth = 0): boolean =>
     id.startsWith("nav-") && !navigation.has(id.replace(/-count$/, ""))
       ? false
