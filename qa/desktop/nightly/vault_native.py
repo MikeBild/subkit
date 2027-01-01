@@ -184,7 +184,7 @@ def paired_session(work, runtime, plan):
                 if not (failed.timed_out and hosted_mac()):
                     raise
                 print(f"{failed}; trying once more", flush=True)
-                fresh_authorization("(authd|security|SecurityAgent)")
+                fresh_authorization("(authd|security)")
                 mkcert(action)
         with undone(lambda: trust("-uninstall")), ExitStack() as stack:
             trust("-install")
@@ -353,11 +353,22 @@ PAYMENT_CASES = ("binding", "pay-expiry", "pay-drop", "pay-injection", "pay-fram
 EXPIRY_MARGIN_S = 30
 
 
+def script_stop(record, calls):
+    """Which scripted step could not run, and the error code of the tool result before it."""
+    result = (calls[-1].get("result") if calls else None) or {}
+    code = result.get("error_code") if isinstance(result, dict) else None
+    code = code if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,60}", code) else None
+    before = f" after {calls[-1]['tool']} ({code or 'no error code'})" if calls else ""
+    return f"scripted model stopped: {record['stop']} for {record.get('wanted')}{before}"
+
+
 def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
     while time.time() < deadline:
-        records = session.collect(plan, polling=True)["records"]
-        if any(r.get("stop") for r in records):
-            raise RuntimeError("scripted model stopped before the requested tool or page control was available")
+        collected = session.collect(plan, polling=True)
+        records = collected["records"]
+        stopped = next((r for r in records if r.get("stop")), None)
+        if stopped:
+            raise RuntimeError(script_stop(stopped, collected["calls"]))
         detail = reader.get("/v1/conversations/" + chat)
         if detail["conversation"]["id"] != chat:
             raise RuntimeError("different conversation in turn readback")

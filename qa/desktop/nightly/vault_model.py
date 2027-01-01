@@ -336,7 +336,8 @@ def serve(record: Path, plans: dict, host: str = "127.0.0.1", port: int = 0) -> 
             with lock, record.open("a") as stream:
                 stream.write(json.dumps({"at": time.time(), "plan": name,
                                          "action": action.get("name") if action else None,
-                                         "stop": action.get("stop") if action else None, "body": body}) + "\n")
+                                         "stop": action.get("stop") if action else None,
+                                         "wanted": action.get("tool") if action else None, "body": body}) + "\n")
             answer = completion(body, action)
             if not body.get("stream"):
                 return self.reply(200, answer)

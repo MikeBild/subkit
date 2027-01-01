@@ -291,7 +291,7 @@ class CertificateSetupTest(unittest.TestCase):
     def test_one_hanging_trust_change_is_tried_again_only_on_the_hosted_mac(self):
         hanging = {"-uninstall": subprocess.TimeoutExpired("mkcert", 40)}
         self.session(hanging, once=True)
-        self.assertEqual(self.steps[-4:], ["authd", "-uninstall", "(authd|security|SecurityAgent)", "-uninstall"])
+        self.assertEqual(self.steps[-4:], ["authd", "-uninstall", "(authd|security)", "-uninstall"])
         self.assertIn("mkcert -uninstall timed out after 40 s", self.log)
         with self.assertRaises(vault_native.CertificateSetupError):
             self.session(hanging, environment=self.LOCAL, once=True)
@@ -303,6 +303,18 @@ class CertificateSetupTest(unittest.TestCase):
             self.session(failures, body=ValueError("journey"))
         with self.assertRaisesRegex(vault_native.CertificateSetupError, "mkcert -uninstall exited 1: not found"):
             self.session(failures)
+
+
+class ScriptStopTest(unittest.TestCase):
+    def test_a_stop_names_the_step_and_only_a_plain_error_code(self):
+        record = {"stop": "ref_not_found", "wanted": "browser_sign_in"}
+        self.assertEqual(vault_native.script_stop(record, []),
+                         "scripted model stopped: ref_not_found for browser_sign_in")
+        call = {"tool": "browser_open", "result": {"ok": False, "error_code": "site_insecure"}}
+        self.assertEqual(vault_native.script_stop(record, [call]),
+                         "scripted model stopped: ref_not_found for browser_sign_in after browser_open (site_insecure)")
+        call["result"] = {"error_code": "secret value 123"}
+        self.assertNotIn("secret", vault_native.script_stop(record, [call]))
 
 
 class HarnessHashTest(unittest.TestCase):
