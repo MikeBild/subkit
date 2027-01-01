@@ -108,7 +108,6 @@ if (wide !== null)
     `WIDE ${wide} affected test file(s): running the ${selection.tests.length} direct one(s) and the tests every change needs, the nightly full suite covers the rest`,
   );
 
-// Unlike the graph, this read throws: a file that cannot be read must not drop out of the selection.
 const readWhole = (rel: string) => readFileSync(path.join(REPO, rel), "utf8");
 const required = requiredTests({
   changed,

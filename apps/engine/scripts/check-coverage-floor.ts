@@ -521,7 +521,6 @@ if ("errors" in parsed) {
 }
 const { floors } = parsed;
 const cliArgs = process.argv.slice(2);
-// The floor of a subsystem needs its whole test suite; this mode checks only files with their own floor.
 const fileFloorsOnly = cliArgs[0] === "--changed-file-floors";
 const changedFiles = fileFloorsOnly || cliArgs[0] === "--changed-files";
 if (changedFiles) cliArgs.shift();

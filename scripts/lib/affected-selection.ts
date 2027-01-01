@@ -1,7 +1,6 @@
 import path from "node:path/posix";
 import { referencesSource } from "../../apps/engine/scripts/audit/import-graph.ts";
 
-// These two consumers must agree on the same delivery schedule.
 export const DELIVERY_TESTS: readonly string[] = [
   "apps/engine/src/http/routes/cockpit-events.test.ts",
   "apps/engine/src/notifications/cockpit-push-attention.test.ts",
@@ -29,8 +28,6 @@ function parseJson(text: string): unknown {
   }
 }
 
-// The names a manifest records next to a SHA-256: the string values of the same object,
-// the key of the hash and the key of the object that holds it.
 function pinnedNames(value: unknown, key: string | null, out: Set<string>): void {
   if (Array.isArray(value)) {
     for (const item of value) pinnedNames(item, null, out);
@@ -62,7 +59,6 @@ export function manifestsPinning(
     .map((manifest) => manifest.path);
 }
 
-/** The tests a change needs although no import leads from them to a changed file. */
 export function requiredTests(input: {
   changed: readonly string[];
   testFiles: readonly string[];

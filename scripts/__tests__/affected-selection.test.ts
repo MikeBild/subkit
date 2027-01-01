@@ -36,8 +36,6 @@ const gitEnv = {
   GIT_COMMITTER_EMAIL: "test@example.invalid",
 };
 
-// Commits that change exactly these paths, kept outside the repository's own object store,
-// so the script sees a real range in shallow clones too.
 function rangeChanging(paths: readonly string[]): string {
   const env = { ...gitEnv, GIT_INDEX_FILE: join(work, `index-${Bun.randomUUIDv7()}`) };
   const git = (args: string[], input?: string) =>
