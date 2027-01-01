@@ -1,10 +1,10 @@
+import { mentionsConnectorTools } from "@shared/i18n/connector-tools-question.ts";
 import {
   keepsWorkflowOff,
   LIVE_ONLY_RUN_NEGATION,
   mentionsPreview,
 } from "@shared/i18n/keep-off-phrases.ts";
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
-import { mentionsConnectorTools } from "./connector-tools-question.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
   matchesWorkflowAuthoringPattern,

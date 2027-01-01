@@ -1,5 +1,5 @@
 import { ON_DEMAND_SCHEDULE } from "@shared/i18n/authoring-patterns.ts";
-import { asksForConnectorTools } from "./connector-tools-question.ts";
+import { asksForConnectorTools } from "@shared/i18n/connector-tools-question.ts";
 import { detectAgentAuthoringIntent, detectAuthoringIntent } from "./loop/authoring-intent.ts";
 import type { DraftDocument } from "./types.ts";
 

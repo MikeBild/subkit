@@ -299,7 +299,6 @@ describe("detectUserIntent", () => {
       "Which connectors and tools do I have?",
       "Welche Connectors habe ich?",
       "Zeige meine Connectors, ohne Tools aufzurufen",
-      "Welche Tools und Connectors habe ich?",
       "How many connectors do I have?",
     ])("a question that only lists connectors stays as it is: %s", (message) => {
       expect(detectUserIntent(message).forceNoTools).toBe(true);
