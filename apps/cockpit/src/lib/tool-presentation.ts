@@ -149,6 +149,10 @@ const BACKGROUND_TOOLS: Record<string, BackgroundWords> = {
     active: "tool.background.fetchConnectorDocs.active",
     past: "tool.background.fetchConnectorDocs.past",
   },
+  inspect_mcp_connector: {
+    active: "tool.background.inspectMcpConnector.active",
+    past: "tool.background.inspectMcpConnector.past",
+  },
   suggest_connector_templates: {
     active: "tool.background.suggestConnectorTemplates.active",
     past: "tool.background.suggestConnectorTemplates.past",
