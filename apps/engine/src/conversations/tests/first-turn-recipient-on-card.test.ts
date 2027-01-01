@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { conversations } from "../../db/schema/index.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
+import { FORM_FIELD_TYPES } from "../tools/ask-user/form.ts";
 import type { TurnEvent } from "../types.ts";
 import {
   appendMessageWithTurn,
@@ -133,6 +134,10 @@ test("a mail workflow without a recipient builds, previews with the write held a
   const preview = dryRunData(outcome.result.events);
   expect(preview.missing_destinations).toEqual([{ step_id: "send", input: "recipient" }]);
   expect((preview.preview_evidence as { held_steps?: string[] }).held_steps).toEqual(["send"]);
+  const [, fieldType] = /\(type (\w+) for a mail address\)/.exec(
+    String(preview.missing_destination_guidance),
+  ) ?? [null, null];
+  expect(FORM_FIELD_TYPES as readonly (string | null)[]).toContain(fieldType ?? null);
   const card = calls.findLast((entry) => entry.tool === "ask_user_form");
   expect(calls.indexOf(card ?? calls[0]!)).toBeGreaterThan(
     calls.findIndex((entry) => entry.tool === "dry_run_workflow"),

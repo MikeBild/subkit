@@ -31,6 +31,13 @@ describe("workflow-step-kinds skill", () => {
     expect(text).toContain("commit_after");
   });
 
+  test("bug #1793: teaches the declared delivery and the question for a missing recipient", () => {
+    const watcher = text.split("\n").find((line) => line.startsWith("- Web watcher → email"));
+    expect(watcher).toContain("`report_delivery`");
+    expect(watcher).toMatch(/same literal recipient and sender/);
+    expect(watcher).toMatch(/names no recipient[^.]*ask for it once[^.]*before the preview/);
+  });
+
   test("names a missing web search capability instead of falling back", () => {
     expect(text).toMatch(/no OpenAI or Anthropic AI connection/);
     expect(text).toMatch(/offer to connect/);
