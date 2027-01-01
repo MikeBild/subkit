@@ -187,8 +187,12 @@ YAML
       sleep 1
     done
     curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
+    local expected_version
+    expected_version=$(python3 qa/lib/subject_version.py)
+    # A health version equal to a non-empty one is not empty either.
+    : "${expected_version:?the subject names no engine version}"
     curl --noproxy '*' -fsS "$QA_BASE/health" |
-      jq -e --arg version "$(python3 qa/lib/subject_version.py)" 'select(.version==$version)|{version}' > "$output/health-$label.json"
+      jq -e --arg version "$expected_version" 'select(.version==$version)|{version}' > "$output/health-$label.json"
     return
   fi
   if [[ -n "$s3_port" ]]; then

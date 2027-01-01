@@ -54,9 +54,9 @@ trap cleanup EXIT
 bash qa/release.sh docker-compose.yml
 bash qa/release.sh subkit-linux-x64
 chmod 700 "$run_dir/subkit-linux-x64"
-[[ $("$run_dir/subkit-linux-x64" --version) == "$(jq -er .version <<< "$QA_RELEASE")" ]]
-cp "$src/"{light.jpg,dark.jpg} "$run_dir/evidence/"
 version=$(jq -er .version <<< "$QA_RELEASE")
+[[ $("$run_dir/subkit-linux-x64" --version) == "$version" ]]
+cp "$src/"{light.jpg,dark.jpg} "$run_dir/evidence/"
 engine="$run_dir/engine_linux_x64"
 curl -fsSL --retry 3 "https://github.com/MikeBild/subkit/releases/download/$QA_RELEASE_TAG/engine_linux_x64" -o "$engine"
 digest=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' <<< "$QA_RELEASE")

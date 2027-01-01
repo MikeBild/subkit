@@ -40,7 +40,8 @@ fi
 export QA_RELEASE_CLI="$QA_RUNTIME/subkit-linux-x64" QA_CLI_HOME="$QA_RUNTIME/cli-home"
 chmod +x "$QA_RELEASE_CLI"
 mkdir -p "$QA_CLI_HOME"
-test "$("$QA_RELEASE_CLI" --version)" = "$(jq -er .version <<< "$QA_RELEASE")"
+version=$(jq -er .version <<< "$QA_RELEASE")
+test "$("$QA_RELEASE_CLI" --version)" = "$version"
 product_commit=$(jq -r .product_commit "$QA_RUNTIME/release.json")
 gh api "repos/MikeBild/subkit/contents/apps/engine/src/connectors/templates.json?ref=$product_commit" \
   -H 'Accept: application/vnd.github.raw+json' > "$QA_RUNTIME/templates.json"
