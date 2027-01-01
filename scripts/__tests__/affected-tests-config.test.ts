@@ -42,3 +42,30 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
     expect(read("scripts/lib/affected-test-run.ts")).toContain("testInvocation(file)");
   });
 });
+
+describe("bug #1787: the factory compares changed files with their own coverage floor", () => {
+  const setup = JSON.parse(read(".factory/setup.json")) as { checks: Record<string, string> };
+  const coverage = (git: string) =>
+    Bun.spawnSync(["sh", "-c", `bun() { echo "bun $*"; }\n${git}\n${setup.checks.coverage}`]);
+  const diff = (body: string) => `git() { if [ "$1" = diff ]; then ${body}; fi; }`;
+
+  test("the changed sources go to the floor check of single files", () => {
+    const result = coverage(diff("echo apps/one.ts; echo packages/two.ts"));
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString().trim()).toBe(
+      "bun apps/engine/scripts/check-coverage-floor.ts --changed-file-floors apps/one.ts packages/two.ts",
+    );
+  });
+
+  test("no changed source passes and a failed diff fails", () => {
+    const none = coverage(diff(":"));
+    expect([none.exitCode, none.stdout.toString()]).toEqual([0, ""]);
+    expect(coverage(diff("echo apps/one.ts; return 128")).exitCode).toBe(128);
+  });
+
+  test("the affected check installs the desktop dependencies its scan tests need", () => {
+    expect(setup.checks.affected).toContain(
+      "(cd apps/desktop && bun install --frozen-lockfile) && ",
+    );
+  });
+});
