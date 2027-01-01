@@ -48,6 +48,7 @@ const ALWAYS_VISIBLE: ReadonlySet<string> = new Set([
 const RELEVANT_READS: ReadonlySet<string> = new Set([
   "call_connector",
   "get_connector",
+  "get_engine_status",
   "get_execution",
   "get_workflow",
   "inspect_execution_step",
