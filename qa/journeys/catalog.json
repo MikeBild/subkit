@@ -7253,6 +7253,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-ui29-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui29/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-maintenance-stop-finishes-gracefully-and-reopens-result",
+        "operator-persist-upload-in-configured-filesystem-root",
+        "operator-recover-startup-from-missing-storage-parent",
+        "operator-refuse-activation-of-superseded-runtime-candidate"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14498-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10433,13 +10452,14 @@
       "readback": "{\"stop\": {\"exit\": 0, \"operatorForced\": false, \"elapsedSeconds\": 1}, \"stopEvents\": [{\"action\": \"shutdown.begin\", \"at\": \"2026-11-26T18:51:27.453Z\"}, {\"action\": \"shutdown.complete\", \"at\": \"2026-11-26T18:51:27.501Z\"}], \"ready\": 200, \"sameBytes\": true}",
       "channel": "Launcher process and signed CLI",
       "source": {
-        "path": "qa/exploratory/operator-maintenance/journey.mjs",
-        "line": 189
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 57
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "SIGTERM gives a normal shutdown exit and the original uploaded file can be reopened after the next healthy start."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-persist-upload-in-configured-filesystem-root",
@@ -10452,13 +10472,14 @@
       "readback": "{\"metadataStatus\": 200, \"sameId\": true, \"baselineHash\": \"d21bbb91036beae6fc45df89d39bdf1b4844d2dd3cf747f7969551759fbc8dd2\", \"reopenedHash\": \"d21bbb91036beae6fc45df89d39bdf1b4844d2dd3cf747f7969551759fbc8dd2\", \"diskMatches\": 1, \"newEngineProcess\": true}",
       "channel": "Signed CLI, public HTTP and filesystem readback",
       "source": {
-        "path": "qa/exploratory/operator-runtime/journey.mjs",
-        "line": 194
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 66
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The file identity and bytes survive the restart and its original content is under the configured root."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-recover-startup-from-missing-storage-parent",
@@ -10471,13 +10492,14 @@
       "readback": "{\"invalidExit\": 3, \"refused\": [{\"code\": \"object_store_unreachable\", \"missingParent\": true, \"remediation\": true}], \"ready\": 200, \"sameBytes\": true}",
       "channel": "Launcher process, HTTP and signed CLI",
       "source": {
-        "path": "qa/exploratory/operator-maintenance/journey.mjs",
-        "line": 193
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 76
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A missing filesystem parent prevents startup with a useful remedy. Correct configuration restores readiness and the same existing file."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-refuse-activation-of-superseded-runtime-candidate",
@@ -10490,13 +10512,14 @@
       "readback": "{\"old\": 4, \"newest\": 5, \"staleActivation\": {\"status\": 409, \"code\": \"revision_conflict\"}, \"afterStale\": 3, \"baseline\": 3, \"newestActivation\": {\"status\": 200, \"saved\": 5, \"active\": 5, \"activation\": \"active\"}, \"active\": 5, \"effective\": \"trace\"}",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-config-conflicts/journey.mjs",
-        "line": 220
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 91
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Activating the superseded revision returns HTTP 409 with no change to the active revision. The latest revision can still be activated."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-reject-invalid-runtime-batch-without-partial-write",
