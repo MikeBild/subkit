@@ -301,7 +301,8 @@ export class EngineClient {
   };
 
   knowledgeSources = {
-    list: () => knowledgeSvc.listKnowledgeSources({ tenant_id: this.tenant_id }, this.db),
+    list: (filter: { q?: string } = {}) =>
+      knowledgeSvc.listKnowledgeSources({ ...filter, tenant_id: this.tenant_id }, this.db),
     get: (id: string) => knowledgeSvc.getKnowledgeSource(this.tenant_id, id, this.db),
     delete: (id: string) =>
       knowledgeSvc.deleteKnowledgeSource(

@@ -81,6 +81,10 @@ function sourceMetadata(args: SourceMetadataFlags): Omit<KnowledgeSourceMetadata
 const listCommand = defineCommand({
   meta: { name: "list", description: "List knowledge sources" },
   args: {
+    search: {
+      type: "string",
+      description: "Only sources whose name, slug, description, category or address contains this",
+    },
     limit: { type: "string", description: "Max rows", default: "20" },
     json: { type: "boolean", description: "JSON output", default: false },
   },
@@ -89,7 +93,10 @@ const listCommand = defineCommand({
     const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
     return withCommandErrors(
       async () => {
-        const { items } = await client.listKnowledgeSources({ limit: Number(args.limit) });
+        const { items } = await client.listKnowledgeSources({
+          limit: Number(args.limit),
+          ...(args.search ? { q: String(args.search) } : {}),
+        });
         if (args.json) {
           printJson(items);
           return;
