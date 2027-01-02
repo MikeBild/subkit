@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {observeBrowserStartup} from '../lib/browser-readiness.mjs';
 import {recordJson} from '../lib/page-responses.mjs';
+import {sourceRequest} from './knowledge-pagination-requests.mjs';
 
 const runtime = process.env.QA_RUNTIME;
 const base = new URL(readFileSync(join(runtime, 'origin'), 'utf8').trim());
@@ -83,12 +84,7 @@ async function observe(page) {
   const after = await controls(page);
   const requests = [];
   for (const {response, body} of responses) {
-    assert.equal(response.status(), 200);
-    const data = await body;
-    assert.equal(data.total, count);
-    const q = new URL(response.url()).searchParams;
-    requests.push({offset:Number(q.get('offset')), limit:Number(q.get('limit')), total:data.total,
-      items:data.items.length, status:response.status(), search_terms:['q','query','search'].filter(k => q.has(k))});
+    requests.push(sourceRequest({url:response.url(), status:response.status(), data:await body}, count));
   }
   assert.ok(requests.length);
   assert.equal(errors, 0);

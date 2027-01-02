@@ -24,3 +24,25 @@ for a,b in [(hit,hit),(hit,partial),(partial,partial),(silent,silent),(hit,missi
       .split("\n"),
   ).toEqual(["passed", "inconclusive", "failed", "failed", "inconclusive"]);
 });
+
+test("bug #1799: a search of the source list reports its own matches, not every source", async () => {
+  const { sourceRequest } = await import(
+    new URL("../exploratory/knowledge-pagination-requests.mjs", import.meta.url).href
+  );
+  const answer = (query: string, total: number, items: number) => ({
+    url: `http://127.0.0.1/v1/knowledge-sources?limit=100&offset=0${query}`,
+    status: 200,
+    data: { total, items: Array(items).fill({}) },
+  });
+  expect(sourceRequest(answer("&q=BoundarySource2001", 1, 1), 2001)).toMatchObject({
+    total: 1,
+    items: 1,
+    search_terms: ["q"],
+  });
+  expect(sourceRequest(answer("", 2001, 100), 2001)).toMatchObject({
+    total: 2001,
+    search_terms: [],
+  });
+  expect(() => sourceRequest(answer("", 2000, 100), 2001)).toThrow();
+  expect(() => sourceRequest(answer("&q=BoundarySource2001", 2002, 100), 2001)).toThrow();
+});
