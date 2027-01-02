@@ -1,20 +1,27 @@
 // Ways through today's Cockpit that several journey suites share.
 const visible = (page, id) => page.getByTestId(id).filter({ visible: true }).first();
 
+// One button sends a message and, while an answer is running, stops the chat. The Engine saves an answer
+// before the chat has finished it, so a saved answer does not mean that the button sends again
+// (apps/cockpit/src/features/chat/ui/composer.tsx).
+const answered = page =>
+  page.getByTestId('chat-composer-submit').and(page.getByRole('button', { name: 'Stop', exact: true }))
+    .waitFor({ state: 'hidden' });
+
 // Skills, Connectors, Files and Usage live in Settings since the rail holds only the daily places
 // (apps/cockpit/src/features/settings/model/settings-nav.ts).
 export async function openSettingsPlace(page, id) {
   // Up to v14.21.0 a chat writes its own address when its answer is complete, which undoes a way taken
   // before that.
-  await page.getByTestId('chat-composer-submit').and(page.getByRole('button', { name: 'Stop', exact: true }))
-    .waitFor({ state: 'hidden' });
+  await answered(page);
   await visible(page, 'nav-settings').click();
   await visible(page, 'settings-area-nav-' + id).click();
 }
 
-// Sends a message in the open chat.
+// Sends a message in the open chat once its last answer is complete.
 export async function sendMessage(page, text) {
   await page.getByTestId('chat-composer-input').fill(text);
+  await answered(page);
   await page.getByTestId('chat-composer-submit').click();
 }
 
