@@ -315,6 +315,7 @@ class AwaitBrowserTest(unittest.TestCase):
                 patch("vault_native.personal_browser.devices", side_effect=devices), \
                 patch("vault_native.time.sleep"), patch("vault_native.time.time", side_effect=lambda: next(clock)):
             vault_native.await_browser(ctx, 1000)
+            vault_native.await_websites(ctx, 1000)
 
     def test_the_chat_waits_for_a_reported_and_installed_browser_and_names_what_is_missing(self):
         self.wait(["browser"], ["browser/chrome-1"])
