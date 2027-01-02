@@ -2,7 +2,6 @@ import { IconTile } from "@ui/atoms/icon-tile";
 import { Bot, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type AiSetup, type AiSetupConnection, sameTarget } from "@/api/ai-setup";
-import { ApiError } from "@/api/client";
 import { absolute, settingsHref } from "@/app/links";
 import { Button, CollapsibleSection, ConfirmDialog, Switch } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
@@ -14,6 +13,7 @@ import {
   useReloadAiSetup,
   useRemoveAiConnection,
 } from "../hooks/use-ai-setup";
+import { connectionRemoveRefusal } from "../model/ai-connection-refusal";
 import { modelCheckFailure } from "../model/model-check";
 import { AiConnectionForm, type ConnectionForForm } from "./ai-connection-setup";
 import { ModelCheckNotice } from "./model-check-notice";
@@ -40,9 +40,9 @@ function ProviderCard({
   onReplace(): void;
 }) {
   const { t } = useI18n();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const remove = useRemoveAiConnection(connection.id, (caught) =>
-    setError(caught instanceof ApiError ? caught.message : t("aiSetup.model.saveFailed")),
+    setError(connectionRemoveRefusal(caught)),
   );
   return (
     <li
@@ -60,7 +60,7 @@ function ProviderCard({
         </span>
         {error ? (
           <span role="alert" className="wrap-anywhere text-xs text-destructive">
-            {error}
+            {t(error)}
           </span>
         ) : null}
       </span>
@@ -83,7 +83,7 @@ function ProviderCard({
               destructive
               pending={remove.isPending}
               onConfirm={async () => {
-                await remove.mutateAsync();
+                await remove.mutateAsync().catch(() => undefined);
               }}
               testId={`ai-setup-remove-${connection.id}`}
               trigger={
