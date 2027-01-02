@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode
 from uuid import UUID
 
 import local_connectors
+import personal_browser
 import vault_binding as vbind
 import vault_browser as vb
 import vault_model as vm
@@ -550,6 +551,16 @@ def observe_legs(legs, execute):
             assertions.append({"name": leg + " readback", "status": "harness_gap",
                                "reason": f"{leg} setup or readback unavailable ({type(error).__name__})"})
     return assertions
+
+
+def await_browser(ctx, deadline):
+    """The chat is offered browser steps only once the Mac installed its browser and reported it to the Engine."""
+    ready = personal_browser.await_device(ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "",
+                                          ctx.phase_starts[0], min(time.time() + 240, deadline - 120), ctx.profile)
+    if "browser" not in personal_browser.personal(ready.get("device")):
+        raise RuntimeError("the Mac did not report its browser to the Engine")
+    if not ready["installed_at_readback"]["chrome_dirs"]:
+        raise RuntimeError("the Mac did not finish installing its browser")
 
 
 def run_chat(ctx, deadline, capture_window=None):

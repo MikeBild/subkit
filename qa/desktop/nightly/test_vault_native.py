@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -301,6 +302,21 @@ class CertificateSetupTest(unittest.TestCase):
             self.session(failures, body=ValueError("journey"))
         with self.assertRaisesRegex(vault_native.CertificateSetupError, "mkcert -uninstall exited 1: not found"):
             self.session(failures)
+
+
+class AwaitBrowserTest(unittest.TestCase):
+    def wait(self, personal, chrome_dirs):
+        ready = {"device": {"capabilities": {"personal": personal}}, "installed_at_readback": {"chrome_dirs": chrome_dirs}}
+        ctx = SimpleNamespace(signin_origin="http://127.0.0.1:1", phase_starts=[0], profile=Path("profile"))
+        with patch("vault_native.personal_browser.await_device", return_value=ready):
+            vault_native.await_browser(ctx, 1000)
+
+    def test_the_chat_waits_for_a_reported_and_installed_browser_and_names_what_is_missing(self):
+        self.wait(["browser"], ["browser/chrome-1"])
+        with self.assertRaisesRegex(RuntimeError, "did not report its browser"):
+            self.wait(["files"], ["browser/chrome-1"])
+        with self.assertRaisesRegex(RuntimeError, "did not finish installing its browser"):
+            self.wait(["browser"], [])
 
 
 class ScriptStopTest(unittest.TestCase):

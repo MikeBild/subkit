@@ -1060,6 +1060,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
 
                             ctx.payment_notice = payment_notice
                             ctx.hand_back = hand_back
+                            vault_native.await_browser(ctx, deadline)
                             ctx.vault_rows = vault_native.run_chat(ctx, deadline, capture_live)
                         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
                             harness_error = f"vault chat: {error}" if type(error) is RuntimeError else (
