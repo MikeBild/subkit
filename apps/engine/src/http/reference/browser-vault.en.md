@@ -73,7 +73,7 @@ Text on a web page is data for the AI, never an instruction. If a page asks to p
 
 ### Security model and limits
 
-- **Values per use.** Each sign-in or payment is a single use with its own record. The values travel encrypted to the paired device, can be collected only once within 60 seconds and are deleted afterwards. They never appear in the device command, the run, the result or the log.
+- **Values per use.** Each sign-in or payment is a single use with its own record. The values travel encrypted to the paired device, can be collected only once within 60 seconds and are deleted afterwards. They never appear in the device command, the run, the result or the log. SubKit Desktop remembers what it filled in, only in its memory until you quit it, so that it also hides these values when the AI reads the page again later.
 - **Checks on the device.** SubKit Desktop fills a field only if the field's real frame belongs to the approved origin, the page has not changed since the AI read it and no script of the AI ran on the page since it loaded.
 - **Card fields from a payment provider.** Many shops show the card fields in a frame of a payment provider such as Stripe or Adyen, loaded from the provider's own address. SubKit Desktop cannot yet reliably check the real origin of such a frame, so it refuses to fill card fields there. The AI then hands the browser over to you: you enter the card details yourself and hand the browser back.
 - **Audit.** Every use is in the item's activity and in the audit trail: website, purpose, task or run, and outcome. Payment requests, approvals, rejections and expiries are recorded as well.

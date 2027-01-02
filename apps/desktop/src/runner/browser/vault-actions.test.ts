@@ -311,6 +311,58 @@ function payPage(): FakePage {
 
 const CARD = { number: PAN, exp_month: "7", exp_year: "2029", holder: "Mike Bild", cvv: "737" };
 
+describe("bug #1835: the page after a vault step", () => {
+  const SIGNED_IN = { username: "mike@example.com", password: LOGIN.password, totp_seed: SEED };
+
+  async function readAfter(
+    h: ReturnType<typeof harness>,
+    page: FakePage,
+    step: ReturnType<typeof command>,
+    left: string,
+  ) {
+    await snapshotFirst(h.adapter);
+    await h.adapter.execute(step, live());
+    page.after = `${left}\n${h.fills.map(({ text }) => `- textbox "Field" [ref=e1]: ${text}`).join("\n")}`;
+    const read = command("browser.snapshot", {});
+    return JSON.stringify(outputOf(await h.adapter.execute(read, live())));
+  }
+
+  test("a form that stays filled does not show the login to a later reading", async () => {
+    const page = fakePage(SIGN_IN_SNAPSHOT, "");
+    const h = harness(page, SIGNED_IN);
+    const text = await readAfter(
+      h,
+      page,
+      signIn(),
+      '- text "Check the details of mike@example.com"',
+    );
+    expect(h.fills).toHaveLength(3);
+    for (const fill of h.fills) expect(text).not.toContain(String(fill.text));
+    expect(text).toContain("Check the details of");
+  });
+
+  test("a declined payment does not show the card to a later reading", async () => {
+    const page = payPage();
+    const h = harness(page, CARD);
+    const text = await readAfter(
+      h,
+      page,
+      command("browser.pay", payArgs(page)),
+      '- text "Declined: 4111 1111 1111 1111, code 737"',
+    );
+    expect(text).toContain("Declined");
+    for (const shown of [PAN, "4111 1111", "737"]) expect(text).not.toContain(shown);
+  });
+
+  test("an answer that never came hides the values as well", async () => {
+    const page = fakePage(SIGN_IN_SNAPSHOT, "");
+    page.click = async () => ({ ok: false, code: "browser_timeout", error: "slow" });
+    const h = harness(page, SIGNED_IN);
+    const text = await readAfter(h, page, signIn(), "");
+    for (const fill of h.fills) expect(text).not.toContain(String(fill.text));
+  });
+});
+
 describe("browser.pay", () => {
   test("fills card fields in their approved frames and redacts the PAN even with spaces", async () => {
     const page = payPage();

@@ -515,6 +515,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
           origin: async () => (await readState()).state.origin,
           scripted: () => scripts.ran(partition),
           recorded: () => recorded.get(partition) ?? null,
+          hide: (value) => rememberValue(enteredIn(partition), value, true),
         },
         tickets,
         claimed,
