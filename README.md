@@ -494,6 +494,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Stop a workflow run, and pause or resume a task, from the chat or a connected AI client | 14.22.0 |
+| Let “Allow once” run a database, GraphQL, S3 or SFTP change exactly as you saw it | 14.22.0 |
+| Add a note right from the Inbox | 14.22.0 |
 | Switch between chats without losing text, files or a waiting message | 14.21.0 |
 | Get chat notifications that name the task, the reason and a link, and arrive later when a limit held them back | 14.21.0 |
 | Let a task wait out a short outage of the AI provider and continue on its own | 14.21.0 |

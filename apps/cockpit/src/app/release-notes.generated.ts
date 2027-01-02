@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "253537583ead49dd82ce022fd78ed04cd40cccec",
+  "source": "795c67ce544e2f16fbe11ee6ec6b40f09f14b131",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3096,22 +3096,29 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**SubKit says when a new sign-in cannot help.** When a provider has deleted or blocked the app a connector signs in with, the connector page, the list and your inbox say so and lead you straight to entering a new client ID and secret.",
         "**Short outages no longer end a sign-in.** A connector asks you to sign in again only when the provider really refuses it, not after a network problem or a brief outage at the provider."
       ]
+    },
+    {
+      "version": "v14.21.0",
+      "notes": [
+        "reliable tasks, chat drafts, notifications and approvals (#1792)"
+      ],
+      "highlights": [
+        "**Your draft stays in its chat.** Text, files and a waiting message now belong to one conversation. Switch to another chat and back, and everything is still there. A waiting message can no longer end up in a different chat.",
+        "**Tasks tell you the truth.** If a connector refuses access or fails, the run waits for your review instead of reporting success. A short outage of the AI provider pauses the run, and SubKit tries again later.",
+        "**Notifications you can read.** Slack, Google Chat and Telegram messages name the task or workflow, the reason and a link, in the language of your workspace. A message held back by a limit arrives later, unless the matter is already settled.",
+        "**Approvals say why they ask.** Cards for browser, app and connector steps show the actual reason. Finishing one action no longer lets the next message go out without a question.",
+        "**SubKit Desktop protects local data.** Damaged settings are kept as a copy, unreadable files are never overwritten, and a failed start can be tried again.",
+        "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
+        "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.21.0",
+    "version": null,
     "notes": [
-      "reliable tasks, chat drafts, notifications and approvals (#1792)"
+      "set the signing secret of a workflow's webhook in the Cockpit (#1779)"
     ],
-    "highlights": [
-      "**Your draft stays in its chat.** Text, files and a waiting message now belong to one conversation. Switch to another chat and back, and everything is still there. A waiting message can no longer end up in a different chat.",
-      "**Tasks tell you the truth.** If a connector refuses access or fails, the run waits for your review instead of reporting success. A short outage of the AI provider pauses the run, and SubKit tries again later.",
-      "**Notifications you can read.** Slack, Google Chat and Telegram messages name the task or workflow, the reason and a link, in the language of your workspace. A message held back by a limit arrives later, unless the matter is already settled.",
-      "**Approvals say why they ask.** Cards for browser, app and connector steps show the actual reason. Finishing one action no longer lets the next message go out without a question.",
-      "**SubKit Desktop protects local data.** Damaged settings are kept as a copy, unreadable files are never overwritten, and a failed start can be tried again.",
-      "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
-      "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3627,6 +3634,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "**SubKit Desktop protects local data.** Damaged settings are kept as a copy, unreadable files are never overwritten, and a failed start can be tried again.",
       "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
       "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
+    ],
+    "14.22.0": [
+      "Values that SubKit Desktop fills in from your vault stay hidden from the AI when it reads the page again later, for example after a declined payment. A sign-in or payment that ends on an error page is reported as uncertain instead of done.",
+      "“Allow once” now also works for workflow steps that write to a SQL database, GraphQL, S3 or SFTP, and runs exactly the change you saw.",
+      "Stop a workflow run, and pause or resume a task, right from the chat or from a connected AI client.",
+      "A workflow with a schedule shows that the schedule starts after the first confirmation, and links to the open confirmation.",
+      "Add a note right from the Inbox, add a knowledge source from a web address with the CLI, and set the signing secret of a workflow’s webhook in the Cockpit or with the CLI.",
+      "Approved read steps now work when the address of a connector contains a path such as `/v1`, for example in the Airtable, Notion and Stripe recipes. Workflows with such a step ask for a new approval once.",
+      "Regular database backups include every table again. Row level security is no longer forced on the login that owns the tables, so a plain `pg_dump` works without extra options. For self-hosters: a login that owns the tables and is not a superuser is no longer restricted by row level security; the filters in the engine keep workspaces apart there."
     ]
   }
 };
