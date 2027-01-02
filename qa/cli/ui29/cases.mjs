@@ -51,7 +51,7 @@ async function reopen(ports, file) {
 }
 async function metadata(ports, file) {
   const { status, body } = await ports.request('/v1/files/' + file.id, { as: 'operator' });
-  return { status, id: body?.id ?? null, name: body?.name ?? null, size_bytes: body?.size_bytes ?? null };
+  return { status, id: body?.id ?? null, filename: body?.filename ?? null, size_bytes: body?.size_bytes ?? null, sha256: body?.sha256 ?? null };
 }
 
 async function stopAndReopen(ports) {

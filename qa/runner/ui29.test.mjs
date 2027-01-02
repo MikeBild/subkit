@@ -69,7 +69,7 @@ function world(faults = {}) {
         if (faults.uploadFails) return { exit: 1, stdout: "", stderr: "HTTP 503", sha256: sha256("") };
         const text = local.get(args[2]);
         const id = `fid_${files.size + 1}`;
-        files.set(id, { id, name: args[2], size_bytes: text.length, text });
+        files.set(id, { id, filename: args[2], size_bytes: text.length, sha256: sha256(text), text });
         if (!faults.storedElsewhere) disk.set(`tenant/${id}`, text);
         return printed(JSON.stringify({ id }));
       }
@@ -89,7 +89,7 @@ function world(faults = {}) {
         const row = files.get(path.split("/").pop());
         if (faults.metadataLost && restarts) return { status: 404, body: { code: "not_found" } };
         const { text: _text, ...meta } = row;
-        return { status: 200, body: faults.metadataChanges && restarts ? { ...meta, name: "other.txt" } : meta };
+        return { status: 200, body: faults.metadataChanges && restarts ? { ...meta, filename: "other.txt" } : meta };
       }
       if (path === RUNTIME) return { status: 200, body: { saved_revision: settings.saved, active_revision: settings.active } };
       if (path === "/v1/settings" && method === "PATCH") {

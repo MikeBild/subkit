@@ -21,8 +21,8 @@ the exit code. It runs `journey.mjs` as a coprocess: the journey prints `stop` o
 JSON reply. A start reuses the executable, environment and working directory of the first one; only
 `OBJECT_STORAGE_ROOT` can be replaced. A stop is forced after 155 seconds, longer than the Engine's own limit of 140.
 
-`journey.mjs` signs in the operator and adds a second operator, a separate administrator with their own key. The CLI
-talks to a loopback proxy that claims every request in `attempt.json` for the Engine-log check
+`journey.mjs` signs in the operator and adds a second operator, a separate administrator with their own key. It
+allows workspace Egress, because downloads with an API key otherwise wait for a person's approval. The CLI talks to a loopback proxy that claims every request in `attempt.json` for the Engine-log check
 (`qa/mcp/qa5/verify.py`). `engine-control.json` holds each stop and start with the Engine's own shutdown and refusal
 records. API keys are withheld from every receipt.
 

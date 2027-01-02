@@ -10,6 +10,7 @@ import { dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createJourney, now } from '../../lib/product-journey.mjs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import { exercise, expected, ids, judge } from './cases.mjs';
 
 const { QA_BASE: base, QA_CLI: cliPath, QA_ONLY, QA_RESULTS: results, QA_RUNTIME: runtime, PATH } = process.env;
@@ -85,6 +86,8 @@ try {
   people = await journey.owner();
   secrets.push(people.key, people.reader);
   assert.notEqual(people.ownerId, people.readerId, 'the second operator is a separate person');
+  // File downloads with an API key follow the workspace Egress rule, which asks a person by default.
+  await allowWorkspaceEgressWithKey(base, people.reader);
   // Setup ends here: the Engine-log check covers the judged cases, from this instant on.
   await wait(50);
   setup = claimed.splice(0);
