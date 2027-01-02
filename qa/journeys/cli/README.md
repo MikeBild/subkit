@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 142 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 144 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -153,8 +153,8 @@
 | [operator-persist-upload-in-configured-filesystem-root](operator-persist-upload-in-configured-filesystem-root.md) | Reopen an uploaded file stored under the configured filesystem root | spec only |
 | [operator-recover-startup-from-missing-storage-parent](operator-recover-startup-from-missing-storage-parent.md) | Correct a missing storage parent after preflight refusal | spec only |
 | [operator-refuse-activation-of-superseded-runtime-candidate](operator-refuse-activation-of-superseded-runtime-candidate.md) | Refuse activation of an obsolete candidate and activate the newest | spec only |
-| [operator-reject-invalid-runtime-batch-without-partial-write](operator-reject-invalid-runtime-batch-without-partial-write.md) | Operator rejects a mixed invalid config batch without a partial write | spec only |
-| [operator-reject-live-storage-root-change-without-moving-objects](operator-reject-live-storage-root-change-without-moving-objects.md) | Keep the active storage binding after a rejected live edit | spec only |
+| [operator-reject-invalid-runtime-batch-without-partial-write](operator-reject-invalid-runtime-batch-without-partial-write.md) | Operator rejects a mixed invalid config batch without a partial write | automated |
+| [operator-reject-live-storage-root-change-without-moving-objects](operator-reject-live-storage-root-change-without-moving-objects.md) | Keep the active storage binding after a rejected live edit | automated |
 | [operator-reopen-in-flight-workflow-effect-after-supervised-restart](operator-reopen-in-flight-workflow-effect-after-supervised-restart.md) | Reopen the same workflow effect after a supervised restart accepted during an active step | spec only |
 | [operator-reopens-error-diagnostics-with-equivalent-offset-time](operator-reopens-error-diagnostics-with-equivalent-offset-time.md) | Reopen error diagnostics using an equivalent numeric-offset cutoff | spec only |
 | [operator-retry-concurrent-runtime-revision-without-lost-changes](operator-retry-concurrent-runtime-revision-without-lost-changes.md) | Retry a stale concurrent settings change without losing either edit | spec only |

@@ -7253,6 +7253,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14522-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14522/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-reject-invalid-runtime-batch-without-partial-write",
+        "operator-reject-live-storage-root-change-without-moving-objects"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14498-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10506,16 +10523,17 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, separate synthetic operator identities. Chromium reopened HTTP responses.",
       "action": "Submit a global revision with a valid log level and an invalid ring size, then reopen from the second operator.",
       "expected": "The mixed batch returns HTTP 422, creates no revision and leaves the effective setting unchanged.",
-      "readback": "{\"refused\": {\"status\": 422, \"code\": \"validation_failed\"}, \"savedBefore\": 1, \"savedAfter\": 1, \"activeBefore\": 1, \"activeAfter\": 1, \"digestUnchanged\": true, \"effectiveBefore\": \"info\", \"effectiveAfter\": \"info\"}",
+      "readback": "Live run on main (launcher-qa14522-cli): PATCH /v1/settings with log.level debug and errors.ring_size 0 answered HTTP 422 validation_failed. The second operator reopened the configuration over HTTP and with the CLI at once and again after five seconds: saved and active revision 1, one revision with the same digest, log.level info and errors.ring_size 100. As a control, log.level debug alone was saved on the same expected revision, activated and read as debug in both channels.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-config-conflicts/journey.mjs",
-        "line": 156
+        "path": "qa/cli/qa14522/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The mixed batch returns HTTP 422, creates no revision and leaves the effective setting unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14522-cli"
     },
     {
       "id": "operator-reject-live-storage-root-change-without-moving-objects",
@@ -10525,16 +10543,17 @@
       "given": "Managed Cloud Linux with signed Engine and CLI, disposable local-workspace launcher and PostgreSQL, synthetic stock-count bytes and authenticated loopback traffic. Independent Engine output and HTTP controls.",
       "action": "Attempt to edit the bootstrap binding through Settings, reopen the live binding and upload a new file.",
       "expected": "The normal Settings API refuses edits to the bootstrap storage binding, and a later upload still lands in the original root.",
-      "readback": "{\"before\": 200, \"after\": 200, \"refused\": 422, \"refusalCode\": \"validation_failed\", \"retainedRoot\": true, \"diskMatches\": 1, \"fileHashMatches\": true}",
+      "readback": "Live run on main (launcher-qa14522-cli): PUT, PUT with force and PATCH of storage.filesystem.root each answered HTTP 422 validation_failed. The second operator read the original root and revision 1 over HTTP and in the CLI. A later CLI upload was stored once in the original root and downloaded with the same bytes, the earlier file kept its path, and the other folder stayed empty.",
       "channel": "HTTP settings, signed CLI and filesystem",
       "source": {
-        "path": "qa/exploratory/operator-maintenance/journey.mjs",
-        "line": 138
+        "path": "qa/cli/qa14522/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The normal Settings API refuses edits to the bootstrap storage binding, and a later upload still lands in the original root."
-      ]
+      ],
+      "suite": "launcher-qa14522-cli"
     },
     {
       "id": "operator-reopen-in-flight-workflow-effect-after-supervised-restart",
