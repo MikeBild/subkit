@@ -32,6 +32,14 @@ node_env=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine printenv NODE_ENV)
 jq --arg mode "$node_env" '. + {node_env:$mode, model_provider:"mock", runner:"hosted Linux bulk runner"}' \
   "$QA_RESULTS/runtime.json" > "$QA_RUNTIME/j9-runtime.json"
 mv "$QA_RUNTIME/j9-runtime.json" "$QA_RESULTS/runtime.json"
+# A development Engine seeds its own operator workspace, so the first-run bootstrap is already closed.
+export QA_OPERATOR_KEY
+if ! QA_OPERATOR_KEY=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine engine --issue-admin-key --tenant default |
+    sed -n 's/^ key: *//p') || [[ $QA_OPERATOR_KEY != wf_live_* ]]; then
+  jq -n '{stage:"operator key",exit_code:1,
+    error:"operator key: the Engine did not issue an admin key for the seeded workspace"}' > "$QA_RESULTS/runner.json"
+  exit 1
+fi
 "${QA_LAUNCHER_COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 60 qa-issuer
 "${QA_LAUNCHER_COMPOSE[@]}" run --rm -T --no-deps qa-driver
 qa_launcher_docker_engine_log

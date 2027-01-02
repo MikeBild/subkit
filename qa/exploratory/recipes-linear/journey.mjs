@@ -119,7 +119,7 @@ async function runOnce(entry, definition, input) {
   const result = await allowOnce(session.page, {base, model, row:proof,
     workflow:{workflow_id:entry.workflow.id},
     invocation:{marker:'linear-' + randomUUID().slice(0, 8), tool:'wf_' + definition.slug, args:input, modelEvents:proof.model_events},
-    prompt:'Run the saved synthetic Linear workflow ' + definition.slug + ' once.',
+    prompt:'Carry out the reviewed synthetic Linear operation once.',
     read:path => http(path), writes:async () => mutations((await state()).journal),
     capture:async () => {
       proof.capture = definition.slug + '-allow-once.png';

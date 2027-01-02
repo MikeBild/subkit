@@ -317,7 +317,7 @@ async function useApprovalModel() {
 async function runApprovedOnce(model,saved,args,row) {
   const result=await allowOnce(reviewer,{base:base.origin,model,workflow:saved,row,
     invocation:{marker:'inventory-'+randomUUID().slice(0,8),tool:saved.tool,args,modelEvents:row.model_events},
-    prompt:'Run the saved synthetic inventory workflow once.',
+    prompt:'Carry out the reviewed synthetic inventory operation once.',
     read:(route)=>api('GET',route,undefined,200,boot.api_key),
     writes:()=>traffic().filter((event)=>event.surface==='engine'&&event.method!=='GET'),
     capture:()=>screenshot('unchanged-'+saved.slug+'-allow-once'),

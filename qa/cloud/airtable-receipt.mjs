@@ -29,6 +29,8 @@ function stockMeasurements(cases) {
         recipe: row.recipe ?? null,
         execution_outcome: row.execution_outcome?.kind ?? null,
         provider_statuses: Array.isArray(row.requests) ? row.requests.map((request) => request.status ?? null) : [],
+        ...(row.error ? { error: row.error } : {}),
+        ...(row.message ? { message: row.message } : {}),
       })),
   );
 }

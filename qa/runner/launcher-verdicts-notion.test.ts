@@ -143,6 +143,27 @@ test("a product discrepancy is a failed journey, not a blocked one", () => {
   expect(row?.steps[0]?.actual.product_discrepancy).toBe("two pages were created");
 });
 
+test("a failed untouched run keeps its error in the stock journey", () => {
+  const cases = observed();
+  const run = {
+    recipe: "get-page",
+    outcome: "failed",
+    approval: "grant",
+    provider_status: [],
+    error: "execution_authority_changed",
+    message: "Read request differs from its reviewed resource path",
+  };
+  cases[2] = { ...cases[2], shipped_provider_outcome: [granted("create-page"), run] };
+  const { stock } = receipt(cases);
+  expect(stock?.status).toBe("failed");
+  expect(stock?.steps[0]?.actual.shipped_execution_outcomes).toContainEqual({
+    source_goal: "create-and-reopen-page",
+    ...run,
+  });
+  const source = readFileSync(join(root, "qa/notion/journey.mjs"), "utf8");
+  expect(source).toContain("...(row.error?{error:row.error,message:row.message}:{}),");
+});
+
 test("the journey names every goal before the first step can stop it", () => {
   const source = readFileSync(join(root, "qa/notion/journey.mjs"), "utf8");
   for (const [id] of GOALS) expect(source).toContain(`  '${id}':'`);

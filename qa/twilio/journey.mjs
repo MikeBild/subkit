@@ -2,7 +2,7 @@ import {approveDraft,onEarlyStop,product,ProductDiscrepancy} from '../lib/recipe
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson, RecipeCliError} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
-import {account,wanted,unrelated,callSid,from,to,other,reminder,root} from "./fixture.mjs";
+import {account,wanted,unrelated,callSid,from,to,other,reminder,root,allStepsDone} from "./fixture.mjs";
 import {setTimeout as delay} from 'node:timers/promises';
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
@@ -273,7 +273,7 @@ try{
     await detail.waitFor();
     await reviewer.getByTestId('run-detail-steps').waitFor();
     const reopened=await detail.innerText();
-    assert.match(reopened,/succeeded|completed|successful/i);
+    assert.match(reopened,allStepsDone);
     await screenshot('reminder-reopened');
     return {restored:retained,variant:result.variant};
   });

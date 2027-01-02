@@ -104,6 +104,21 @@ test('a button that shows before the review loads is not taken for a grant', asy
   stuck.disable();
   await assert.rejects(approve(stuck),/approval button timeout expected=grant control=disabled/);
 });
+test('a button that disappears while its state is read keeps the dialog under observation', async () => {
+  let loaded = false;
+  const view = dialogPage(() => ['authority-grant-dialog', loaded ? 'authority-decision-blocked' : 'authority-grant-confirm']);
+  const byId = view.getByTestId;
+  view.getByTestId = id => Object.assign(byId(id), id === 'authority-grant-confirm' && {async isEnabled({timeout} = {}) {
+    loaded = true;
+    assert.ok(timeout <= 1000,'the read waits for the page default');
+    throw Object.assign(new Error('gone'),{name:'TimeoutError'});
+  }});
+  assert.equal((await approve(view)).surface,'cockpit-session');
+  view.getByTestId = id => Object.assign(byId(id), id === 'authority-grant-confirm' && {async isVisible() { return true; },
+    async isEnabled() { throw new Error('page closed'); }});
+  loaded = false;
+  await assert.rejects(approve(view),/approval button failed expected=grant/);
+});
 test('an ineligible draft is only activated', async () => {
   const view = dialogPage(['authority-grant-dialog','authority-decision-blocked','authority-activate-only'],{dialogPayload:{}});
   const result = await approve(view,{grant:false});
@@ -136,6 +151,13 @@ test('the model loads a workflow tool that the chat did not offer, once', () => 
 test('a missing approval card names why', async () => {
   const invocation = {tool:'wf_a',modelEvents:[{requested:false,searched:true}]};
   await assert.rejects(approvalCard(page(),invocation),/wf_a was not offered to the model after search_available_tools/);
+});
+test('a tool that the chat forces is named as the reason', async () => {
+  const invocation = {marker:'ref-1',tool:'wf_a',args:{},modelEvents:[]};
+  nextToolCall({messages:[ask],tools:offer('run_workflow','search_available_tools'),
+    tool_choice:{type:'function',function:{name:'run_workflow'}}},invocation);
+  assert.equal(invocation.modelEvents[0].forced,'run_workflow');
+  await assert.rejects(approvalCard(page(),invocation),/wf_a could not be called because the chat forced run_workflow/);
 });
 test('the approval model answers tool calls over HTTP and refuses other credentials', async () => {
   const model = await startApprovalModel('done');

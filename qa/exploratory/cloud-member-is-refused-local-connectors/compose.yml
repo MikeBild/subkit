@@ -48,4 +48,4 @@ services:
       QA_BASE: http://127.0.0.1:3000
       QA_RESULTS: /results
       QA_FLIP_EXPECTATION: ${QA_FLIP_EXPECTATION:-0}
-      SUBKIT_BOOTSTRAP_KEY:
+      QA_OPERATOR_KEY:

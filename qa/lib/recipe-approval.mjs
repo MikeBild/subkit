@@ -106,7 +106,11 @@ export async function approveDraft(page, {base, draft, preview, grant, maxRuns =
   const sheet = page.getByTestId('authority-grant-dialog');
   await sheet.waitFor();
   const button = control(grant ? 'grant-confirm' : 'activate-only');
-  const ready = async locator => await locator.isVisible() && await locator.isEnabled();
+  // isEnabled waits for the element; a button that disappears in between is not ready.
+  const ready = async locator => await locator.isVisible() && await locator.isEnabled({timeout:500}).catch(error => {
+    if (error?.name === 'TimeoutError') return false;
+    throw error;
+  });
   const state = await observeApproval(page, preview, grant, 'button', () => settled(async () => {
     if (grant && await control('decision-blocked').isVisible()) return 'decision-blocked';
     if (await ready(button)) return grant ? 'grant-confirm' : 'activate-only';
@@ -149,6 +153,8 @@ export function nextToolCall(body, invocation) {
   const offered = name => body.tools?.some(tool => tool.function.name === name) === true;
   const called = name => body.messages.some(message => message.tool_calls?.some(call => call.function.name === name));
   const event = {offered:offered(invocation.tool), requested:false, prior:called(invocation.tool), searched:called(SEARCH_TOOL)};
+  const forced = body.tool_choice?.function?.name;
+  if (forced) event.forced = forced;
   if (body.tools?.length) invocation.modelEvents.push(event);
   if (event.prior) return null;
   if (event.offered) {
@@ -203,7 +209,9 @@ export async function approvalCard(page, invocation, timeout = 14000) {
     await allow.waitFor({timeout});
   } catch (error) {
     const events = invocation.modelEvents;
+    const forced = events.find(event => event.forced && event.forced !== invocation.tool)?.forced;
     const reason = events.some(event => event.requested) ? 'was called but no approval card opened'
+      : forced ? 'could not be called because the chat forced ' + forced
       : events.some(event => event.searched) ? 'was not offered to the model after ' + SEARCH_TOOL
         : 'was not offered to the model and ' + SEARCH_TOOL + ' was not available';
     throw new Error(invocation.tool + ' ' + reason, {cause:error});

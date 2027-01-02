@@ -2,10 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { detectUserIntent } from "../../apps/engine/src/conversations/intent-detector.ts";
 import { receiptFromObservations } from "../cloud/airtable-receipt.mjs";
 import { goals, missingGoals, stopped } from "../exploratory/recipes-linear/verdict.mjs";
 import { assertReturningCohort } from "../intercom/cohort.mjs";
 import { ProductDiscrepancy } from "../lib/recipe-approval.mjs";
+import { allStepsDone } from "../twilio/fixture.mjs";
 
 const root = join(import.meta.dir, "../..");
 const folders: string[] = [];
@@ -114,6 +116,63 @@ describe("airtable-inventory receipt", () => {
     expect(second?.status).toBe("inconclusive");
     expect(second?.steps[1]?.actual).toBe("approval button timeout");
   });
+});
+
+test("a failed unchanged read names its error in the airtable receipt", () => {
+  const source = (id: string, measurements: unknown[]) => ({
+    id,
+    expected: id,
+    status: "needs_review",
+    diagnostic: "stopped",
+    measurements,
+  });
+  const { cases } = receiptFromObservations({
+    release: "v14.18.2",
+    cases: [
+      source("choose-exact-inventory-destination", [
+        {
+          variant: "shipped",
+          recipe: "list-tables",
+          execution_outcome: { kind: "failed" },
+          error: "execution_authority_changed",
+          message: "Read request differs from its reviewed resource path",
+          requests: [],
+        },
+      ]),
+      source("amend-quantity-preserve-sibling-fields", []),
+      source("find-filtered-inventory-across-pages", []),
+      source("remove-only-obsolete-item", []),
+    ],
+  });
+  const unchanged = (cases as ReceiptCase[]).at(-1);
+  expect(unchanged?.status).toBe("failed");
+  expect(unchanged?.steps[0]?.actual).toMatchObject({
+    receipts: [
+      {
+        recipe: "list-tables",
+        error: "execution_authority_changed",
+        message: "Read request differs from its reviewed resource path",
+      },
+    ],
+  });
+});
+
+test.each(["airtable", "exploratory/recipes-linear"])(
+  "the %s chat request leaves the tool choice to the model",
+  async (path) => {
+    const source = await readFile(join(root, "qa", path, "journey.mjs"), "utf8");
+    const prompts = [...source.matchAll(/prompt:\s*'([^']+)'/g)].map((match) => match[1] ?? "");
+    expect(prompts.length).toBeGreaterThan(0);
+    for (const prompt of prompts)
+      expect(detectUserIntent(`${prompt} Reference run-1a2b3c4d`).forceTool).toBeUndefined();
+  },
+);
+
+test("the twilio journey accepts only the run page text for completed steps", () => {
+  for (const text of ["1 step · done", "Steps\n2 steps · all done\nDetails"])
+    expect(text).toMatch(allStepsDone);
+  for (const text of ["1 of 2 steps done", "1 of 2 steps failed", "Status\nqueued", "done", "Held"])
+    expect(text).not.toMatch(allStepsDone);
 });
 
 describe("postgres-operations receipt", () => {

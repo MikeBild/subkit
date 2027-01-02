@@ -58,6 +58,7 @@ const shippedOutcomes=(measurements)=>measurements.filter((row)=>row.variant==='
   provider_status:row.requests.map((request)=>request.status),
   ...(row.proposed_limits?{proposed_limits:row.proposed_limits}:{}),
   ...(row.approval_path_error?{approval_path_error:row.approval_path_error}:{}),
+  ...(row.error?{error:row.error,message:row.message}:{}),
   ...(row.expected_rejection?{expected_rejection:true}:{}),
 }));
 async function goal(id,fn) {

@@ -63,6 +63,53 @@ test("the Engine can replace its configuration file", () => {
   expect(volumes.map((volume) => volume.split(":").slice(1).join(":"))).toEqual([dirname(config)]);
 });
 
+function operatorKey(engine: string) {
+  const launcher = readFileSync(join(journey, "local.sh"), "utf8");
+  const step = launcher.match(/^export QA_OPERATOR_KEY[\s\S]*?^fi$/m)?.[0];
+  expect(step).toBeDefined();
+  const dir = mkdtempSync(join(tmpdir(), "cloud-operator-"));
+  made.push(dir);
+  const fake = join(dir, "compose");
+  writeFileSync(fake, `#!/bin/sh\necho "$@" > "${join(dir, "args")}"\n${engine}\n`, {
+    mode: 0o755,
+  });
+  const run = spawnSync(
+    "bash",
+    [
+      "-c",
+      `set -euo pipefail\nQA_LAUNCHER_COMPOSE=("${fake}")\n${step}\nprintf %s "$QA_OPERATOR_KEY" > "${join(dir, "key")}"`,
+    ],
+    { encoding: "utf8", env: { ...process.env, QA_RESULTS: dir } },
+  );
+  return { dir, run, args: readFileSync(join(dir, "args"), "utf8").trim() };
+}
+
+test("the operator gets an admin key for the workspace a development Engine seeds", () => {
+  const { dir, run, args } = operatorKey(
+    `echo '{"level":"info"}'; echo ' tenant:  default'; echo ' key:     wf_live_synthetic'; echo '   subkit login --api-key wf_live_synthetic'`,
+  );
+  expect(run.status, run.stderr).toBe(0);
+  expect(args).toBe("exec -T engine engine --issue-admin-key --tenant default");
+  expect(readFileSync(join(dir, "key"), "utf8")).toBe("wf_live_synthetic");
+  expect(run.stdout + run.stderr).not.toContain("wf_live_synthetic");
+  const seed = readFileSync(join(root, "apps/engine/src/db/seed.ts"), "utf8");
+  const command = readFileSync(join(root, "apps/engine/src/db/issue-admin-key.ts"), "utf8");
+  expect(seed).toContain("const devKeys = isProd ? [] : await seedDevFixtures(db, rbacIds);");
+  expect(seed).toContain('const DEFAULT_TENANT_SLUG = "default";');
+  expect(command).toMatch(/` key: {5}\$\{issued\.key_plaintext\}`/);
+});
+
+test("a missing operator key names the step that stopped the launcher", () => {
+  for (const engine of ["exit 1", "echo 'nothing issued'"]) {
+    const { dir, run } = operatorKey(engine);
+    expect(run.status).toBe(1);
+    expect(JSON.parse(readFileSync(join(dir, "runner.json"), "utf8"))).toMatchObject({
+      stage: "operator key",
+      error: "operator key: the Engine did not issue an admin key for the seeded workspace",
+    });
+  }
+});
+
 test("the launcher hands the Engine user a writable copy of the configuration", () => {
   const launcher = readFileSync(join(journey, "local.sh"), "utf8");
   const setup = launcher.match(/^export QA_ENGINE_CONFIG_DIR[\s\S]*?(?=^QA_LAUNCHER_COMPOSE)/m);

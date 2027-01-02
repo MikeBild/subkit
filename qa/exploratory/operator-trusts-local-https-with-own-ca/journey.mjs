@@ -6,7 +6,7 @@
 // Row J5 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { all, connectorSteps, exactGets, makeLocalCa, mcpDiscoveryRequests, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
+import { all, connectorSteps, exactGets, makeLocalCa, mcpDiscoveryWithFallback, mcpHandler, now, operatorEvidence, probeReached, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
 import { createJourney, flipped, runJourney } from '../../lib/product-journey.mjs';
 
 export const ID = 'operator-trusts-local-https-with-own-ca';
@@ -65,9 +65,19 @@ const showsWarning = warning => warning.checked === true && warning.visible === 
 
 function reachedMcp(leg) {
   const path = `/qa/${leg.marker}/mcp`;
-  return all(probeSucceeded(leg) && addressedToLocalService(leg, path) && mcpDiscoveryRequests(receiverTrace(leg.hits), path),
-    probeReached(true, windowOf(leg, 'probe_hits'), hits => addressedToLocalService(leg, path, hits) && mcpDiscoveryRequests(receiverTrace(hits), path)));
+  return all(probeSucceeded(leg) && addressedToLocalService(leg, path) && mcpDiscoveryWithFallback(leg.hits, path),
+    probeReached(true, windowOf(leg, 'probe_hits'), hits => addressedToLocalService(leg, path, hits) && mcpDiscoveryWithFallback(hits, path)));
 }
+
+const LEGS = [
+  ['HTTP with own CA', o => reached(o.with_ca)],
+  ['HTTP without CA', o => certificateRefused(o.without_ca)],
+  ['HTTP skip_verify', o => reached(o.skip_verify)],
+  ['MCP with own CA', o => reachedMcp(o.mcp_with_ca)],
+  ['Remote with skip_verify', o => refusedAtCreation(o.remote_skip_verify)],
+];
+/** The legs whose evidence contradicts the contract, by the names used in the readback. */
+export const unverifiedLegs = o => LEGS.filter(([, check]) => check(o) === false).map(([name]) => name);
 
 /** Pure verdict. `verified_with_own_ca`: HTTP with `config.tls.ca_pem` and MCP with
  * `config.mcp.tls.ca_pem` reach their services (MCP: initialize logged); without the CA the probe
@@ -76,8 +86,7 @@ function reachedMcp(leg) {
  * connector without the CA reaches the service anyway. */
 export function decide(o, expectation = EXPECTATION) {
   if (!o.with_ca || !o.without_ca || !o.skip_verify || !o.mcp_with_ca || !o.remote_skip_verify) return 'failed';
-  const verified = all(reached(o.with_ca), certificateRefused(o.without_ca), reached(o.skip_verify),
-    reachedMcp(o.mcp_with_ca), refusedAtCreation(o.remote_skip_verify));
+  const verified = all(...LEGS.map(([, check]) => check(o)));
   if (o.cockpit_warning && !cleanNetwork(o.cockpit_warning.network, o.cockpit_warning.engine_origin)) return 'failed';
   if (expectation === 'unverified') return verdictOf(reached(o.without_ca));
   // Source proof for the run receipt.
@@ -333,6 +342,8 @@ async function main() {
     if (broken.length) row.outcome_readback += ' Browser network: ' +
       broken.map(r => `${r.method} ${r.path} ${r.status ?? 'no response'} (${r.outcome}` +
         `${r.path === LIVE_STREAM_PATH ? `, ${r.content_type ?? 'no content type'}, ${r.events ?? 'uncounted'} events` : ''})`).join(', ') + '.';
+    const unverified = unverifiedLegs(observed);
+    if (unverified.length) row.outcome_readback += ' Not verified: ' + unverified.join(', ') + '.';
     row.status = decide(observed, flipped() ? 'unverified' : EXPECTATION);
   });
   await Promise.all(services.map(s => s.close()));
