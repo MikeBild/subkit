@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 umask 077
 cd "$(git rev-parse --show-toplevel)"
 export QA_CONNECTORS_DIR="$PWD/qa/exploratory/connectors"
@@ -9,6 +10,7 @@ export QA_RUNTIME=${QA_RUNTIME:-$(mktemp -d "$PWD/.runtime/connectors.XXXXXX")}
 export QA_RESULTS="${QA_RESULTS:-$QA_RUNTIME/evidence}"
 mkdir -p "$QA_RUNTIME/home" "$QA_RESULTS"
 printf "Evidence directory: %s\n" "$QA_RESULTS"
+qa_launcher_stage "$QA_RESULTS" release
 export SUBKIT_IMAGE=${SUBKIT_IMAGE:-$QA_PIN_ENGINE_IMAGE}
 export SUBKIT_HOST_PORT=${SUBKIT_HOST_PORT:-0} SUBKIT_DB_PORT=${SUBKIT_DB_PORT:-0}
 export SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
@@ -55,6 +57,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
+qa_launcher_stage "$QA_RESULTS" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 240
 export QA_BASE="http://$("${compose[@]}" port engine 3000)"
 export QA_RECEIVER_A="http://$("${compose[@]}" port receiver-a 8081)/count"
@@ -66,4 +69,5 @@ export QA_CLI_SHA=$(sha256sum "$QA_RUNTIME/subkit" | cut -d' ' -f1)
 export QA_MACHINE_SHA=$(sha256sum /etc/machine-id | cut -d' ' -f1)
 export QA_CHROMIUM_EXECUTABLE=${QA_CHROMIUM_EXECUTABLE:-$(command -v chromium)}
 if [[ -n "${QA_RELEASE:-}" ]]; then printf "%s\n" "$QA_RELEASE" > "$QA_RESULTS/release.json"; fi
+qa_launcher_stage "$QA_RESULTS" journey
 node "$QA_CONNECTORS_DIR/cases.mjs"

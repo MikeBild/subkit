@@ -35,8 +35,7 @@ export interface RunnerIdentity {
 }
 
 export type RunnerStanding =
-  | { ok: true; runner: RunnerIdentity & { public_key: string } }
-  | { ok: false };
+  { ok: true; runner: RunnerIdentity & { public_key: string } } | { ok: false };
 
 export async function runnerStanding(db: Executor, device_id: string): Promise<RunnerStanding> {
   // tenant-filter:exempt — the runner id is the credential subject; the tenant comes from this row

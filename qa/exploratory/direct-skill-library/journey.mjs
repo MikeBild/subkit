@@ -131,9 +131,17 @@ try {
   await screenshot(page,'author-original');
   const created=await action(page,'POST',skills,()=>page.getByTestId('kn-save').click());
   const path=skills+'/'+created.id;
-  assert.equal(created.status,'active');
+  // A new Skill is a draft until a person reviews it and turns it on.
+  assert.equal(created.status,'draft');
   assert.equal(created.body,original);
   await page.waitForURL(url=>url.pathname==='/cockpit/skills/'+created.id);
+  const turnOn=async id=>{
+    await page.getByTestId('kn-skills-activate').click();
+    return action(page,'POST',skills+'/'+id+'/publish',()=>page.getByTestId('skill-review-publish').click());
+  };
+  const activated=await turnOn(created.id);
+  assert.equal(activated.status,'active');
+  assert.equal(activated.body,original);
   const independent=async suffix=>(await request(path+(suffix??''),{expected:200,key:reader})).json;
   const brief=(label,current,absent)=>{
     const result=cli(reader,'agent','briefing','--domains',domain);
@@ -144,7 +152,7 @@ try {
   stage='qualify-skill-for-domain-briefing';
   // The direct editor lacks domain tags. Use the released metadata API for this setup field.
   const tagged=(await request(path,{method:'PATCH',key:curator,expected:200,body:{
-    expected_version:created.version,tags:['domain:'+domain],
+    expected_version:activated.version,tags:['domain:'+domain],
   }})).json;
   assert.equal(tagged.body,original);
   note(stage,{surface:'released HTTP metadata setup',skill:facts(tagged)});
@@ -157,7 +165,13 @@ try {
   await details(page,created.id);
   await page.getByTestId('kn-skills-edit').click();
   await editor(page,revised);
-  const edited=await action(page,'PATCH',path,()=>page.getByTestId('kn-save').click());
+  // Editing an active Skill writes a revision draft; the Skill changes once the person turns it on.
+  const revision=await action(page,'POST',path+'/revisions',()=>page.getByTestId('kn-save').click());
+  assert.equal(revision.status,'draft');
+  assert.deepEqual(facts(await independent()),facts(tagged));
+  await page.waitForURL(url=>url.pathname==='/cockpit/skills/'+revision.id);
+  const edited=await turnOn(revision.id);
+  assert.equal(edited.id,created.id);
   assert.equal(edited.version,tagged.version+1);
   assert.equal(edited.body,revised);
   assert.deepEqual(facts(await independent()),facts(edited));
@@ -165,6 +179,13 @@ try {
 
   stage='compare-audited-versions';
   await tab(page).click();
+  // Right after turning on a revision the tab may still list the versions it loaded before; reopening shows all.
+  const listedAtOnce=await page.getByTestId('kn-version-'+edited.version).waitFor({timeout:3000}).then(()=>true,()=>false);
+  note('versions-after-turning-on',{listedAtOnce});
+  if(!listedAtOnce){
+    await details(page,created.id);
+    await tab(page).click();
+  }
   await page.getByTestId('kn-version-'+edited.version).click({timeout:12000});
   await page.getByText(original,{exact:true}).first().waitFor({timeout:6000});
   await page.getByText(revised,{exact:true}).first().waitFor({timeout:6000});
@@ -201,19 +222,23 @@ try {
   assert.ok(lifecycleAudit.some(row=>row.action==='skill.archived'&&row.actor_id===boot.user_id));
   const archivedVersionRow=await page.getByTestId('kn-version-'+archived.version).count();
   const editedRowText=await lastEdited.innerText();
+  // The list holds content versions. The page names the archived head itself, in its status and its facts.
+  const skillPage=await page.getByTestId('knowledge-skill').innerText();
+  const archivedHeadNamed=/Off · not applied/.test(skillPage) && new RegExp('\\bv'+archived.version+'\\b').test(skillPage);
   await lastEdited.click();
   const archivedSheet=page.getByTestId('kn-version-sheet');
   await archivedSheet.waitFor();
   const editedRestoreAvailable=await page.getByTestId('kn-version-restore').isVisible();
   note('archive-history-current-label',{actual:facts(await independent()),archiveHistory:archivedHistory,
-    archivedVersionRow,editedRowText,editedRestoreAvailable,lifecycleAudit});
+    archivedVersionRow,archivedHeadNamed,editedRowText,editedRestoreAvailable,lifecycleAudit});
   await page.keyboard.press('Escape');
   await archivedSheet.waitFor({state:'hidden'});
   await screenshot(page,'archive-history-current-label');
   report.historyDiscrepancy=archivedVersionRow===0 && /Current/.test(editedRowText)
     && !editedRestoreAvailable && archived.version>edited.version;
 
-  if (report.historyDiscrepancy || (archivedVersionRow===1 && !/Current/.test(editedRowText) && editedRestoreAvailable)) {
+  const headRecognisable=archivedVersionRow===1 || archivedHeadNamed;
+  if (report.historyDiscrepancy || (headRecognisable && !/Current/.test(editedRowText) && editedRestoreAvailable)) {
     checkpoint('skill-library-history-accurately-flags-archived-head-and-restore',['archive-history-current-label'],
       report.historyDiscrepancy?'failed':'passed');
   }

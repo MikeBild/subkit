@@ -26,13 +26,7 @@ function words(locale: "de" | "en", sleeping: string) {
 }
 
 export type RunStateWord =
-  | "running"
-  | "waiting"
-  | "sleeping"
-  | "result_ready"
-  | "completed"
-  | "aborted"
-  | "failed";
+  "running" | "waiting" | "sleeping" | "result_ready" | "completed" | "aborted" | "failed";
 
 export const RUN_STATE_WORDS_EN: Record<RunStateWord, string> = words("en", "sleeping");
 

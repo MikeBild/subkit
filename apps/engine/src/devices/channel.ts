@@ -313,8 +313,7 @@ export async function closeDeviceCommand(
 }
 
 export type ClaimOutcome =
-  | { ok: true; command: DeviceCommand }
-  | { ok: false; status: 404 | 409; code: string };
+  { ok: true; command: DeviceCommand } | { ok: false; status: 404 | 409; code: string };
 
 export async function claimDeviceCommand(
   db: Db,

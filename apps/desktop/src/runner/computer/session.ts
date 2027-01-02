@@ -28,8 +28,7 @@ export interface KnownSnapshot {
 }
 
 export type Step<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly result: DeviceResult };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly result: DeviceResult };
 
 export function fail(result: DeviceResult): Step<never> {
   return { ok: false, result };

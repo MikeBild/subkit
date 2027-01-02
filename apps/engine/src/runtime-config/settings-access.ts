@@ -14,8 +14,7 @@ type SettingsDenial = {
 };
 
 type SettingWriteTarget =
-  | { kind: "engine" }
-  | { kind: "tenant"; tenantId: string; restricted: boolean };
+  { kind: "engine" } | { kind: "tenant"; tenantId: string; restricted: boolean };
 
 function ownWorkspaceOnly(principal: ResolvedPrincipal): SettingsDenial {
   return {

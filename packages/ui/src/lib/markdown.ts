@@ -124,9 +124,7 @@ export function applyFormat(v: string, a: number, b: number, f: Fmt, linkText = 
 export const refToken = (prefix: string, name: string) => `@${prefix}:${name}`;
 
 export type MarkdownLink =
-  | { kind: "external"; href: string }
-  | { kind: "fragment"; id: string }
-  | { kind: "inert" };
+  { kind: "external"; href: string } | { kind: "fragment"; id: string } | { kind: "inert" };
 
 const decodeFragment = (fragment: string) => {
   try {

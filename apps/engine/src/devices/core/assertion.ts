@@ -21,8 +21,7 @@ export interface RunnerAssertion {
 }
 
 export type AssertionCheck =
-  | { ok: true; assertion: RunnerAssertion }
-  | { ok: false; code: AssertionRefusal };
+  { ok: true; assertion: RunnerAssertion } | { ok: false; code: AssertionRefusal };
 
 function record(text: string): Record<string, unknown> {
   let value: unknown = null;

@@ -86,8 +86,7 @@ function sameOrigin(url: URL, baseUrl: string | null): boolean {
 }
 
 type Prepared =
-  | { result: StepResult }
-  | { exchange: HttpExchange; owned_delete?: OwnedDeleteClaim };
+  { result: StepResult } | { exchange: HttpExchange; owned_delete?: OwnedDeleteClaim };
 
 interface HttpTarget {
   base_url: URL;

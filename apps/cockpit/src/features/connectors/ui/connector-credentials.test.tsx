@@ -44,6 +44,8 @@ function install(dom: JSDOM) {
     HTMLInputElement: dom.window.HTMLInputElement,
     Node: dom.window.Node,
     NodeFilter: dom.window.NodeFilter,
+    Element: dom.window.Element,
+    EventTarget: dom.window.EventTarget,
     MutationObserver: dom.window.MutationObserver,
     ResizeObserver: class {
       observe() {}

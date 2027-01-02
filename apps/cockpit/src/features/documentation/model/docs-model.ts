@@ -19,8 +19,7 @@ export interface DocsRow {
 }
 
 export type DocsIndexEntry =
-  | { kind: "chapter"; row: DocsRow }
-  | { kind: "choice"; id: string; step: number; rows: DocsRow[] };
+  { kind: "chapter"; row: DocsRow } | { kind: "choice"; id: string; step: number; rows: DocsRow[] };
 
 export interface DocsSectionGroup {
   id: DocsSectionId;

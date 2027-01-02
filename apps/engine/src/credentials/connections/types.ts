@@ -106,10 +106,7 @@ export type TokenResponse = z.infer<typeof TokenResponseSchema>;
 export type ConnectionState = "valid" | "expiring" | "expired" | "unreadable";
 
 export type ConnectionStateReason =
-  | "refresh_refused"
-  | "refresh_failed"
-  | "expired_no_refresh"
-  | "secret_unreadable";
+  "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable";
 
 export interface ConnectionUser {
   connector_id: string;

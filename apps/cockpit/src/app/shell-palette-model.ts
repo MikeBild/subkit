@@ -1,10 +1,5 @@
 export type PaletteGroupId =
-  | "recent"
-  | "pages"
-  | "workflows"
-  | "agents"
-  | "conversations"
-  | "settings";
+  "recent" | "pages" | "workflows" | "agents" | "conversations" | "settings";
 
 export interface PaletteLink {
   id: string;

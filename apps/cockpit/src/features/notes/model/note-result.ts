@@ -2,12 +2,7 @@ import type { NoteArea } from "@/features/notes/api/notes-api";
 import type { NotesKey } from "./notes-copy";
 
 export type NotKeptReason =
-  | "not_own_words"
-  | "secret"
-  | "limit"
-  | "already_known"
-  | "invalid_expiry"
-  | "nothing_found";
+  "not_own_words" | "secret" | "limit" | "already_known" | "invalid_expiry" | "nothing_found";
 
 export interface KeptNoteView {
   id: string;

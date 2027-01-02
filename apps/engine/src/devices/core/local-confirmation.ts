@@ -54,11 +54,7 @@ export function localConfirmationStep(
 }
 
 export type ConfirmerRefusal =
-  | "device_runner"
-  | "no_person"
-  | "no_browser_session"
-  | "not_owner"
-  | "missing_permission";
+  "device_runner" | "no_person" | "no_browser_session" | "not_owner" | "missing_permission";
 
 export interface ConfirmerFacts {
   readonly principal_kind: "user" | "system_account" | null;

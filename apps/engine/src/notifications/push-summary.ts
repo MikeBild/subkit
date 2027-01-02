@@ -5,9 +5,7 @@ import { currentWorkingStart, safeTimeZone } from "./quiet-hours.ts";
 export const PUSH_SUMMARY_MIN_ITEMS = 2;
 
 export type PushSummaryMode =
-  | { readonly kind: "digest" }
-  | { readonly kind: "release"; readonly window_start: Date }
-  | null;
+  { readonly kind: "digest" } | { readonly kind: "release"; readonly window_start: Date } | null;
 
 export interface PushSummary {
   readonly total: number;

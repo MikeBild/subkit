@@ -35,12 +35,7 @@ export const HELD_DELIVERY_LIMITS = {
 export const HOLDABLE_REFUSAL = "execution_authority_required";
 
 export type HeldArrivalDecision =
-  | "store"
-  | "duplicate"
-  | "mismatch"
-  | "settled"
-  | "too_large"
-  | "over_capacity";
+  "store" | "duplicate" | "mismatch" | "settled" | "too_large" | "over_capacity";
 
 export function isHoldableRefusal(code: string, signed: boolean): boolean {
   return signed && code === HOLDABLE_REFUSAL;

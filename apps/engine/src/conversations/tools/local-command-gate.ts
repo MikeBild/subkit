@@ -13,8 +13,7 @@ import { pauseForUserInput } from "./ask-user/common.ts";
 import type { ToolContext, ToolResult } from "./index.ts";
 
 export type LocalCommandGate =
-  | { kind: "proceed"; confirmation: Record<string, unknown> }
-  | { kind: "stop"; result: ToolResult };
+  { kind: "proceed"; confirmation: Record<string, unknown> } | { kind: "stop"; result: ToolResult };
 
 export const MCP_LOCAL_COMMAND_CONFIRM_KIND = "mcp_local_command";
 

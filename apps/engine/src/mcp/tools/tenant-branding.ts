@@ -58,8 +58,7 @@ export const getTenantBrandingLogoMcpTool: Tool = {
 
 type ToolFailure = { ok: false; data: { error_code: string; message: string } };
 type ApprovalArgsPreparation =
-  | { ok: true; args: Record<string, unknown> }
-  | { ok: false; error_code: string; message: string };
+  { ok: true; args: Record<string, unknown> } | { ok: false; error_code: string; message: string };
 
 function invalidArguments(error: z.ZodError): ToolFailure {
   const issue = error.issues[0];

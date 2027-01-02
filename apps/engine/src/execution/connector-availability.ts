@@ -12,9 +12,7 @@ import { classifyRequestStepSideEffects } from "./steps/request/side-effects.ts"
 import type { StepErrorDetail } from "./types.ts";
 
 export type ConnectorUnavailability =
-  | "missing"
-  | FoundConnectorUnavailability
-  | "too_many_references";
+  "missing" | FoundConnectorUnavailability | "too_many_references";
 
 export type FoundConnectorUnavailability = "disabled" | "needs_reauth" | "credential_unavailable";
 

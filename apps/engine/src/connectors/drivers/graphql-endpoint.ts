@@ -2,9 +2,7 @@ import { looksLikeGraphQLUrl } from "@shared/graphql-url.ts";
 import { resolveUrl } from "./resolve-url.ts";
 
 type GraphqlEndpointCode =
-  | "connector_driver_mismatch"
-  | "graphql_path_required"
-  | "graphql_endpoint_invalid";
+  "connector_driver_mismatch" | "graphql_path_required" | "graphql_endpoint_invalid";
 
 type GraphqlEndpoint =
   | { ok: true; url: string | null; via_path: boolean }

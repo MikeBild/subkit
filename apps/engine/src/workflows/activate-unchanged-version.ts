@@ -12,15 +12,10 @@ import { lockWorkflowForVersionWrite } from "./version-write-lock.ts";
 export const UNCHANGED_EFFECTS_REASON = "effects_unchanged";
 
 export type UnchangedVersionRefusal =
-  | "not_active"
-  | "nothing_changed"
-  | "trigger_changed"
-  | "effects_grow"
-  | "not_carried";
+  "not_active" | "nothing_changed" | "trigger_changed" | "effects_grow" | "not_carried";
 
 export type UnchangedVersionOutcome =
-  | { ok: true; version: number }
-  | { ok: false; reason: UnchangedVersionRefusal };
+  { ok: true; version: number } | { ok: false; reason: UnchangedVersionRefusal };
 
 export function sameTrigger(previous: unknown, next: unknown): boolean {
   const before = readStoredDefinition(previous);

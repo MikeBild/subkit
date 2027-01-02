@@ -21,9 +21,7 @@ export const turnLoopBudgetStopCondition = ({
 };
 
 type FallbackSynthesisReason =
-  | "next_prompt_from_tool"
-  | "loop_warnings_no_signal"
-  | "tool_results_summary";
+  "next_prompt_from_tool" | "loop_warnings_no_signal" | "tool_results_summary";
 
 function resultRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)

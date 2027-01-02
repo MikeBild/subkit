@@ -17,9 +17,7 @@ import type { ToolContext, ToolResult } from "../../index.ts";
 import { taskRunMarkerOf } from "../task-run-guard.ts";
 
 export type RunTargetRef =
-  | { kind: "matched"; id: string }
-  | { kind: "unmatched" }
-  | { kind: "absent" };
+  { kind: "matched"; id: string } | { kind: "unmatched" } | { kind: "absent" };
 
 export async function runWorkflowTargetRef(
   ctx: Pick<ToolContext, "db" | "tenant_id" | "getDraft">,
@@ -49,8 +47,7 @@ export async function runHandsOverToFinalCard(
 }
 
 export type GateCoverage =
-  | { covered: true; authority_id: string; environment: "dev" | "prod" }
-  | { covered: false };
+  { covered: true; authority_id: string; environment: "dev" | "prod" } | { covered: false };
 
 const GATE_UNCOVERED: GateCoverage = { covered: false };
 

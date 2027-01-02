@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -48,6 +49,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+qa_launcher_stage "$output" release
 if [[ -n "${QA_CANDIDATE_RELEASE_CACHE:-}" ]]; then
   mkdir -p "$assets"
   cp "$QA_CANDIDATE_RELEASE_CACHE/"{release.json,SHA256SUMS,SHA256SUMS.sig,docker-compose.yml} "$assets/"
@@ -84,9 +86,12 @@ services:
     ports:
       - "127.0.0.1:$s3_port:9000"
 YAML
+qa_launcher_stage "$output" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+qa_launcher_stage "$output" object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
 s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
+qa_launcher_stage "$output" command-line
 cli="$runtime/subkit"
 if [[ -n "${QA_FIRST_CLI_CACHE:-}" ]]; then cp "$QA_FIRST_CLI_CACHE" "$cli"; else
   curl -fsSL --retry 2 "https://github.com/MikeBild/subkit/releases/download/$tag/subkit-linux-x64" -o "$cli"
@@ -97,6 +102,7 @@ chmod 700 "$cli"
 bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 export QA_FIXTURE_KEY=$(openssl rand -hex 16)
+qa_launcher_stage "$output" local-fixtures
 node "$root/qa/exploratory/chat-consent/fixture.mjs" "$runtime/fixture-port" "$output/fixture.jsonl" &
 fixture_pid=$!
 for _ in $(seq 1 20); do
@@ -117,6 +123,7 @@ if [[ "$mode" == shift-updates ]]; then
   curl --noproxy '*' -fsS "$QA_CONSENT_ISSUER/health" >/dev/null
 fi
 cd "$runtime"
+qa_launcher_stage "$output" engine-readiness
 env -i TZ=UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 NO_PROXY=127.0.0.1,localhost \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
@@ -129,6 +136,7 @@ engine_pid=$!
 for _ in $(seq 1 50); do
   if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
   if ! kill -0 "$engine_pid" 2>/dev/null; then
+    echo "Engine exited before it was ready" >&2
     python3 - "$runtime/engine.log" <<'PYLOG'
 import json
 import re
@@ -149,5 +157,6 @@ PYLOG
   sleep 1
 done
 curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
+qa_launcher_stage "$output" journey
 export QA_CONSENT_MODE="$mode" QA_CONSENT_POSTGRES="$project-postgres-1"
 node "$root/qa/exploratory/chat-consent/journey.mjs"

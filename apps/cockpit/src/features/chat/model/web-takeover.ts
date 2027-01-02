@@ -17,13 +17,7 @@ export const JOIN_TRIES = 20;
 const DEVICE_TRIES = 3;
 
 export type TakeoverPhase =
-  | "connecting"
-  | "live"
-  | "lost"
-  | "replaced"
-  | "ended"
-  | "elsewhere"
-  | "insecure";
+  "connecting" | "live" | "lost" | "replaced" | "ended" | "elsewhere" | "insecure";
 
 export interface TakeoverStreamFrame {
   event: string;

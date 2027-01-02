@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 142 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 146 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -149,10 +149,10 @@
 | [operator-doctor-identifies-database-behind-live-engine-as-not-ready](operator-doctor-identifies-database-behind-live-engine-as-not-ready.md) | Diagnose the database while the Engine remains live | automated |
 | [operator-keeps-pending-settings-when-unsupervised-restart-is-refused](operator-keeps-pending-settings-when-unsupervised-restart-is-refused.md) | Keep the pending settings after an unsupervised restart is refused | automated |
 | [operator-live-log-follows-explicit-start-time](operator-live-log-follows-explicit-start-time.md) | Honor the explicit start time when following diagnostics | spec only |
-| [operator-maintenance-stop-finishes-gracefully-and-reopens-result](operator-maintenance-stop-finishes-gracefully-and-reopens-result.md) | Stop the Engine gracefully and reopen the original file | spec only |
-| [operator-persist-upload-in-configured-filesystem-root](operator-persist-upload-in-configured-filesystem-root.md) | Reopen an uploaded file stored under the configured filesystem root | spec only |
-| [operator-recover-startup-from-missing-storage-parent](operator-recover-startup-from-missing-storage-parent.md) | Correct a missing storage parent after preflight refusal | spec only |
-| [operator-refuse-activation-of-superseded-runtime-candidate](operator-refuse-activation-of-superseded-runtime-candidate.md) | Refuse activation of an obsolete candidate and activate the newest | spec only |
+| [operator-maintenance-stop-finishes-gracefully-and-reopens-result](operator-maintenance-stop-finishes-gracefully-and-reopens-result.md) | Stop the Engine gracefully and reopen the original file | automated |
+| [operator-persist-upload-in-configured-filesystem-root](operator-persist-upload-in-configured-filesystem-root.md) | Reopen an uploaded file stored under the configured filesystem root | automated |
+| [operator-recover-startup-from-missing-storage-parent](operator-recover-startup-from-missing-storage-parent.md) | Correct a missing storage parent after preflight refusal | automated |
+| [operator-refuse-activation-of-superseded-runtime-candidate](operator-refuse-activation-of-superseded-runtime-candidate.md) | Refuse activation of an obsolete candidate and activate the newest | automated |
 | [operator-reject-invalid-runtime-batch-without-partial-write](operator-reject-invalid-runtime-batch-without-partial-write.md) | Operator rejects a mixed invalid config batch without a partial write | spec only |
 | [operator-reject-live-storage-root-change-without-moving-objects](operator-reject-live-storage-root-change-without-moving-objects.md) | Keep the active storage binding after a rejected live edit | spec only |
 | [operator-reopen-in-flight-workflow-effect-after-supervised-restart](operator-reopen-in-flight-workflow-effect-after-supervised-restart.md) | Reopen the same workflow effect after a supervised restart accepted during an active step | spec only |

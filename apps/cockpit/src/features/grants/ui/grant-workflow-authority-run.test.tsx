@@ -93,6 +93,8 @@ async function grantWithRun(inputSchema: Record<string, unknown> | null) {
     HTMLFormElement: dom.window.HTMLFormElement,
     Node: dom.window.Node,
     NodeFilter: dom.window.NodeFilter,
+    Element: dom.window.Element,
+    EventTarget: dom.window.EventTarget,
     MutationObserver: dom.window.MutationObserver,
     CustomEvent: dom.window.CustomEvent,
     Event: dom.window.Event,

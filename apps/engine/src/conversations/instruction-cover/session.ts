@@ -1,10 +1,7 @@
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 
 export type SessionRefusal =
-  | "no_person"
-  | "no_browser_session"
-  | "not_interactive_surface"
-  | "task_run";
+  "no_person" | "no_browser_session" | "not_interactive_surface" | "task_run";
 
 const INTERACTIVE_SURFACES = new Set(["web", "chat"]);
 

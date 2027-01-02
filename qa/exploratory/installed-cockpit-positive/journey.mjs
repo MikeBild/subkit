@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import { createServer, request as forwardRequest } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { subjectEngineVersion } from '../subject-version.mjs';
@@ -95,6 +96,8 @@ try {
   secrets.push(member.invite.plaintext_token);
   await api('/v1/identity/invites/redeem',200,{method:'POST',body:{token:member.invite.plaintext_token}});
   const key = await keyFor(member.id,boot.api_key);
+  // Reading file content with an API key needs the workspace rule for it (#1442).
+  await allowWorkspaceEgressWithKey(base,boot.api_key);
   const {chromium} = await import(env.QA_PLAYWRIGHT_MODULE ? pathToFileURL(env.QA_PLAYWRIGHT_MODULE).href : 'playwright');
   browser = await chromium.launch({executablePath:'/usr/bin/chromium'});
   results.chromium = browser.version();

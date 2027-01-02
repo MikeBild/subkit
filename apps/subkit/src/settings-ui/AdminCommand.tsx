@@ -13,9 +13,7 @@ interface Props {
 }
 
 type GateState =
-  | { kind: "loading" }
-  | { kind: "ready"; isAdmin: boolean }
-  | { kind: "error"; message: string };
+  { kind: "loading" } | { kind: "ready"; isAdmin: boolean } | { kind: "error"; message: string };
 
 export const AdminCommand: React.FC<Props> = ({ client, tenant, onDismiss }) => {
   const [state, setState] = useState<GateState>({ kind: "loading" });

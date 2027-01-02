@@ -1,8 +1,7 @@
 import { SPEECH_MAX_TRANSCRIPT_CHARS } from "./limits.ts";
 
 export type TranscriptOutcome =
-  | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "no_speech" };
+  { readonly kind: "text"; readonly text: string } | { readonly kind: "no_speech" };
 
 const NON_SPEECH =
   /^[\s.…\-–—]*(\[(blank_audio|silence|music|no speech)\]|\((silence|music)\))?[\s.…\-–—]*$/i;

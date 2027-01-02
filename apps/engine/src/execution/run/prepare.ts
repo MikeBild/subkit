@@ -58,8 +58,7 @@ export interface RunExecutionParams {
 }
 
 export type PreparedRun =
-  | { kind: "not_started"; result: RunResult }
-  | { kind: "ready"; env: RunEnv };
+  { kind: "not_started"; result: RunResult } | { kind: "ready"; env: RunEnv };
 
 async function executionLlmTokens(
   db: Db,

@@ -251,8 +251,7 @@ async function applyContent(
 }
 
 export type ReplaceBytesOutcome =
-  | ContentChange
-  | { kind: "scan_rejected"; verdict: "infected" | "timeout" };
+  ContentChange | { kind: "scan_rejected"; verdict: "infected" | "timeout" };
 
 export async function replaceFileBytes(
   db: Db,
@@ -288,9 +287,7 @@ export async function replaceFileBytes(
 }
 
 export type RestoreOutcome =
-  | ContentChange
-  | { kind: "current_version" }
-  | { kind: "version_not_found" };
+  ContentChange | { kind: "current_version" } | { kind: "version_not_found" };
 
 export async function restoreFileVersion(
   db: Db,

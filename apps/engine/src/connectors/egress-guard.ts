@@ -105,8 +105,7 @@ export function _installEgressLookupForTests(lookupImpl: EgressLookup): () => vo
 }
 
 export type EgressTenantScope =
-  | { tenant_id: string; exec: Executor }
-  | { tenant_id?: undefined; exec?: undefined };
+  { tenant_id: string; exec: Executor } | { tenant_id?: undefined; exec?: undefined };
 
 export type EgressGuardContext = EgressTenantScope & {
   mode?: EgressGuardMode;

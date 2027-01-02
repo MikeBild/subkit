@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-29
+Next free ID: UI-30
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -121,3 +121,5 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-15 | Read the tools of a connected MCP server from the chat and over MCP | Spec ready | features/PROJ-15-read-the-tools-of-a-connected-mcp-server-from-th |
 | PROJ-16 | Add a knowledge source from a web address and read it again with the CLI | Spec ready | features/PROJ-16-add-a-knowledge-source-from-a-web-address-and-re |
 | QA-14524 | Automate 2 http journeys | Spec ready | features/QA-14524-automate-2-http-journeys |
+| UI-29 | Automate 4 cli journeys | Spec ready | features/UI-29-automate-4-cli-journeys |
+| QA-14523 | Automate 4 http journeys | Spec ready | features/QA-14523-automate-4-http-journeys |

@@ -44,8 +44,7 @@ export function setLocalCommandConfirmDepsForTests(
 }
 
 export type LocalCommandConfirmOutcome =
-  | { ok: true }
-  | { ok: false; code: string; message: string };
+  { ok: true } | { ok: false; code: string; message: string };
 
 export async function confirmLocalCommandForConnector(p: {
   db: Db;

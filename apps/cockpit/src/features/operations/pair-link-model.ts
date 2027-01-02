@@ -5,8 +5,7 @@ export const PAIR_SEARCH_PARAM = "pair";
 export type ClosedPairState = Exclude<PairState, "pending">;
 
 export type PairLinkRow =
-  | { key: "at"; at: string }
-  | { key: "reason"; reason: NonNullable<PairApproval["stale_reason"]> };
+  { key: "at"; at: string } | { key: "reason"; reason: NonNullable<PairApproval["stale_reason"]> };
 
 export type PairLinkTarget =
   | { kind: "none" }

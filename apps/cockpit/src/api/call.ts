@@ -55,12 +55,7 @@ export type ApiResponse<P extends ApiPath, M extends ApiMethod> =
     : never;
 
 type QueryValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | ReadonlyArray<string | number | boolean>;
+  string | number | boolean | null | undefined | ReadonlyArray<string | number | boolean>;
 
 type OptionalKey<K extends string, T> = [T] extends [never]
   ? { readonly [_ in K]?: never }

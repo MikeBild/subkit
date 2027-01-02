@@ -5,10 +5,7 @@ import {
 } from "@shared/vault-handle.ts";
 
 export type VaultInjectionFailure =
-  | "parse_error"
-  | "secret_withheld"
-  | "key_not_found"
-  | "decrypt_failed";
+  "parse_error" | "secret_withheld" | "key_not_found" | "decrypt_failed";
 
 export type VaultInjection =
   | { readonly ok: true; readonly value: string; readonly secrets: readonly string[] }

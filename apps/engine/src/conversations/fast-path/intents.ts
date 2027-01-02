@@ -1,11 +1,7 @@
 import type { ReplyLanguage } from "../fast-path-lists.ts";
 
 export type CatalogKind =
-  | "workflows"
-  | "connectors"
-  | "executions"
-  | "schedules"
-  | "knowledge_sources";
+  "workflows" | "connectors" | "executions" | "schedules" | "knowledge_sources";
 
 const LIST_RES: Record<CatalogKind, readonly RegExp[]> = {
   workflows: [

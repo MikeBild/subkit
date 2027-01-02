@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -48,6 +49,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+qa_launcher_stage "$output" release
 if [[ -n "${QA_CANDIDATE_RELEASE_CACHE:-}" ]]; then
   mkdir -p "$assets"
   cp "$QA_CANDIDATE_RELEASE_CACHE/"{release.json,SHA256SUMS,SHA256SUMS.sig,docker-compose.yml} "$assets/"
@@ -88,9 +90,12 @@ services:
     ports:
       - "127.0.0.1:$s3_port:9000"
 YAML
+qa_launcher_stage "$output" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+qa_launcher_stage "$output" object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
 s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
+qa_launcher_stage "$output" command-line
 cli="$runtime/subkit"
 if [[ -n "${QA_FIRST_CLI_CACHE:-}" ]]; then cp "$QA_FIRST_CLI_CACHE" "$cli"; else
   curl -fsSL --retry 2 "https://github.com/MikeBild/subkit/releases/download/$tag/subkit-linux-x64" -o "$cli"
@@ -134,6 +139,7 @@ start_engine() {
   for _ in $(seq 1 50); do
     if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
     if ! kill -0 "$engine_pid" 2>/dev/null; then
+      echo "Engine exited before it was ready" >&2
       python3 - "$runtime/engine.log" <<'PYLOG'
 import json
 import re
@@ -155,6 +161,7 @@ PYLOG
   done
   curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
 }
+qa_launcher_stage "$output" engine-readiness
 start_engine
 if [[ -n "${QA_COCKPIT_RESTART_SETUP:-}" ]]; then
   node "$QA_COCKPIT_RESTART_SETUP"
@@ -163,4 +170,5 @@ if [[ -n "${QA_COCKPIT_RESTART_SETUP:-}" ]]; then
   engine_pid=
   start_engine
 fi
+qa_launcher_stage "$output" journey
 node "${2:-$root/qa/exploratory/installed-cockpit-positive/journey.mjs}"

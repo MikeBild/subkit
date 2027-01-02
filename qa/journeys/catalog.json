@@ -7253,6 +7253,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-ui29-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui29/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "operator-maintenance-stop-finishes-gracefully-and-reopens-result",
+        "operator-persist-upload-in-configured-filesystem-root",
+        "operator-recover-startup-from-missing-storage-parent",
+        "operator-refuse-activation-of-superseded-runtime-candidate"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14498-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -7592,6 +7611,25 @@
         "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
         "chat-first-18-write-never-executes-without-confirmation"
       ]
+    },
+    "launcher-qa14523-http": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-journeys/qa14523/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "http-file-finalize-repeat-preserves-content",
+        "http-setup-connector-suggestions-boundary",
+        "http-setup-first-job-boundary",
+        "intake-body-edit-rejects-empty-replacement-without-changing-original"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -10448,16 +10486,17 @@
       "given": "Managed Cloud Linux with signed Engine and CLI, disposable local-workspace launcher and PostgreSQL, synthetic stock-count bytes and authenticated loopback traffic. Independent Engine output and HTTP controls.",
       "action": "Send SIGTERM to the released Engine, wait for its own exit, start it again and download the same file.",
       "expected": "SIGTERM gives a normal shutdown exit and the original uploaded file can be reopened after the next healthy start.",
-      "readback": "{\"stop\": {\"exit\": 0, \"operatorForced\": false, \"elapsedSeconds\": 1}, \"stopEvents\": [{\"action\": \"shutdown.begin\", \"at\": \"2026-11-26T18:51:27.453Z\"}, {\"action\": \"shutdown.complete\", \"at\": \"2026-11-26T18:51:27.501Z\"}], \"ready\": 200, \"sameBytes\": true}",
+      "readback": "Live run on main (launcher-ui29-cli): after SIGTERM the Engine process exited 0 on its own within a second and printed shutdown.begin and shutdown.complete. Started again with the same inputs it became ready as a new process, and subkit files download returned the uploaded bytes with the same SHA-256.",
       "channel": "Launcher process and signed CLI",
       "source": {
-        "path": "qa/exploratory/operator-maintenance/journey.mjs",
-        "line": 189
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 57
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "SIGTERM gives a normal shutdown exit and the original uploaded file can be reopened after the next healthy start."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-persist-upload-in-configured-filesystem-root",
@@ -10467,16 +10506,17 @@
       "given": "Managed Cloud Linux, signed Linux Engine and CLI, isolated PostgreSQL, documented local workspace Engine storage, synthetic stock-count data and loopback HTTP only.",
       "action": "Start the Engine in local workspace mode with a dedicated filesystem root, upload a synthetic file, restart the Engine, read metadata and download the same file.",
       "expected": "The file identity and bytes survive the restart and its original content is under the configured root.",
-      "readback": "{\"metadataStatus\": 200, \"sameId\": true, \"baselineHash\": \"d21bbb91036beae6fc45df89d39bdf1b4844d2dd3cf747f7969551759fbc8dd2\", \"reopenedHash\": \"d21bbb91036beae6fc45df89d39bdf1b4844d2dd3cf747f7969551759fbc8dd2\", \"diskMatches\": 1, \"newEngineProcess\": true}",
+      "readback": "Live run on main (launcher-ui29-cli): before and after the restart as a new process GET /v1/files/{id} answered 200 with the same id, file name, size and SHA-256, subkit files download returned the uploaded bytes, and the same single object below the configured storage root held them.",
       "channel": "Signed CLI, public HTTP and filesystem readback",
       "source": {
-        "path": "qa/exploratory/operator-runtime/journey.mjs",
-        "line": 194
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 66
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The file identity and bytes survive the restart and its original content is under the configured root."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-recover-startup-from-missing-storage-parent",
@@ -10486,16 +10526,17 @@
       "given": "Managed Cloud Linux with signed Engine and CLI, disposable local-workspace launcher and PostgreSQL, synthetic stock-count bytes and authenticated loopback traffic. Independent Engine output and HTTP controls.",
       "action": "Try to start with a nonexistent storage parent, read the diagnostic, restore the original configured root and relaunch.",
       "expected": "A missing filesystem parent prevents startup with a useful remedy. Correct configuration restores readiness and the same existing file.",
-      "readback": "{\"invalidExit\": 3, \"refused\": [{\"code\": \"object_store_unreachable\", \"missingParent\": true, \"remediation\": true}], \"ready\": 200, \"sameBytes\": true}",
+      "readback": "Live run on main (launcher-ui29-cli): with a storage root whose parent folder did not exist the Engine exited 3, answered no HTTP request, did not create the parent and printed preflight.refused with reason root_parent_missing and the advice to create the parent folder of OBJECT_STORAGE_ROOT or choose another folder. With the original root /ready answered 200, and the metadata and bytes of the existing file were unchanged.",
       "channel": "Launcher process, HTTP and signed CLI",
       "source": {
-        "path": "qa/exploratory/operator-maintenance/journey.mjs",
-        "line": 193
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 76
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A missing filesystem parent prevents startup with a useful remedy. Correct configuration restores readiness and the same existing file."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-refuse-activation-of-superseded-runtime-candidate",
@@ -10505,16 +10546,17 @@
       "given": "Managed Cloud Linux. Signed Engine and CLI, isolated PostgreSQL and local workspace, separate synthetic operator identities. Chromium reopened HTTP responses.",
       "action": "Save two sequential candidates, try activating the older one, read the active revision through the other identity and then activate the newest.",
       "expected": "Activating the superseded revision returns HTTP 409 with no change to the active revision. The latest revision can still be activated.",
-      "readback": "{\"old\": 4, \"newest\": 5, \"staleActivation\": {\"status\": 409, \"code\": \"revision_conflict\"}, \"afterStale\": 3, \"baseline\": 3, \"newestActivation\": {\"status\": 200, \"saved\": 5, \"active\": 5, \"activation\": \"active\"}, \"active\": 5, \"effective\": \"trace\"}",
+      "readback": "Live run on main (launcher-ui29-cli): with revision 1 active, the operator saved log.level debug as revision 2 and trace as revision 3. Activating revision 2 answered HTTP 409 revision_conflict and the second operator still read active revision 1. Activating revision 3 answered 200, the second operator read active revision 3, and subkit settings get log.level returned trace.",
       "channel": "Public HTTP and signed Linux CLI",
       "source": {
-        "path": "qa/exploratory/operator-config-conflicts/journey.mjs",
-        "line": 220
+        "path": "qa/cli/ui29/cases.mjs",
+        "line": 91
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Activating the superseded revision returns HTTP 409 with no change to the active revision. The latest revision can still be activated."
-      ]
+      ],
+      "suite": "launcher-ui29-cli"
     },
     {
       "id": "operator-reject-invalid-runtime-batch-without-partial-write",
@@ -30658,16 +30700,17 @@
       "given": "Synthetic local workspace with two independent member identities.",
       "action": "Exercise a upload lifecycle operation and read it back through an independent workspace identity.",
       "expected": "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable.",
-      "readback": "{\"after\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"before\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"code\": \"conflict\", \"readback\": {\"code\": null, \"status\": 200, \"text\": \"Synthetic released content\"}, \"status\": 409}",
+      "readback": "Live run on main (launcher-qa14523-http): a member uploaded unique bytes and finalized them; the independent reader saw the file ready as version 1 and downloaded it. The second finalize answered 409 conflict. The reader then saw the same version 1 and SHA-256, still ready, and downloaded exactly the same bytes in their browser session.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-upload-lifecycle/journey.mjs",
-        "line": 110
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-file-first-version-is-current-on-create",
@@ -31382,16 +31425,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": [\"synthetic-service-00\", \"synthetic-service-01\", \"synthetic-service-02\", \"synthetic-service-03\", \"synthetic-service-04\", \"synthetic-service-05\", \"synthetic-service-06\", \"synthetic-service-07\", \"synthetic-service-08\", \"synthetic-service-09\", \"synthetic-service-10\", \"synthetic-service-11\", \"synthetic-service-12\", \"synthetic-service-13\", \"synthetic-service-14\", \"synthetic-service-15\", \"synthetic-service-16\", \"synthetic-service-17\", \"synthetic-service-18\", \"synthetic-service-19\", \"synthetic-service-20\", \"synthetic-service-21\", \"synthetic-service-22\", \"synthetic-service-23\", \"synthetic-service-24\", \"synthetic-service-25\", \"synthetic-serv...",
+      "readback": "Live run on main (launcher-qa14523-http): saving 50 connector slugs answered 200 and a second, separately issued key of the same member read exactly those 50 in order. A replacement with 51 different slugs answered 400 bad_request, and the second key still read the first 50.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-environment-choice-clears-only-environment-unset",
@@ -31441,16 +31485,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"before\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"rejected\": {\"code\": \"bad_request\", \"http\": 400}, \"unchangedTimestamp\": true}",
+      "readback": "Live run on main (launcher-qa14523-http): saving a first job of 120 non-ASCII characters answered 200 and a second, separately issued key of the same member read exactly that text. A different text of 121 characters answered 400 bad_request, and the second key still read the first text.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-first-job-trims-and-rejects-blank-text",
@@ -32439,16 +32484,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Save a valid body edit then submit an empty replacement.",
       "expected": "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact.",
-      "readback": "The first edit returned 200 and kept the original. The empty replacement returned 400 bad_request and independent readback confirmed the last valid state.",
+      "readback": "Live run on main (launcher-qa14523-http): a member's body edit answered 200; the independent reader saw the revised body as version 2 and the unchanged original capture. The empty replacement answered 400 bad_request, and the reader then saw the same body, version, title, state and original capture.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/intake-body-boundaries/journey.mjs",
-        "line": 80
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "intake-capture-retains-author-and-publication-text",
