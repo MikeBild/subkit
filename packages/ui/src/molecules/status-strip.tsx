@@ -29,7 +29,7 @@ export function StatusStrip({
       )}
     >
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", stripDot[tone])} />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 grow basis-48 flex-wrap items-center gap-2">{children}</div>
       {action}
     </div>
   );

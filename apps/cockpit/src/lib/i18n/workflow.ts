@@ -56,7 +56,13 @@ export const workflowEn = {
   "workflows.trigger.schedulePaused": "Schedule (paused)",
   "workflows.trigger.scheduleHeld": "Schedule (blocked)",
   "workflows.trigger.scheduleInactive": "Schedule (workflow not active)",
+  "workflows.trigger.scheduleWaiting": "Schedule (waiting for the first confirmation)",
   "workflows.trigger.scheduleUnbound": "Manual · no schedule",
+  "workflowSchedule.waiting.first":
+    "Planned: {rhythm}. The schedule starts after the first confirmation.",
+  "workflowSchedule.waiting.changed":
+    "New schedule: {rhythm}. It applies once the change is confirmed.",
+  "workflowSchedule.waiting.open": "Open confirmation",
   "workflows.trigger.webhookUnbound": "Manual · no webhook",
   "workflows.health": "Health: {state}",
   "workflow.testRunSecondary": "Runs a temporary copy; steps that write are held back.",
@@ -479,7 +485,13 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "workflows.trigger.schedulePaused": "Zeitplan (pausiert)",
   "workflows.trigger.scheduleHeld": "Zeitplan (blockiert)",
   "workflows.trigger.scheduleInactive": "Zeitplan (Workflow nicht aktiv)",
+  "workflows.trigger.scheduleWaiting": "Zeitplan (wartet auf die erste Bestätigung)",
   "workflows.trigger.scheduleUnbound": "Manuell · kein Zeitplan",
+  "workflowSchedule.waiting.first":
+    "Geplant: {rhythm}. Der Zeitplan startet nach der ersten Bestätigung.",
+  "workflowSchedule.waiting.changed":
+    "Neuer Zeitplan: {rhythm}. Er gilt, sobald die Änderung bestätigt ist.",
+  "workflowSchedule.waiting.open": "Bestätigung öffnen",
   "workflows.trigger.webhookUnbound": "Manuell · kein Webhook",
   "workflows.health": "Zustand: {state}",
   "workflow.testRunSecondary": "Läuft als Kopie; schreibende Schritte werden zurückgehalten.",

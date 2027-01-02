@@ -17,12 +17,14 @@ export function isOpenConversation(status: string): boolean {
 
 export function openConversationFor<T extends Candidate>(
   items: readonly T[],
-  subject: { workflowId: string; userId: string },
+  subject: { workflowId: string; userId: string; awaiting?: boolean },
 ): T | null {
   return (
     items.find(
       (conversation) =>
-        isOpenConversation(conversation.status) &&
+        (subject.awaiting
+          ? conversation.status === "awaiting_input"
+          : isOpenConversation(conversation.status)) &&
         conversation.owner_id === subject.userId &&
         conversation.target_workflow_id === subject.workflowId &&
         !conversation.hidden,

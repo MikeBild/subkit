@@ -320,3 +320,30 @@ for (const cron of ["0 8 * * *", "every:900", "0 9 * * 1-5"]) {
     expect(flow.current()?.cron).toBe(cron);
   });
 }
+
+isolated(
+  "#1817: the schedule section names a schedule that waits for its confirmation",
+  async () => {
+    const app = await mount(`/workflows/${WORKFLOW}#workflow-section-use`, {
+      permissions: ALL_PERMISSIONS,
+      routes: {
+        ...scenario().routes,
+        [`/v1/workflows/${WORKFLOW}`]: () => ({
+          ...workflow,
+          current_version_id: null,
+          pending_schedule: {
+            cron: "0 7 * * *",
+            timezone: "UTC",
+            workflow_version_id: "draft",
+            state: "activation_required",
+          },
+        }),
+      },
+    });
+    await app.click("workflow-invocation-tab-schedule");
+    const line = app.find("schedule-none")?.textContent ?? "";
+    expect(line).toContain("07:00");
+    expect(line).toContain(app.t("workflowSchedule.waiting.first").split("{rhythm}")[1] ?? "");
+    expect(line).not.toContain(app.t("schedule.none"));
+  },
+);

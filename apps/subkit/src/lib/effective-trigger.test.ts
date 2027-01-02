@@ -44,6 +44,31 @@ describe("effectiveTriggerLabel", () => {
     ).toBe("schedule declared, not bound");
   });
 
+  test("a schedule that waits for its confirmation never reads as an active one", () => {
+    const pending_schedule = {
+      cron: "0 7 * * *",
+      timezone: "Europe/Berlin",
+      workflow_version_id: "v2",
+      state: "activation_required" as const,
+    };
+    expect(
+      effectiveTriggerLabel({
+        effective_trigger: { kind: "schedule", source: "definition", state: "activation_required" },
+        schedule: null,
+        pending_schedule,
+      }),
+    ).toBe("schedule 0 7 * * * Europe/Berlin (waits for the first confirmation)");
+    expect(
+      effectiveTriggerLabel({
+        effective_trigger: { kind: "schedule", source: "binding", state: "active" },
+        schedule,
+        pending_schedule,
+      }),
+    ).toBe(
+      "schedule 7 * * * * UTC; changed schedule 0 7 * * * Europe/Berlin (waits for confirmation)",
+    );
+  });
+
   test("webhooks report their active count; nothing at all is request", () => {
     expect(
       effectiveTriggerLabel({
