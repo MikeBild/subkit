@@ -107,4 +107,32 @@ describe("conversation provider tool selection", () => {
       expect(named.filter((name) => !offered.includes(name))).toEqual([]);
     }
   });
+
+  test("bug #1856: the limit never hides the person's tasks, schedules, notes or the diagnosis", () => {
+    for (const skills of [[], [CONNECTOR_AUTHORING_SKILL, WORKFLOW_AUTHORING_SKILL]]) {
+      const visible = filterByAuthoringPalette(
+        listTools(),
+        createEmptyDraftDocument(),
+        new Set(skills),
+      ).map((entry) => entry.name);
+      const tools = Object.fromEntries(visible.map((name) => [name, sample]));
+      const offered =
+        createToolSelection()(tools, undefined, null, false, [], NAMED_PALETTE_TOOLS) ?? [];
+      expect(visible.length).toBeGreaterThan(128);
+      expect(offered).toEqual(
+        expect.arrayContaining([
+          "ai_connection_status",
+          "diagnose_workflow",
+          "find_my_notes",
+          "find_task",
+          "get_task",
+          "get_task_run",
+          "list_schedules",
+          "list_tasks",
+          "propose_workflow_repair",
+          "read_my_note",
+        ]),
+      );
+    }
+  });
 });
