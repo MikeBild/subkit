@@ -58,6 +58,19 @@ const RELEVANT_READS: ReadonlySet<string> = new Set([
   "probe_connector",
 ]);
 
+const PERSONAL_WORK_READS: ReadonlySet<string> = new Set([
+  "ai_connection_status",
+  "diagnose_workflow",
+  "find_my_notes",
+  "find_task",
+  "get_task",
+  "get_task_run",
+  "list_schedules",
+  "list_tasks",
+  "propose_workflow_repair",
+  "read_my_note",
+]);
+
 const ALWAYS_AVAILABLE_CLEANUP: ReadonlySet<string> = new Set([
   "analyze_knowledge_source",
   "apply_package_import",
@@ -155,6 +168,7 @@ const SKILL_UNLOCKS: ReadonlyArray<{ skill: string; tools: ReadonlyArray<Readonl
 export const NAMED_PALETTE_TOOLS: ReadonlySet<string> = new Set([
   ...ALWAYS_VISIBLE,
   ...RELEVANT_READS,
+  ...PERSONAL_WORK_READS,
   ...ALWAYS_AVAILABLE_CLEANUP,
   ...ALWAYS_AVAILABLE_EXECUTION,
   ...REVIEW_DECISIONS,
