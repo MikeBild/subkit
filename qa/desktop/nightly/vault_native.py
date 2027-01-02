@@ -608,6 +608,16 @@ def only_this_mac(ctx, operator):
             operator.request("DELETE", "/v1/devices/" + str(UUID(row["id"])), status=204)
 
 
+def follow_requests(author, reader, cleanup):
+    """A new account has the rule "Ask before writing", so every sign-in would ask. These journeys check what the
+    person's own words cover, so the person turns the rule off and follows the workspace again afterwards."""
+    setup = "/v1/identity/me/setup"
+    cleanup.callback(author.request, "PUT", setup, {"ask_before_writing": None})
+    author.request("PUT", setup, {"ask_before_writing": False})
+    if reader.get(setup).get("ask_before_writing") is not False:
+        raise RuntimeError("the rule Ask before writing is still on for the fixture person")
+
+
 def run_chat(ctx, deadline, capture_window=None):
     runtime = Path(os.environ["QA_RUNTIME"])
     log = Path(os.environ["QA_SIGNIN_ENGINE_LOG"])
@@ -634,6 +644,7 @@ def run_chat(ctx, deadline, capture_window=None):
             item = str(UUID(author.request("POST", "/v1/vault", body, 201)["id"]))
             cleanup.callback(author.request, "DELETE", "/v1/vault/" + item, status=204)
             return item
+        follow_requests(author, reader, cleanup)
         item = create_item(session.login_item())
         card = create_item(session.card_item()) if plan in ("redaction", "pay", *PAYMENT_CASES) else None
         legs = vm.execution_legs(plan)

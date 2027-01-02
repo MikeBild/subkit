@@ -155,11 +155,14 @@ class SignInPlansTest(unittest.TestCase):
     def test_tool_calls_pair_each_call_with_its_result(self):
         recorded = body(call("browser_open", {"url": "u"}, "c1"), result("c1", {"ok": True}),
                         call("browser_sign_in", {"origin": "https://examp1e.localhost"}, "c2"),
-                        result("c2", {"ok": False, "error_code": "origin_not_bound"}),
+                        result("c2", {"ok": False, "data": {"status": "not_run", "error_code": "origin_not_bound",
+                                                            "message": "Add the site in the vault."}}),
                         call("browser_snapshot", {}, "c3"))
         pairs = vm.tool_calls(recorded)
         self.assertEqual([(p["tool"], (p["result"] or {}).get("error_code")) for p in pairs],
                          [("browser_open", None), ("browser_sign_in", "origin_not_bound"), ("browser_snapshot", None)])
+        self.assertTrue(vm.vb.refused(pairs[1]["result"], vm.vb.ORIGIN_REFUSALS))
+        self.assertIn("vault", pairs[1]["result"]["message"])
         self.assertIsNone(pairs[-1]["result"])
         self.assertEqual(pairs[1]["args"]["origin"], "https://examp1e.localhost")
 

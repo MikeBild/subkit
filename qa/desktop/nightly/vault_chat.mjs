@@ -1,4 +1,5 @@
 import { submitLateApproval } from './vault_late_approval.mjs';
+import { pendingPayment } from './vault_pending.mjs';
 // Use the same OIDC identity as the paired Mac. Only the new chat ID leaves this process.
 import { openedReport } from './vault_creation.mjs';
 import { finishHandover, openHandover } from './vault_handover.mjs';
@@ -101,13 +102,7 @@ try {
     if (expected.hostname !== 'shop.localhost' || expected.protocol !== 'https:' || expected.origin !== input.paymentOrigin) {
       throw new Error('payment requires the local fixture shop');
     }
-    const pending = await page.waitForFunction(async conversation => {
-      const response = await fetch('/v1/vault/payments?status=pending', { cache: 'no-store' });
-      if (!response.ok) throw new Error('payment list unavailable');
-      const matches = (await response.json()).items.filter(p => p.conversation_id === conversation);
-      return matches.length === 1 && matches[0];
-    }, chat, { timeout: 90000, polling: 300 });
-    const payment = await pending.jsonValue();
+    const payment = await pendingPayment(page, chat);
     if (payment.origin !== expected.origin || payment.amount_minor !== 2490 || payment.currency !== 'EUR'
         || payment.card?.brand !== 'visa' || payment.card?.last4 !== '4242') throw new Error('unexpected payment');
     // `hold`: the person never approves (AC-6 expiry, AC-8). `control`: the journey changes the page first

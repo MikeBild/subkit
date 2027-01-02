@@ -117,7 +117,7 @@ def tool_calls(body: dict) -> list[dict]:
     for message in messages:
         if message.get("role") == "tool" and message.get("tool_call_id"):
             parsed = next(_objects(message.get("content")), None)
-            results[message["tool_call_id"]] = parsed
+            results[message["tool_call_id"]] = vb.engine_failure(parsed)
     pairs = []
     for message in messages:
         if message.get("role") != "assistant":

@@ -29,6 +29,7 @@ class VaultRunnerTest(unittest.TestCase):
         self.log = root / "engine.log"
         self.log.touch()
         self.person, self.tenant, self.chat = [str(uuid4()) for _ in range(3)]
+        self.asks = []
         self.items, self.keys, self.settings = {}, {}, {}
         self.public_chats = {}
         config = root / "bundled-server-oidc/config"
@@ -65,6 +66,10 @@ class VaultRunnerTest(unittest.TestCase):
                     status = 204
                 elif key == "setup" and route == ("GET", "/v1/devices"):
                     result = {"items": [{"id": str(uuid4()), "enrolled_at": "2027-01-02T00:00:00Z"}]}
+                elif test.keys.get(key) == "Desktop QA author" and route == ("PUT", "/v1/identity/me/setup"):
+                    test.asks.append(body["ask_before_writing"])
+                elif test.keys.get(key) == "Desktop QA reader" and route == ("GET", "/v1/identity/me/setup"):
+                    result = {"ask_before_writing": test.asks[-1]}
                 elif key in test.keys and route == ("GET", "/v1/identity/whoami"):
                     result = {"id": test.person}
                 elif test.keys.get(key) == "Desktop QA author" and route == ("POST", "/v1/vault"):
@@ -128,6 +133,7 @@ class VaultRunnerTest(unittest.TestCase):
             rows = native.run_chat(self.ctx, time.time() + 5)
         self.assertTrue(all(r["passed"] for r in rows))
         self.assertFalse(self.items or self.keys)
+        self.assertEqual(self.asks, [False, None])
         self.assertEqual(self.settings["/v1/settings/llm.providers.openai.base_url"], self.session.model_url + "/v1")
         trace = json.loads((self.ctx.work / "vault-engine-requests.json").read_text())
         self.assertEqual(trace[0]["conversation_id"], self.chat)
