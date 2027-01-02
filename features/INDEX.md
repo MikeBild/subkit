@@ -121,3 +121,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-15 | Read the tools of a connected MCP server from the chat and over MCP | Spec ready | features/PROJ-15-read-the-tools-of-a-connected-mcp-server-from-th |
 | PROJ-16 | Add a knowledge source from a web address and read it again with the CLI | Spec ready | features/PROJ-16-add-a-knowledge-source-from-a-web-address-and-re |
 | QA-14523 | Automate 4 http journeys | Spec ready | features/QA-14523-automate-4-http-journeys |
+| QA-14525 | Automate 4 cockpit journeys | Spec ready | features/QA-14525-automate-4-cockpit-journeys |
