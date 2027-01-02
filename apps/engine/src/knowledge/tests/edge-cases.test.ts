@@ -69,7 +69,7 @@ describe.skipIf(skip)("knowledge/edge-cases", () => {
       ctx.testDb.db,
     );
 
-    expect(
+    await expect(
       createKnowledgeSource(
         {
           tenant_id: ctx.tenantId,
@@ -93,7 +93,7 @@ describe.skipIf(skip)("knowledge/edge-cases", () => {
       ctx.testDb.db,
     );
 
-    expect(
+    await expect(
       updateKnowledgeSource(
         {
           tenant_id: ctx.tenantId,
