@@ -34,7 +34,7 @@ A suite is one command in the catalog. It must:
 2. Isolate itself: its own Compose project from `QA_PROJECT`, ports from `SUBKIT_HOST_PORT`, `SUBKIT_DB_PORT` and `QA_FIXTURE_PORT`, its own keys.
 3. Write one receipt with a verdict per journey id: `passed`, `failed` with `expected` and `actual`, or `blocked` with a reason.
 4. Read every effect back through an independent channel.
-5. Put screenshots, logs and traces into the evidence directory, named after the journey id.
+5. Put screenshots, logs and traces into the evidence directory, named after the journey id. For a failed journey, the issue gets the screenshot as an HTML document, and its files stay with the run for 14 days under `failed-evidence/<journey id>`. Files that cannot be checked for credentials, such as `trace.zip`, are left out and named.
 6. Tear everything down and write `teardown.json`.
 7. Exit `77` when the environment cannot run it.
 

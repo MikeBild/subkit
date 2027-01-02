@@ -320,6 +320,7 @@ jobs:
           name: journeys-linux-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/failed-evidence/
             ${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-first-view.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-after-reload.jpg
@@ -410,6 +411,7 @@ jobs:
           name: journeys-desktop-attempt-${{ github.run_attempt }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/failed-evidence/
             ${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/
             ${{ env.REPORT_DIR }}/run/*/evidence/result.json
             ${{ env.REPORT_DIR }}/run/*/evidence/spec-results.json
