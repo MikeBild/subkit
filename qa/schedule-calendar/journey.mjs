@@ -87,7 +87,6 @@ try {
   assert.equal(excluded.execution_id,null);
   assert.deepEqual((await executions()).items,[]);
   await page.goto(new URL('/cockpit/workflows/'+draft.workflow_id,base).href);
-  await page.getByRole('tab',{name:'Schedule',exact:true}).click();
   const section=page.getByTestId('schedule-history');
   await section.getByText(/this day is excluded/i).first().waitFor();
   report.exclusion_visible=await section.innerText();
@@ -112,7 +111,6 @@ try {
   assert.equal(steps.items.find((step)=>step.step_key==='result')?.output_preview,17);
   report.allowed={occurrence:allowed,execution_id:execution.id,source:execution.request_source,output:17};
   await page.reload();
-  await page.getByRole('tab',{name:'Schedule',exact:true}).click();
   await section.getByText(/on time|several missed times/i).first().waitFor();
   report.final_history_visible=await section.innerText();
   await section.getByText(/this day is excluded/i).first().waitFor();

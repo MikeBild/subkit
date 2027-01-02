@@ -20,10 +20,10 @@ async function http(t,path,{method='GET',key=t.key,body,status=200}={}){
  return j;
 }
 async function bootstrap(n){
- const e=envFor(n);const t={base:e.QA_BASE,home:rt+'/home-'+n};mkdirSync(t.home,{recursive:true});
+ const e=envFor(n);const t={base:e.QA_BASE,home:rt+'/home-'+n,name:'Synthetic workspace '+n.toUpperCase()};mkdirSync(t.home,{recursive:true});
  const existing=existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{};
  if(existing[n]) return {...t,...existing[n]};
- const initial=await http(t,'/v1/bootstrap/complete',{method:'POST',key:null,body:{token:e.SUBKIT_BOOTSTRAP_KEY,admin_email:n+'@branding-qa.example',tenant_name:'Synthetic workspace '+n.toUpperCase(),llm_provider:'mock',llm_api_key:'mock'}});
+ const initial=await http(t,'/v1/bootstrap/complete',{method:'POST',key:null,body:{token:e.SUBKIT_BOOTSTRAP_KEY,admin_email:n+'@branding-qa.example',tenant_name:t.name,llm_provider:'mock',llm_api_key:'mock'}});
  const issued=await http(t,'/v1/identity/api-keys',{method:'POST',key:initial.api_key,status:201,body:{owner_kind:'user',owner_id:initial.user_id,name:'Branding QA administrator'}});
  const details={key:issued.plaintext_key};
  const who=await http(t,'/v1/identity/whoami',{key:details.key});
@@ -61,6 +61,18 @@ async function login(t,scheme='light'){
  assert.equal(await p.evaluate(async()=> (await fetch('/v1/cockpit/bootstrap')).status),200);
  return p;
 }
+// The workspace mark with its logo lives in the installed Cockpit; the browser rail holds the workspace switcher.
+async function openInstalled(t,scheme){
+ const p=await login(t,scheme);
+ const start=await p.evaluate(async()=>{
+  const {csrf_token}=await(await fetch('/v1/cockpit/bootstrap')).json();
+  const r=await fetch('/v1/cockpit/installations',{method:'POST',headers:{'content-type':'application/json','x-subkit-csrf':csrf_token},body:'{}'});
+  return {http:r.status,url:(await r.json()).start_url};
+ });
+ assert.equal(start.http,200);
+ await p.goto(t.base+start.url);
+ return p;
+}
 const screenshot=(p,name)=>p.screenshot({path:evidence+'/'+name+'.png'});
 async function mark(p,name,theme,allowThemeFallback=false){
  const w=p.getByTestId('cockpit-wordmark-name');
@@ -87,7 +99,7 @@ try {
   const proof = {};
   const expected = 'A workspace with one logo uses the same normalized PNG in both fresh Cockpit theme sessions and both documented CLI logo reads.';
   for (const theme of ['light', 'dark']) {
-   const page = await login(tenant, theme);
+   const page = await openInstalled(tenant, theme);
    await screenshot(page, 'single-logo-' + theme);
    const target = evidence + '/single-logo-' + theme + '.png.cli';
    const cockpit = await mark(page, null, theme, true);
@@ -114,14 +126,14 @@ try {
  if(initial.configured && process.env.QA_RESET_SYNTHETIC_BASELINE==='1') initial=reset(a,initial.revision);
  assert.deepEqual(initial,await http(a,path));assert.deepEqual(second,await http(b,path));
  assert.equal(initial.configured,false);assert.equal(second.configured,false);
- const bpage=await login(b);const bBefore=await mark(bpage,'SubKit');
+ const bpage=await openInstalled(b);const bBefore=await mark(bpage,b.name);
  await screenshot(bpage,'tenant-b-before');
  stage='customize';
  const original='Juniper Lab',newer='Juniper Lab Revised';
  const saved=update(a,payload(initial.revision,original,'Synthetic design lab','teal',{light:logo('light'),dark:logo('dark')}));
  assert.equal(saved.revision,initial.revision+1);assert.equal(saved.display_name,original);assert.equal(saved.palette,'teal');assert.deepEqual(saved.logos,{light:true,dark:true});
  assert.deepEqual(saved,await http(a,path));assert.deepEqual(saved,get(a));
- const pages={light:await login(a,'light'),dark:await login(a,'dark')};
+ const pages={light:await openInstalled(a,'light'),dark:await openInstalled(a,'dark')};
  const proofs={};
  const wordmarks={};
  for(const theme of ['light','dark']){
@@ -139,9 +151,9 @@ try {
  }
  assert.notEqual(proofs.light.cliPng.sha256,proofs.dark.cliPng.sha256);
  record('branding-customize-visible-theme-logos','Release CLI saves the subtitle, palette and two logos. Fresh Cockpit reload shows matching light/dark normalized PNG and teal palette.',{before:initial.revision,after:saved.revision,configured:saved.configured,proofs});
- record('branding-wordmark-name-visible','The saved branding display name is the visible wordmark in fresh signed-in Cockpit contexts.',{savedName:saved.display_name,wordmarks},Object.values(wordmarks).every(x=>x.visible===saved.display_name)?'passed':'failed');
+ record('branding-wordmark-name-visible','The workspace name is the visible wordmark in fresh signed-in Cockpit contexts; the deprecated branding name stays readable.',{savedName:saved.display_name,wordmarks},Object.values(wordmarks).every(x=>x.visible===a.name&&x.brandingName===saved.display_name)?'passed':'failed');
  stage='isolation';
- assert.deepEqual(get(b),second);await bpage.reload();const bAfter=await mark(bpage,'SubKit');assert.deepEqual(bAfter,bBefore);
+ assert.deepEqual(get(b),second);await bpage.reload();const bAfter=await mark(bpage,b.name);assert.deepEqual(bAfter,bBefore);
  assert.equal(await bpage.getByTestId('branding-attribution').count(),0);
  await screenshot(bpage,'tenant-b-after');
  record('branding-second-tenant-unaffected','Independent tenant B retains its original branding metadata and visible default after changes in A.',{tenantsDistinct:a.tenant!==b.tenant,before:bBefore,after:bAfter,revision:second.revision});
@@ -171,7 +183,7 @@ try {
  assert.equal(cleared.display_name,null);assert.equal(cleared.subtitle,null);assert.equal(cleared.palette,null);
  assert.deepEqual(cleared.logos,{light:false,dark:false});assert.deepEqual(cleared,await http(a,path));
  await pages.dark.reload();
- const fallback=await mark(pages.dark,'SubKit');assert.equal(fallback.palette,null);
+ const fallback=await mark(pages.dark,a.name);assert.equal(fallback.palette,null);
  assert.equal(await pages.dark.getByTestId('branding-attribution').count(),0);
  await screenshot(pages.dark,'tenant-a-reset');
  const restored=update(a,payload(cleared.revision,original,'Synthetic design lab','teal',{light:logo('light'),dark:logo('dark')}));

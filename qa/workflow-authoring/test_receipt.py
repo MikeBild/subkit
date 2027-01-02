@@ -28,4 +28,6 @@ class AuthorReceipt(unittest.TestCase):
 
     def test_unknown(self):
         for value in ("editor private text", ["editor"], None):
-            self.assertIsNone(self.observe(value)["cases"][2]["steps"][0]["actual"])
+            result = self.observe(value)
+            self.assertNotIn("private text", json.dumps(result))
+            self.assertEqual(result["cases"][2]["steps"][0]["actual"]["stopped_at"], "unknown")

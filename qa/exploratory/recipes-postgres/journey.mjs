@@ -4,6 +4,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openRunStep } from '../../lib/cockpit-screens.mjs';
 import { approvalCard, startApprovalModel } from '../../lib/recipe-approval.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -307,7 +308,8 @@ async function directControls(tenant) {
     const started = performance.now();
     try {
       await page.goto(base + '/cockpit/chat/new');
-      await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation using Owned merchant datastore. Reference ' + marker);
+      await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation ' +
+        (workflow ? workflow.draftSlug + ' ' : '') + 'using Owned merchant datastore. Reference ' + marker);
       await page.getByTestId('chat-composer-submit').click();
       const allow = await approvalCard(page, invocation);
       row.approvalText = workflow ? (await page.getByTestId('chat-workspace').innerText()).slice(-2400)
@@ -361,6 +363,10 @@ async function directControls(tenant) {
           }
           await pause(300);
         }
+        if (!row.liveRun) {
+          const runs = await api('/v1/executions?workflow_id=' + workflow.review.workflow);
+          row.runs = (runs.items ?? runs).map(run => ({ status: run.status, source: run.request_source, held: run.hold_writes }));
+        }
         assert.equal(row.liveRun?.status, expectedRun, 'one-shot SQL outcome');
         if (expectedCode) assert.equal(row.liveRun.stepError?.code, expectedCode);
         if (id.startsWith('export')) {
@@ -405,10 +411,7 @@ async function directControls(tenant) {
       assert.deepEqual(actual, expected);
       if (workflow && /^(count|recent|export)/.test(id)) {
         await page.goto(base + '/cockpit/runs/' + row.liveRun.id);
-        const stepsToggle = page.getByTestId('run-detail-steps-toggle');
-        await stepsToggle.waitFor();
-        if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
-        await page.getByTestId('run-detail-step-0').click();
+        await openRunStep(page, 0);
         await page.getByTestId('run-step-technical-toggle').click();
         const output = page.getByTestId('run-step-output');
         await output.waitFor({ timeout: 5000 });
