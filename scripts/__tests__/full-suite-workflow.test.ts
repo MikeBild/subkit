@@ -163,6 +163,38 @@ for (const scenario of [
   });
 }
 
+test("nightly report reads the only artifact directly in the download folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "full-suite-single-"));
+  try {
+    writeFileSync(
+      join(dir, "gh"),
+      '#!/bin/sh\necho "$*" >> "$GH_LOG"\nif [ "$2" = list ]; then echo 123; fi\n',
+      { mode: 0o755 },
+    );
+    mkdirSync(join(dir, "failed"));
+    writeFileSync(join(dir, "failed/failed-3.txt"), "scripts/example.test.ts\n");
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        GH_LOG: join(dir, "gh.log"),
+        GITHUB_REPOSITORY: "test/subkit",
+        RUN_URL: "https://example.com/run",
+        SUITE_RESULT: "failure",
+        DOWNLOAD_RESULT: "success",
+      },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(0);
+    const calls = readFileSync(join(dir, "gh.log"), "utf8");
+    expect(calls).toContain("- `scripts/example.test.ts`");
+    expect(calls).toContain("Missing shard results: 1 2 4 5 6 7 8\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("nightly report receives the aggregate shard execution result", () => {
   expect(report).toContain(`SUITE_RESULT: $${"{{ needs.suite.result }}"}`);
 });

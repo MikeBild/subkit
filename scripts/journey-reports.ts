@@ -2,6 +2,8 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export function latestReports(directory: string) {
+  const single = join(directory, "reports.json");
+  if (statSync(single, { throwIfNoEntry: false })?.isFile()) return [single];
   const latest = new Map<string, { attempt: number; path: string }>();
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const match = /^journeys-(linux-[1-9]\d*|desktop)-attempt-([1-9]\d*)$/.exec(entry.name);

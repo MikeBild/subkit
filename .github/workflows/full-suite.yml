@@ -143,10 +143,10 @@ jobs:
           files=""
           missing=""
           if [ "$DOWNLOAD_RESULT" = success ]; then
-            files=$(cat failed/*/failed-*.txt 2>/dev/null | sort -u || true)
+            files=$(find failed -type f -name 'failed-*.txt' -exec cat {} + 2>/dev/null | sort -u || true)
           fi
           for shard in 1 2 3 4 5 6 7 8; do
-            if [ "$DOWNLOAD_RESULT" != success ] || [ ! -f "failed/failed-$shard/failed-$shard.txt" ]; then
+            if [ "$DOWNLOAD_RESULT" != success ] || [ -z "$(find failed -type f -name "failed-$shard.txt" 2>/dev/null)" ]; then
               missing="$missing $shard"
             fi
           done
