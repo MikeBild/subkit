@@ -102,8 +102,11 @@ export function errorMessage(
       aiRoleCopy[locale].roles[role],
       aiRoleCopy[locale].capability[roleCapability(role)],
     );
-  if (error instanceof ApiError) return error.message;
   if (action === "load") return aiRoleCopy[locale].loadError;
+  if (error instanceof ApiError && error.code === "not_found")
+    return aiRoleCopy[locale].connectionDeleted;
+  if (error instanceof ApiError && error.code === "ai_connection_policy_refused")
+    return aiRoleCopy[locale].policyRefused;
   return aiRoleCopy[locale].saveError;
 }
 

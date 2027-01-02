@@ -97,8 +97,7 @@ export function summarizeSteps(tools: readonly ToolPart[]): StepSummary {
 }
 
 export type FoldedItem =
-  | { kind: "steps"; tools: ToolPart[]; key: string }
-  | { kind: "group"; group: TranscriptGroup };
+  { kind: "steps"; tools: ToolPart[]; key: string } | { kind: "group"; group: TranscriptGroup };
 
 interface FoldInput {
   id: string;

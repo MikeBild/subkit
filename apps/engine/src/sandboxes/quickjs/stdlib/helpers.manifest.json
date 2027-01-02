@@ -1,6 +1,6 @@
 {
-  "sha256": "497d4273623cc0c086676f96107a4acf86dc642dca913772b3148e8ecb5bf21f",
-  "bytes": 1360364,
+  "sha256": "ca87894c2243ce8b0724d12d6fc87c48206d4eadb4260f242c9939cab8d85c71",
+  "bytes": 1377945,
   "bundles": {
     "feed": {
       "sha256": "1eb4398f126a0edd27bef5af7356b8a7b94096fd96eed903d8a586be1fface8e",
@@ -11,8 +11,8 @@
       "bytes": 7741
     },
     "csv": {
-      "sha256": "ca63d1ea4e00254abd03c1692c8d4c33bf245220195cb9fde49c647c2a0fd26c",
-      "bytes": 20734
+      "sha256": "09334d93f3bc0bf723f5c6fa4a2961d49949d08172e9585d4c69c90f0367c149",
+      "bytes": 20748
     },
     "date": {
       "sha256": "3d524dad5a97293ddfb3ad303948fa1d7791761dc3622bbb80ee22a6b8f669d1",
@@ -27,8 +27,8 @@
       "bytes": 124977
     },
     "url": {
-      "sha256": "f5aa2306a7c347154461af89a42366d9dd5b3451d71f9b03fe5b216e7d692eb1",
-      "bytes": 49477
+      "sha256": "227506ef91b8e1c553c2da101704c19ead1c1c10f10b26d1016293deaf3a7282",
+      "bytes": 67044
     },
     "xml": {
       "sha256": "f0be754da2ed58bd644b421b16dd758996ad20e74e4ba9784f6a22e04c5f0385",
@@ -55,7 +55,7 @@
     },
     {
       "name": "papaparse",
-      "version": "5.7.1",
+      "version": "5.7.2",
       "license": "MIT"
     },
     {
@@ -75,7 +75,7 @@
     },
     {
       "name": "core-js-pure",
-      "version": "3.51.0",
+      "version": "3.52.0",
       "license": "MIT"
     },
     {

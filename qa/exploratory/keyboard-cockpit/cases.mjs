@@ -31,6 +31,7 @@ const out = env.QA_RESULTS;
 const noteTitle = 'Keyboard new intake note';
 const noteBody = 'Synthetic note entered using only the keyboard.';
 const seedTitle = 'Keyboard existing intake note';
+const ADD_NOTE = /^(Add|New|Create)( an?)? (entry|note)$/i;
 let page;
 let cdp;
 let activeCase;
@@ -74,7 +75,7 @@ async function check(goal, path, acceptance, run) {
   report.cases.push(activeCase);
   try {
     await page.goto(env.QA_BASE + path, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('link', { name: 'Overview', exact: true }).waitFor({ timeout: 10000 });
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Chat', exact: true }).waitFor({ timeout: 10000 });
     activeCase.theme = await page.evaluate(() => ({
       media: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
       root: document.documentElement.className, color_scheme: getComputedStyle(document.documentElement).colorScheme,
@@ -143,11 +144,18 @@ try {
     }
 
     await check('find-existing-note', '/cockpit/', 'Follow Inbox navigation by keyboard and open the exact existing note', async () => {
-      await activate(/^Inbox(?: \d+)?$/i, ['link']);
+      await activate(/^Inbox(?: \d+)?$/i, ['button']);
       await page.waitForURL(/\/intake/);
-      await activate(/^Keyboard Notes(?: \d+)?$/i, ['button']);
-      await activate(new RegExp(seedTitle, 'i'), ['link', 'button', 'row']);
-      await page.waitForURL(url => url.pathname.includes(seed.id), { timeout: 8000 });
+      const entry = await walk(new RegExp('^' + seedTitle + '$', 'i'), { roles: ['link', 'button'] });
+      const opened = () => page.waitForURL(url => url.pathname.includes(seed.id), { timeout: 8000 }).then(() => true, () => false);
+      await press('Enter');
+      if (!await opened()) {
+        // Space only diagnoses what Enter did not do; the verdict stays a failure.
+        await press('Space');
+        return { verdict: 'confirmed-defect', expected: 'Enter on the focused note opens it',
+          actual: 'Enter on the focused ' + entry.role + ' "' + entry.name + '" opened nothing',
+          space_opens_it: await opened() };
+      }
       const persisted = await get('/v1/intake/items/' + seed.id);
       assert.equal(persisted.title, seedTitle);
       await page.getByText(seedTitle, { exact: true }).filter({ visible: true }).first().waitFor();
@@ -155,7 +163,17 @@ try {
     });
 
     await check('save-note-form', '/cockpit/intake', 'Tab into labelled Title and Content, enter a note, and save it with Enter', async () => {
-      await activate(/^Add (entry|a note)$/i, ['button']);
+      await page.getByRole('main').getByRole('heading', { name: /^Inbox/ }).first().waitFor();
+      const ring = [];
+      for (let i = 0; i < 90; i++) {
+        const control = await press('Tab');
+        if (ring.length > 1 && control.role === ring[0].role && control.name === ring[0].name) break;
+        ring.push({ role: control.role, name: control.name });
+      }
+      const add = ring.find(item => item.role === 'button' && ADD_NOTE.test(item.name));
+      if (!add) return { verdict: 'confirmed-defect', expected: 'The Inbox offers a control to add a note',
+        actual: 'No focusable control on the Inbox adds a note', controls: ring };
+      await activate(ADD_NOTE, ['button']);
       const dialog = page.getByRole('dialog', { name: 'Add to intake' });
       await dialog.waitFor();
       await walk(/^Title$/i, { roles: ['textbox', 'textField'] });

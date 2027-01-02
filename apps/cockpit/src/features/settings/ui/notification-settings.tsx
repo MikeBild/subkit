@@ -4,7 +4,6 @@ import type { DataTableColumn } from "@ui/lib/table";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
-import { ApiError } from "@/api/client";
 import { useLiveQueryOptions } from "@/app/live-events";
 import { useSession } from "@/app/session";
 import {
@@ -656,13 +655,7 @@ function ChannelSheet({
       toast.success(t("notifications.resumed"));
       onClose();
     },
-    onError: (error) =>
-      reportFailure(
-        t("notifications.resumeFailed", {
-          reason: error instanceof ApiError ? error.message : t("resource.loadFailedDescription"),
-        }),
-        error,
-      ),
+    onError: (error) => reportFailure(t("notifications.resumeFailed"), error),
   });
   const delivery = channel ? deliveryState(channel, now) : null;
   return (

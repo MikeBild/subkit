@@ -5,15 +5,7 @@ export const STARTUP_PHASES = ["app", "window", "database", "engine", "runner"] 
 export type StartupPhase = (typeof STARTUP_PHASES)[number];
 
 export type StartupFailureKind =
-  | "port"
-  | "database"
-  | "engine"
-  | "version"
-  | "disk"
-  | "permission"
-  | "folder"
-  | "window"
-  | "app";
+  "port" | "database" | "engine" | "version" | "disk" | "permission" | "folder" | "window" | "app";
 
 export interface StartupFailure {
   kind: StartupFailureKind;

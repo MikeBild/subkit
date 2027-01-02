@@ -53,9 +53,7 @@ export type PriorTranscription =
     };
 
 export type TranscriptionReservation =
-  | PriorTranscription
-  | { readonly kind: "reserved" }
-  | { readonly kind: "spend_limit" };
+  PriorTranscription | { readonly kind: "reserved" } | { readonly kind: "spend_limit" };
 
 export interface TranscriptionLedger {
   prior(key: TranscriptionLedgerKey): Promise<PriorTranscription>;

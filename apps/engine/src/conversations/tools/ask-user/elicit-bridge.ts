@@ -3,11 +3,7 @@ import type { ElicitRequestedSchema } from "../../elicitation-bridge.ts";
 import type { FormFieldDefinition } from "./form.ts";
 
 export type FormBridgeToolName =
-  | "ask_user_text"
-  | "ask_user_choice"
-  | "ask_user_confirm"
-  | "ask_user_multi"
-  | "ask_user_form";
+  "ask_user_text" | "ask_user_choice" | "ask_user_confirm" | "ask_user_multi" | "ask_user_form";
 
 type MapToPrimitiveResult =
   | { degrade: true }

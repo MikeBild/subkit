@@ -11,9 +11,7 @@ import { deliverReplyText, type EnqueueChatReply } from "./reply-delivery.ts";
 import type { ChatEvent, ChatPlatform } from "./types.ts";
 
 export type ChatSyncResult =
-  | { deliver: "sync"; text: string }
-  | { deliver: "acked" }
-  | { deliver: "defer" };
+  { deliver: "sync"; text: string } | { deliver: "acked" } | { deliver: "defer" };
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

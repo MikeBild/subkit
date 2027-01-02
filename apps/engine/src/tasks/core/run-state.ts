@@ -231,8 +231,7 @@ export function decideTaskRunState(
 }
 
 export type TaskRunResumeDecision =
-  | { resume: true; no_progress_count: number }
-  | { resume: false; failure_code: TaskRunLimitCode };
+  { resume: true; no_progress_count: number } | { resume: false; failure_code: TaskRunLimitCode };
 
 export function decideTaskRunResume(
   run: TaskRunProgress & { state: TaskRunState },

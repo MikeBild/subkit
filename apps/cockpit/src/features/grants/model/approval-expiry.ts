@@ -27,9 +27,7 @@ export function approvalExpiryDays(
 }
 
 export type ApprovalExpiryKey =
-  | "approvalExpiry.today"
-  | "approvalExpiry.tomorrow"
-  | "approvalExpiry.days";
+  "approvalExpiry.today" | "approvalExpiry.tomorrow" | "approvalExpiry.days";
 
 export function approvalExpiryKey(days: number): ApprovalExpiryKey {
   return days === 0

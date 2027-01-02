@@ -24,8 +24,7 @@ export type HostedTrialRefusal =
   | "total_budget_exhausted";
 
 export type HostedTrialReservation =
-  | { ok: true; replay: boolean; lease_until: Date }
-  | { ok: false; code: HostedTrialRefusal };
+  { ok: true; replay: boolean; lease_until: Date } | { ok: false; code: HostedTrialRefusal };
 
 function utcBucket(now: Date): string {
   return `day:${now.toISOString().slice(0, 10)}`;

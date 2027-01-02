@@ -18,8 +18,7 @@ import {
 export type ReportDeliveryBoundaries = Record<string, ReportDeliveryBoundary>;
 
 export type ReportDeliveryObservation =
-  | { ok: true; boundary: ReportDeliveryBoundary }
-  | { ok: false; reason: ReportMessageRefusal };
+  { ok: true; boundary: ReportDeliveryBoundary } | { ok: false; reason: ReportMessageRefusal };
 
 export interface ReportDeliveryEvidence {
   boundaries: ReportDeliveryBoundaries;

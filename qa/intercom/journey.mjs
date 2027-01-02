@@ -1,6 +1,7 @@
-import {observeApproval} from '../lib/recipe-approval.mjs';
+import {approveDraft,onEarlyStop,product,ProductDiscrepancy} from '../lib/recipe-approval.mjs';
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
+import {assertReturningCohort} from './cohort.mjs';
 import assert from 'node:assert/strict';
 import {createDecipheriv} from "node:crypto";
 import {setTimeout as delay} from 'node:timers/promises';
@@ -42,7 +43,18 @@ function cli(args) {
   });
   return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
-async function goal(id,expected,fn) {
+const goals={
+  'intercom-support-triage-correct-thread':'Disambiguate two same-name contacts, reply once as the expected provider admin, and leave the other thread unchanged.',
+  'intercom-returning-cohort-watermark':'Run the same unchanged recipe twice on a returning cohort and independently read the stored contact total after each run.',
+};
+onEarlyStop(goals,(error)=>redact(error.stack??error).slice(0,1400),(rows,diagnostic)=>{
+  report.harness_error=diagnostic;
+  const known=new Set(report.cases.filter(({status})=>status).map(({id})=>id));
+  report.cases=[...report.cases.filter(({status})=>status),...rows.filter(({id})=>!known.has(id))];
+  save();
+});
+async function goal(id,fn) {
+  const expected=goals[id];
   const caseRecord={id,expected,measurements:[]};
   report.cases.push(caseRecord);
   try {
@@ -54,6 +66,7 @@ async function goal(id,expected,fn) {
       ? 'passed_with_explicit_configuration' : 'passed';
   } catch (error) {
     caseRecord.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').replaceAll(receiver.origin,'[provider]').replaceAll(new URL('.',import.meta.url).href,'[replay]/').replaceAll('growth@example.test','[growth member]').replaceAll('owner@example.test','[owner]').slice(0,1400);
+    if (error instanceof ProductDiscrepancy) caseRecord.product_discrepancy=error.message;
     caseRecord.status=caseRecord.product_discrepancy?'failed':'needs_review';
     process.exitCode=1;
   } finally {
@@ -142,7 +155,7 @@ async function screenshot(name) {
   await reviewer.screenshot({path:'evidence/'+name+'.png',animations:'disabled',
     mask:[reviewer.locator('input[name=api_key], [data-sensitive=true]'),reviewer.getByText(/@example\.test/).filter({visible:true})]});
 }
-async function workflow(slug, variant, edit) {
+async function workflow(slug, variant, edit, maxRuns = 1) {
   const recipe=await api('GET','/v1/connector-templates/intercom/recipes/'+slug);
   originals[slug]=recipe;
   const definition=fixtureWorkflow(recipe,savedConnector);
@@ -155,32 +168,21 @@ async function workflow(slug, variant, edit) {
   const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',undefined,200,boot.api_key);
   report.previews??=[];
   report.previews.push({slug,variant,eligible:preview.eligible_for_repeated_runs,issues:preview.manifest?.issues});
-  await reviewer.goto(base.origin+'/cockpit/workflows/'+draft.workflow_id+'#workflow-automation');
-  const affordance=reviewer.getByTestId('workflow-automation').getByRole('button',{name:/approve/i}).first();
-  await affordance.click();
-  const sheet=reviewer.getByTestId('authority-grant-dialog');
-  await sheet.waitFor();
   const grant=preview.eligible_for_repeated_runs===true;
-  const button = reviewer.getByTestId(grant?'authority-grant-confirm':'authority-activate-only');
-  await observeApproval(reviewer,preview,grant,'button',()=>button.filter({visible:true}).first().waitFor());
-  const endpoint=grant?'/execution-authorities':'/activate-draft';
-  const visibleText=await sheet.innerText();
-  await screenshot(slug+'-'+variant+'-approval');
-  const [approval]=await Promise.all([
-    observeApproval(reviewer,preview,grant,'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
-    observeApproval(reviewer,preview,grant,'click',()=>button.filter({visible:true}).first().click()),
-  ]);
-  const payload=await approval.json();
-  report.http.push({surface:'cockpit',path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
+  const approval=await approveDraft(reviewer,{base:base.origin,draft,preview,grant,maxRuns,
+    sent:()=>traffic().filter((event)=>event.surface==='engine').length,
+    capture:()=>screenshot(slug+'-'+variant+'-approval')});
+  report.http.push({surface:approval.surface,path:approval.endpoint,method:'POST',status:approval.status,code:approval.payload?.code??null});
   report.approvals??=[];
-  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',dialog:visibleText.slice(0,1500)});
-  assert.ok(approval.ok(),JSON.stringify(payload).slice(0,500));
+  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',surface:approval.surface,dialog_state:approval.dialogState,dialog:approval.dialog});
   assert.equal((await api('GET',path)).current_version_id,draft.version_id);
-  return {...draft,definition,authority:grant?payload.id:null,slug,variant};
+  return {...draft,definition,authority:grant?approval.payload.id:null,slug,variant};
 }
 async function run(workflow,input,measurements) {
   const offset=traffic().length;
   const grantedWrite = workflow.authority && workflow.definition.steps[0].method !== 'GET';
+  if (workflow.variant!=='shipped'&&workflow.definition.steps[0].method!=='GET'&&workflow.definition.steps[0].side_effects!=='read') assert.ok(workflow.authority,
+    'the configured write got no grant: '+JSON.stringify(report.previews.at(-1)).slice(0,500));
   const invoked=grantedWrite ? {value:await api('POST','/v1/executions',{
     source:'saved',workflow_id:workflow.workflow_id,input,execution_authority_id:workflow.authority,
   })} : cli(['workflows','run',workflow.workflow_id,'--input',JSON.stringify(input)]);
@@ -212,7 +214,7 @@ function bind(step, staticPath) {
   step.boundary={variables,max_body_bytes:step.body?4096:0,max_calls:1};
 }
 function response(actual) {
-  assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,900));
+  product(()=>assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,900)));
   return actual.step_output?.body??actual.step_output;
 }
 async function compare(slug,input,measurements,staticPath) {
@@ -220,9 +222,9 @@ async function compare(slug,input,measurements,staticPath) {
   if(stock.requests.some((row)=>row.status===200)) return stock;
   return run(await workflow(slug,'bound',(step)=>bind(step,staticPath)),input,measurements);
 }
-function workflowState(id) {
+function workflowState(id,stateKey) {
   assert.match(id,/^[0-9a-f-]{36}$/);
-  const stateKey='last_nurture_sent_for';
+  assert.match(stateKey,/^[a-z_]+$/);
   const query=`SELECT tenant_id,encode(ciphertext,'hex'),encode(iv,'hex'),encode(auth_tag,'hex')
     FROM workflow_run_state WHERE workflow_id='${id}' AND key='${stateKey}'`;
   const database=spawnSync('docker',['exec',process.env.QA_POSTGRES_ID,'psql','-XAt','-U','subkit','-d','subkit','-c',query],
@@ -237,7 +239,7 @@ function workflowState(id) {
 }
 const nurture='trial-nurture-day-1-3-7-14-via-state';
 try {
-  await goal('intercom-support-triage-correct-thread','Disambiguate two same-name contacts, reply once as the expected provider admin, and leave the other thread unchanged.',async(m)=>{
+  await goal('intercom-support-triage-correct-thread',async(m)=>{
     assert.equal(key,supportKey);
     const contacts=response(await compare('list-contacts',{},m)).data;
     assert.deepEqual(contacts.map(({id,name})=>({id,name})),[
@@ -266,64 +268,27 @@ try {
     return {contact:selected,chosen_thread:intended.id,before,after,other_before:otherBefore,other_after:otherAfter};
   });
   key=growthKey;
-  await goal('intercom-returning-cohort-watermark','Run the same recipe twice on a returning cohort, preserve the recipe outcomes, and independently read the response-date watermark.',async(m,record)=>{
-    let active=await workflow(nurture,'shipped');
-    let first=await run(active,{},m);
-    if(!first.requests.some((row)=>row.status===200)) {
-      active=await workflow(nurture,'bound',(step)=>bind(step));
-      first=await run(active,{},m);
+  await goal('intercom-returning-cohort-watermark',async(m,record)=>{
+    const cohort=await provider('GET','/contacts?per_page=100');
+    const active=await workflow(nurture,'shipped',undefined,2);
+    const stateKey=active.definition.steps.find(({kind})=>kind==='request').state_write?.key;
+    product(()=>assert.ok(stateKey,'the recipe stores no state between runs'));
+    const runs=[],states=[];
+    for (let sweep=0;sweep<2;sweep++) {
+      runs.push(await run(active,{},m));
+      states.push(workflowState(active.workflow_id,stateKey));
     }
-    const firstState=workflowState(active.workflow_id);
-    const second=await run(active,{},m);
-    const secondState=workflowState(active.workflow_id);
-    const originals=[first,second];
-    const observations=(runs)=>runs.map((iteration)=>({
-      provider_date:iteration.requests.find(({pathname})=>pathname==='/contacts')?.date??null,
-      contact_ids:iteration.step_output?.data?.map(({id})=>id)??[],
-      summary:iteration.other_steps.find(({step_key})=>step_key==='summary')??null,
-      status:iteration.status,
-    }));
-    const actual={first_state:firstState,second_state:secondState,recipe_runs:observations(originals),
-      recipe_steps:active.definition.steps.map(({id,kind})=>({id,kind})),trigger:active.definition.trigger};
-    record.actual=actual;
+    record.actual={state_key:stateKey,provider_total:cohort.total_count,states,
+      recipe_runs:runs.map((iteration)=>({status:iteration.status,outcome:iteration.execution_outcome?.kind,
+        provider_status:iteration.requests.map(({status})=>status),
+        contact_ids:iteration.step_output?.data?.map(({id})=>id)??[],
+        summary:iteration.other_steps.find(({step_key})=>step_key==='summary')??null})),
+      recipe_steps:active.definition.steps.map(({id,kind})=>({id,kind})),trigger:active.definition.trigger,
+      message_requests:traffic().filter(({pathname})=>pathname==='/messages')};
     save();
-    for (const run of actual.recipe_runs) {
-      assert.deepEqual(run.contact_ids,['contact-copper','contact-cedar']);
-      assert.ok(run.provider_date);
-    }
-    if (originals.every((run)=>run.other_steps.some(({error})=>error?.code==='transform_error'))) {
-      try {
-        await reviewer.goto(base.origin+'/cockpit/runs/'+second.execution_id);
-        const detail=reviewer.getByTestId('run-detail-body');
-        await detail.waitFor();
-        await screenshot('nurture-failed-run');
-        actual.cockpit_run=redact(await detail.innerText()).slice(0,2000);
-      } catch (error) {
-        actual.cockpit_diagnostic=redact(error.name);
-      }
-      const control=await workflow(nurture,'response-shape-control',(step,definition)=>{
-        bind(step);
-        definition.steps[1].expression=definition.steps[1].expression.replace('due_contacts.body.data','due_contacts.data.data');
-      });
-      const controlFirst=await run(control,{},m);
-      const controlFirstState=workflowState(control.workflow_id);
-      const controlSecond=await run(control,{},m);
-      actual.control={runs:observations([controlFirst,controlSecond]),first_state:controlFirstState,
-        second_state:workflowState(control.workflow_id)};
-      response(controlFirst);
-      response(controlSecond);
-      assert.deepEqual(actual.control.runs.map(({summary})=>summary?.output_preview?.due_count),[2,2]);
-      assert.deepEqual([actual.control.first_state,actual.control.second_state],[{present:true,value:null},{present:true,value:null}]);
-      actual.message_requests=traffic().filter(({pathname})=>pathname==='/messages');
-      assert.deepEqual(actual.message_requests,[]);
-      assert.deepEqual([firstState,secondState],[{present:true,value:null},{present:true,value:null}]);
-      record.product_discrepancy='The bound shipped transform reads a nonexistent body wrapper. Two 200 responses for the same cohort result in failed executions and a persisted null watermark; fixing only the transform path makes both runs return due_count=2, with no send logic.';
-      throw new Error('Reproduced the released nurture response-shape and watermark discrepancy');
-    }
-    response(first);
-    response(second);
-    assert.deepEqual([firstState.value,secondState.value],actual.recipe_runs.map(({provider_date})=>provider_date));
-    return actual;
+    runs.forEach(response);
+    product(()=>assertReturningCohort(record.actual,cohort));
+    return record.actual;
   });
 } finally {
   report.finished_at=new Date().toISOString();

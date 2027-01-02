@@ -9,6 +9,28 @@ export const aiSetupEn = {
   "aiSetup.providers.removeInUse":
     "{name} answers or stands in as fallback. Choose another model first.",
   "aiSetup.providers.cancel": "Cancel",
+  "aiSetup.refusal.deleted":
+    "This provider has been deleted in the meantime. Reload the page and add it again if you still need it.",
+  "aiSetup.refusal.inUse":
+    "This provider is still in use. Choose another one under “Model” and “Advanced” first.",
+  "aiSetup.refusal.nameTaken":
+    "Another provider already has this name. Reload the page and try again.",
+  "aiSetup.refusal.workspaceKey":
+    "This key belongs to the AI access of the workspace and cannot be replaced here. Change it there or ask your administrator.",
+  "aiSetup.refusal.keyRequired":
+    "The saved key does not apply to the new address. Enter the key for this address and save again.",
+  "aiSetup.refusal.keyUnverified":
+    "The new key could not be verified with the provider. Check the key and the base URL and try again.",
+  "aiSetup.refusal.chooseModel":
+    "SubKit could not pick a model for this provider. Choose a model and save again.",
+  "aiSetup.refusal.enterModel":
+    "The server did not return a list of its models. Enter the model ID and save again.",
+  "aiSetup.refusal.certificates":
+    "The saved certificates do not apply to the new address. Keep the previous base URL or ask your administrator to replace them.",
+  "aiSetup.refusal.urlRefused":
+    "Model servers on a local or private network are not allowed here. Enter a publicly reachable base URL or ask your administrator.",
+  "aiSetup.refusal.urlRequired":
+    "The address of the server is missing. Enter the base URL and save again.",
   "aiSetup.status.ok": "Connected",
   "aiSetup.status.key_rejected": "Key rejected – replace it",
   "aiSetup.status.unreachable": "Not reachable right now",
@@ -88,6 +110,28 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.providers.removeInUse":
     "{name} antwortet gerade oder springt als Ersatz ein. Wähle zuerst ein anderes Modell.",
   "aiSetup.providers.cancel": "Abbrechen",
+  "aiSetup.refusal.deleted":
+    "Dieser Anbieter wurde inzwischen gelöscht. Lade die Seite neu und füge ihn neu hinzu, falls du ihn noch brauchst.",
+  "aiSetup.refusal.inUse":
+    "Dieser Anbieter wird noch verwendet. Wähle zuerst unter „Modell“ und „Erweitert“ einen anderen.",
+  "aiSetup.refusal.nameTaken":
+    "Ein anderer Anbieter trägt diesen Namen schon. Lade die Seite neu und versuche es erneut.",
+  "aiSetup.refusal.workspaceKey":
+    "Dieser Schlüssel gehört zum KI-Zugang des Arbeitsbereichs und lässt sich hier nicht ersetzen. Ändere ihn dort oder bitte deine Administration darum.",
+  "aiSetup.refusal.keyRequired":
+    "Der gespeicherte Schlüssel gilt nicht für die neue Adresse. Gib den Schlüssel für diese Adresse ein und speichere erneut.",
+  "aiSetup.refusal.keyUnverified":
+    "Der neue Schlüssel ließ sich beim Anbieter nicht prüfen. Prüfe Schlüssel und Basis-URL und versuche es erneut.",
+  "aiSetup.refusal.chooseModel":
+    "SubKit konnte für diesen Anbieter kein Modell auswählen. Wähle ein Modell und speichere erneut.",
+  "aiSetup.refusal.enterModel":
+    "Der Server hat keine Liste seiner Modelle geliefert. Gib die Modell-ID ein und speichere erneut.",
+  "aiSetup.refusal.certificates":
+    "Die hinterlegten Zertifikate gelten nicht für die neue Adresse. Behalte die bisherige Basis-URL oder bitte deine Administration, sie zu ersetzen.",
+  "aiSetup.refusal.urlRefused":
+    "Modellserver im lokalen oder privaten Netz sind hier nicht erlaubt. Gib eine öffentlich erreichbare Basis-URL ein oder frage deine Administration.",
+  "aiSetup.refusal.urlRequired":
+    "Die Adresse des Servers fehlt. Gib die Basis-URL ein und speichere erneut.",
   "aiSetup.status.ok": "Verbunden",
   "aiSetup.status.key_rejected": "Schlüssel abgelehnt – bitte ersetzen",
   "aiSetup.status.unreachable": "Gerade nicht erreichbar",

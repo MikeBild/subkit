@@ -9,6 +9,18 @@ import { createServer } from "vite";
 import { timelineEntry } from "../../apps/cockpit/src/features/audit/ui/calm-timeline.test-support";
 import { translate } from "../../apps/cockpit/src/lib/i18n";
 
+function openedEventBlock() {
+  const journey = readFileSync(
+    new URL("../../qa/exploratory/audit-incident/journey.mjs", import.meta.url),
+    "utf8",
+  );
+  const start = journey.indexOf("  const openedEvent=");
+  const end = journey.indexOf("  mark('verify-selected-event')");
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  return journey.slice(start, end);
+}
+
 test.each(["de", "en"] as const)(
   "AuditTimelinePage %s exposes technical disclosure directly, retaining other details and permissions",
   async (fixtureLocale) => {
@@ -178,19 +190,11 @@ test.each(["de", "en"] as const)(
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           ).toBe(true);
-          const journey = readFileSync(
-            new URL("../../qa/exploratory/audit-incident/journey.mjs", import.meta.url),
-            "utf8",
-          );
-          const block = journey.slice(
-            journey.indexOf("  const openedEvent="),
-            journey.indexOf("  await page.getByText('Synthetic dispatch operator'"),
-          );
           const execute = new Function(
             "page",
             "assert",
             "runId",
-            "return (async () => {" + block + "})();",
+            "return (async () => {" + openedEventBlock() + "})();",
           );
           if (
             width === 1440 &&
@@ -242,19 +246,11 @@ test.each(["de", "en"] as const)(
         );
         await request;
         expect(await page.getByTestId("audit-entry-details").count()).toBe(0);
-        const journey = readFileSync(
-          new URL("../../qa/exploratory/audit-incident/journey.mjs", import.meta.url),
-          "utf8",
-        );
-        const block = journey.slice(
-          journey.indexOf("  const openedEvent="),
-          journey.indexOf("  await page.getByText('Synthetic dispatch operator'"),
-        );
         const running = new Function(
           "page",
           "assert",
           "runId",
-          "return (async () => {" + block + "})();",
+          "return (async () => {" + openedEventBlock() + "})();",
         )(page, assert, entry.execution_id);
         const outcome = Promise.resolve(running).then(
           () => null,

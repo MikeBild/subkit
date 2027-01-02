@@ -11,8 +11,7 @@ type CredentialBody = components["schemas"]["CredentialBody"];
 type TemplateHints = Pick<ConnectorTemplate, "credential_hints" | "auth_options">;
 
 export type OnboardingCredential =
-  | { ok: true; body: CredentialBody | null }
-  | { ok: false; reason: string };
+  { ok: true; body: CredentialBody | null } | { ok: false; reason: string };
 
 function templateParamName(
   template: TemplateHints | undefined,

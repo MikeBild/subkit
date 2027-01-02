@@ -403,8 +403,7 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
 };
 
 type LocalCommandPlan =
-  | { ok: true; command: string; args: string[] }
-  | { ok: false; reason: string };
+  { ok: true; command: string; args: string[] } | { ok: false; reason: string };
 
 function resolveLocalCommandPlan(args: {
   driver?: string | undefined;

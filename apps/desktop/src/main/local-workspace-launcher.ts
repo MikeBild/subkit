@@ -16,8 +16,7 @@ export interface LauncherSignIn {
 }
 
 export type AiStored =
-  | { accepted: false; error: AiSetupError }
-  | { accepted: true; tools: boolean | null };
+  { accepted: false; error: AiSetupError } | { accepted: true; tools: boolean | null };
 
 export function launcherOrigin(session: LocalEngineSession): string {
   return `http://127.0.0.1:${session.port}`;

@@ -11,8 +11,9 @@ Web Clipper journey. Generated from `qa/journeys/catalog.json`; edit the catalog
 
 **Then (acceptance criteria):**
 
-1. 7. Allow access when Chrome asks for it.
-2. The Web Clipper checks the connection, loads your categories and confirms that the key may save items.
-3. The message “Allow access to this engine to save the connection.” is shown (Save again and allow access when Chrome asks).
+1. Select **Sign in with browser** and allow Chrome to access that address.
+2. The sign-in window closes and the Clipper checks the connection.
+3. For an older engine, enter an API key under **Advanced settings** and select **Save connection**.
+4. The message “Allow access to this engine to save the connection.” is shown (Save again and allow access when Chrome asks).
 
 Harness: [`qa/exploratory/clipper-nightly/suite.mjs`](../../../qa/exploratory/clipper-nightly/suite.mjs)

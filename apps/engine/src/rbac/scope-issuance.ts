@@ -7,9 +7,7 @@ import { principalHolds } from "./evaluator.ts";
 import { tenantIsOperator } from "./operator.ts";
 
 export type ScopeIssuer =
-  | { kind: "principal"; principal: ResolvedPrincipal }
-  | { kind: "login" }
-  | { kind: "system" };
+  { kind: "principal"; principal: ResolvedPrincipal } | { kind: "login" } | { kind: "system" };
 
 const KNOWN_SCOPES: ReadonlySet<string> = new Set([WILDCARD_SCOPE, ...ALL_PERMISSION_NAMES]);
 

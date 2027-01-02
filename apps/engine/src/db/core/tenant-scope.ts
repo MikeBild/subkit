@@ -49,8 +49,7 @@ export interface ScopeEntry {
 }
 
 export type ScopeEntryDecision =
-  | { kind: "entered"; entry: ScopeEntry }
-  | { kind: "rejected"; reason: string };
+  { kind: "entered"; entry: ScopeEntry } | { kind: "rejected"; reason: string };
 
 export function decideScopeEntry(scope: RowScope): ScopeEntryDecision {
   if (scope.kind === "system") {
@@ -105,11 +104,7 @@ export interface TenantRoleFacts {
 }
 
 export type TenantRoleVerdict =
-  | "ready"
-  | "will_provision"
-  | "role_missing"
-  | "scheme_incomplete"
-  | "role_bypasses_row_security";
+  "ready" | "will_provision" | "role_missing" | "scheme_incomplete" | "role_bypasses_row_security";
 
 export interface TenantRoleDecision {
   verdict: TenantRoleVerdict;

@@ -140,8 +140,7 @@ export async function previewInvite(link: InviteLink): Promise<InvitePreview | n
 }
 
 export type ExchangeResult =
-  | { ok: true; session: DesktopSession }
-  | { ok: false; reason: ExchangeFailure };
+  { ok: true; session: DesktopSession } | { ok: false; reason: ExchangeFailure };
 
 export async function exchangeDesktopSession(
   session: Session,
@@ -174,8 +173,7 @@ export async function exchangeDesktopSession(
 }
 
 export type AttentionResult =
-  | { ok: true; items: AttentionItem[] }
-  | { ok: false; failure: AuthFailure | "unavailable" };
+  { ok: true; items: AttentionItem[] } | { ok: false; failure: AuthFailure | "unavailable" };
 
 export async function fetchAttention(
   session: Session,

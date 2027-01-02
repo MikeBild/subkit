@@ -200,8 +200,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 type ExpressionRewrite =
-  | { ok: true; changed: boolean; rewritten: string }
-  | { ok: false; reason: string };
+  { ok: true; changed: boolean; rewritten: string } | { ok: false; reason: string };
 
 export function rewriteBareItemRefs(expression: string, name: string): ExpressionRewrite {
   const found = findBareItemRefs(expression, new Set([name]));

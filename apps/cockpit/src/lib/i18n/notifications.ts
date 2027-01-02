@@ -97,7 +97,7 @@ export const notificationsEn = {
   "notifications.pausedCause": "Paused by hand — nothing is delivered to this channel.",
   "notifications.resume": "Resume",
   "notifications.resumed": "Channel resumed",
-  "notifications.resumeFailed": "The channel was not resumed: {reason}",
+  "notifications.resumeFailed": "The channel was not resumed. Reload the page and try again.",
   "notifications.delete": "Delete",
   "notifications.remove": "Remove",
   "notifications.deleteRule": "Delete rule",
@@ -213,7 +213,8 @@ export const notificationsDe: Record<keyof typeof notificationsEn, string> = {
   "notifications.pausedCause": "Von Hand pausiert — an diesen Kanal wird nichts zugestellt.",
   "notifications.resume": "Fortsetzen",
   "notifications.resumed": "Kanal fortgesetzt",
-  "notifications.resumeFailed": "Der Kanal wurde nicht fortgesetzt: {reason}",
+  "notifications.resumeFailed":
+    "Der Kanal wurde nicht fortgesetzt. Lade die Seite neu und versuche es erneut.",
   "notifications.delete": "Löschen",
   "notifications.remove": "Entfernen",
   "notifications.deleteRule": "Regel löschen",

@@ -86,8 +86,7 @@ export type NoteFailure =
   | "invalid_expiry";
 
 export type NoteOutcome<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: NoteFailure };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: NoteFailure };
 
 export type NoteActor = "person" | "learning";
 

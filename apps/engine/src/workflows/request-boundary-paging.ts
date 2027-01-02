@@ -8,8 +8,7 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
 }
 
 export type PagedBodyViolation =
-  | { reason: "not_an_object" | "changed_between_pages" }
-  | { reason: "paging_value"; field: string };
+  { reason: "not_an_object" | "changed_between_pages" } | { reason: "paging_value"; field: string };
 
 export function pagedBodyParts(
   params: readonly string[],

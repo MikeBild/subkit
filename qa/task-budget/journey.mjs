@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {openTaskControls} from '../lib/cockpit-screens.mjs';
+import {localAgentProvider} from '../lib/create-agent-from-chat.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const base = new URL(process.env.QA_BASE);
@@ -19,7 +21,7 @@ async function api(path, key, method = 'GET', body, expected = 200) {
 }
 const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
   token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'qa-bootstrap@example.test',
-  tenant_name: 'Synthetic task QA', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'qa-offline',
+  tenant_name: 'Synthetic task QA', ...localAgentProvider(process.env.QA_OPENAI_URL),
 })).data;
 async function account(name, role) {
   const user = (await api('/v1/identity/users', boot.api_key, 'POST', {
@@ -117,7 +119,7 @@ async function task(page,label,hasResult,options={}) {
   const path='/v1/tasks/'+created.id;
   assert.equal((await api(path,planner.key)).data.max_turns,1);
   await page.goto(base.origin+'/cockpit/tasks/'+created.id);
-  await test(page,'detail-tasks').waitFor();
+  await openTaskControls(page);
   return path;
 }
 async function goal(id,work) {
@@ -228,12 +230,11 @@ try {
         await page.waitForURL(url=>url.href.includes(dueRun.next.id));
         row.opened_linked_run=true;
       }else{
-        const expectedPath='/v1/task-runs/'+dueRun.next.id;
-        const [response]=await Promise.all([
-          page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===expectedPath),
-          control.click(),
-        ]);
-        row.opened_linked_run=response.ok();
+        // The run opens beside the history and its ID goes into the address.
+        await control.click();
+        await page.waitForURL(url=>url.searchParams.get('task_run')===dueRun.next.id);
+        await test(page,'task-run-sheet').waitFor();
+        row.opened_linked_run=true;
       }
       assert.equal(row.opened_linked_run,true);
       return;

@@ -88,16 +88,15 @@ async function main() {
     source_proof: { path, line, excerpt: lines[line - 1].trim(), url: 'https://github.com/MikeBild/subkit/blob/' + commit + '/' + path + '#L' + line },
     observed };
   try {
-    const operator = await journey.ok('/v1/bootstrap/complete', { method: 'POST', body: {
-      token: process.env.SUBKIT_BOOTSTRAP_KEY, admin_email: 'operator@example.test', tenant_name: 'QA connector operator',
-      llm_provider: 'mock', llm_api_key: 'synthetic-model-key' } });
+    const operatorKey = process.env.QA_OPERATOR_KEY;
+    const operator = await journey.ok('/v1/identity/whoami', { key: operatorKey });
     const member = await onboardMember(journey);
     Object.assign(observed, { operatorTenant: operator.tenant_id, memberTenant: member.tenantId,
       ownedTenant: member.ownedTenant, tenantOrigin: member.tenantOrigin });
     if (member.tenantOrigin !== 'self_service' || !member.ownedTenant ||
         member.tenantId !== member.ownedTenant || member.tenantId === operator.tenant_id)
       throw new Error('Hosted tenant readback did not match the member key in its own workspace.');
-    const initial = await journey.api('/v1/settings/' + setting, { key: operator.api_key });
+    const initial = await journey.api('/v1/settings/' + setting, { key: operatorKey });
     observed.initialSetting = { status: initial.status, effective: initial.result?.value };
     for (const address of addresses) {
       const listen = address === '[::1]' ? '::1' : address === '127.0.0.2' ? address : '127.0.0.1';
@@ -108,14 +107,14 @@ async function main() {
       fixtures.push(fixture);
       observed.targets.push(target);
       const def = { slug: 'local-' + marker, baseUrl: target.base_url, marker };
-      fixture.operatorConnector = (await steps.createHttp(operator.api_key, { ...def, slug: def.slug + '-control', marker: marker + '-control' })).id;
+      fixture.operatorConnector = (await steps.createHttp(operatorKey, { ...def, slug: def.slug + '-control', marker: marker + '-control' })).id;
       const saved = await steps.createHttp(member.key, def);
       fixture.memberConnector = saved.id;
       target.member_base_url = saved.base_url;
     }
-    await probePhase(steps, fixtures, operator.api_key, 'control');
+    await probePhase(steps, fixtures, operatorKey, 'control');
     await probePhase(steps, fixtures, member.key, 'initial');
-    const allow = await steps.setSetting(operator.api_key, setting, 'allow');
+    const allow = await steps.setSetting(operatorKey, setting, 'allow');
     observed.explicitSetting = { status: allow.status, effective: allow.effective };
     await probePhase(steps, fixtures, member.key, 'afterAllow');
     const result = assessment(observed, flipped() ? 'reached' : EXPECTATION);

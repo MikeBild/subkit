@@ -1,7 +1,5 @@
 export type ReviewTarget =
-  | { kind: "workflow"; workflowId: string }
-  | { kind: "skills" }
-  | { kind: "other" };
+  { kind: "workflow"; workflowId: string } | { kind: "skills" } | { kind: "other" };
 
 export type ReviewAccess = "readable" | "not_permitted" | "nothing";
 

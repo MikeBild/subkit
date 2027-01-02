@@ -16,11 +16,7 @@ const TASK_RUN_DURATION_BUCKETS_MS = [
 const LOOP_LAG_BUCKETS_SECONDS = [60, 300, 1800, 3600, 21600, 86400, 604800] as const;
 
 export type PatchCandidateDecision =
-  | "auto_applied"
-  | "parked"
-  | "approved"
-  | "rejected"
-  | "closed_inapplicable";
+  "auto_applied" | "parked" | "approved" | "rejected" | "closed_inapplicable";
 
 export const METRIC_NAMES = {
   HOSTED_REGISTRATION_STARTED_TOTAL: "subkit_hosted_registration_started_total",

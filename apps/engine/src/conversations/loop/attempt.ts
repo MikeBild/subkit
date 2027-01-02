@@ -167,7 +167,7 @@ function attemptProviderOptions(
   provider: ModelRoute["provider"],
   cacheSupported: boolean,
   turnStageReadOnly: boolean,
-) {
+): Pick<Parameters<typeof streamText>[0], "providerOptions"> {
   if (cacheSupported)
     return { providerOptions: { anthropic: { disableParallelToolUse: !turnStageReadOnly } } };
   if (provider === "openai")

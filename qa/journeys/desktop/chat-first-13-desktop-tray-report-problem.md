@@ -11,7 +11,7 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. The tray entry opens the feedback dialog
+1. The tray entry opens a support request in the chat
 2. The report carries client_kind desktop and is filed once
 
 Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

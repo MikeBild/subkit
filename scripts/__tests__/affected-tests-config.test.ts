@@ -20,6 +20,11 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
     expect(read("scripts/affected-tests.md")).toContain("--direct-from 800");
   });
 
+  test("bug #1789: two tests run at the same time, so the check fits the memory of a factory job", () => {
+    expect(affected).toContain("--workers 2 ");
+    expect(read("scripts/affected-tests.md")).toContain("--workers 2");
+  });
+
   test("the depth choice, the type-only rule and the Docker skip are documented next to the script", () => {
     const doc = read("scripts/affected-tests.md");
     expect(doc).toContain("--depth 2");

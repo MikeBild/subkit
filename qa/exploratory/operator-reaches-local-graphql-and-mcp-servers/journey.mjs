@@ -5,7 +5,7 @@
 import { consentVerified, provenance, withFixtureConsent } from '../../lib/functional-connector-consent.mjs';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { all, connectorSteps, graphqlHandler, MCP_TOOL, mcpDiscoveryRequests, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
+import { all, connectorSteps, graphqlHandler, MCP_TOOL, mcpDiscoveryWithFallback, mcpHandler, now, operatorEvidence, probeReached, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
 import { createJourney, flipped, runJourney } from '../../lib/product-journey.mjs';
 
 export const ID = 'operator-reaches-local-graphql-and-mcp-servers';
@@ -23,23 +23,12 @@ const graphqlReached = g => all(
   g.call?.status === 200 && g.call.body?.body?.data?.qa?.service === '::1',
   windowOf(g, 'call_hits') && (g.call_hits.length === 1 && exactAt(g.call_hits, graphqlPath(g), 'POST') &&
     String(g.call_hits[0].body?.query ?? '').includes(g.marker)));
-// Owner decision #1447, following #1254's authenticatedDiscovery: optional discovery fallback
-// at this fixture's configured path only. Keep the shared verifier unchanged for other journeys.
-function fixtureDiscovery(hits, path) {
-  const rows = receiverTrace(hits);
-  if (rows[0]?.rpc !== 'server/discover') return mcpDiscoveryRequests(rows, path);
-  const first = rows[0];
-  const rest = rows.slice(1);
-  return first.method === 'POST' && first.path === path && !first.query &&
-    rest[0]?.rpc === 'initialize' && rest[1]?.rpc === 'notifications/initialized' &&
-    mcpDiscoveryRequests(rest, path);
-}
 /** MCP: the probe's own window holds one handshake with tools/list; inspect's window holds another. */
 const mcpReached = m => all(
   probeReached(m.probe?.status === 200 && m.probe.body?.ok === true, windowOf(m, 'probe_hits'),
-    hits => fixtureDiscovery(hits, mcpPath(m))),
+    hits => mcpDiscoveryWithFallback(hits, mcpPath(m))),
   m.inspect?.status === 200 && Array.isArray(m.inspect.body?.tools) && m.inspect.body.tools.length === 1 && m.inspect.body.tools[0]?.name === MCP_TOOL.name,
-  windowOf(m, 'inspect_hits') && fixtureDiscovery(m.inspect_hits, mcpPath(m)));
+  windowOf(m, 'inspect_hits') && mcpDiscoveryWithFallback(m.inspect_hits, mcpPath(m)));
 const windowed = (x, names) => names.every(n => windowOf(x, n));
 const nothingReached = (x, names) => x.probe?.body?.ok !== true && names.every(n => x[n].length === 0);
 const GRAPHQL_WINDOWS = ['probe_hits', 'call_hits'], MCP_WINDOWS = ['probe_hits', 'inspect_hits'];

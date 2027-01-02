@@ -4,12 +4,7 @@ import { tenantId, timestamps } from "./_common.ts";
 import { tenants, users } from "./identity.ts";
 
 export type PairApprovalState =
-  | "pending"
-  | "approved"
-  | "declined"
-  | "withdrawn"
-  | "expired"
-  | "stale";
+  "pending" | "approved" | "declined" | "withdrawn" | "expired" | "stale";
 
 export type PairApprovalStaleReason = "manifest_changed" | "first_approver_unavailable";
 

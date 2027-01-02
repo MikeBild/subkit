@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud Linux, signed Linux Engine and CLI, isolated PostgreSQL, documented local workspace Engine storage, synthetic stock-count data and loopback HTTP only.  
 **When:** Start the Engine in local workspace mode with a dedicated filesystem root, upload a synthetic file, restart the Engine, read metadata and download the same file.  
 **Read back through:** Signed CLI, public HTTP and filesystem readback  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-ui29-cli`
 
 **Then (acceptance criteria):**
 
 1. The file identity and bytes survive the restart and its original content is under the configured root.
 
-Harness: [`qa/exploratory/operator-runtime/journey.mjs`](../../../qa/exploratory/operator-runtime/journey.mjs)
+Harness: [`qa/cli/ui29/cases.mjs`](../../../qa/cli/ui29/cases.mjs)

@@ -29,13 +29,7 @@ export type AttentionSourceState = "answered" | "failed" | "not_permitted";
 export type AttentionClass = "stopped" | "failing" | "decide";
 export type AttentionSeverity = "critical" | "urgent" | "notice";
 export type AttentionVerb =
-  | "review"
-  | "answer"
-  | "reauth"
-  | "renew"
-  | "open_runs"
-  | "chat"
-  | "open";
+  "review" | "answer" | "reauth" | "renew" | "open_runs" | "chat" | "open";
 
 export const ATTENTION_REASONS = [
   "awaiting_answer",

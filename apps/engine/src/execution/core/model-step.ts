@@ -27,8 +27,7 @@ export interface ModelStepFailure {
 }
 
 export type ModelStepOutcome =
-  | { ok: true; output: unknown }
-  | { ok: false; failure: ModelStepFailure };
+  { ok: true; output: unknown } | { ok: false; failure: ModelStepFailure };
 
 function unescapeDoubleDollar(text: string): string {
   return text.replaceAll("$${", "${");

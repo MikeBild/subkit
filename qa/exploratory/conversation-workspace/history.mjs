@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {appendFileSync,readFileSync} from 'node:fs';
 import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
+import { sendMessage } from '../../lib/cockpit-screens.mjs';
 
 const {QA_BASE:base, QA_HISTORY_OUTPUT:out}=process.env;
 const bootstrapToken=readFileSync('bootstrap-token','utf8');
@@ -55,7 +56,6 @@ async function cockpit(page, key) {
 }
 
 const root='/v1/conversations';
-const input='chat-composer-input';
 const path=id=>'/cockpit/chat/'+id;
 const threadId=page=>new URL(page.url()).pathname.match(/\/cockpit\/chat\/([a-f0-9-]{36})$/)?.[1];
 const parts=msg=>msg.parts.filter(part=>part.type==='text').map(part=>part.text).join('');
@@ -80,14 +80,15 @@ async function list(key,query={}) {
 }
 
 async function send(page,key,prompt,turn,attachment=false) {
-  await page.getByTestId(input).fill(prompt);
-  await page.getByTestId('chat-composer-submit').click();
+  await sendMessage(page,prompt);
   await page.waitForURL(/\/cockpit\/chat\/[a-f0-9-]{36}$/, {timeout:22000});
   const id=threadId(page);
   const saved=await poll(async()=>transcript(await detail(key,id)),
     messages=>messages.filter(m=>m.role==='user').length>=turn && messages.filter(m=>m.role==='assistant'&&m.text).length>=turn,
     'saved turn');
-  assert.equal(saved.filter(m=>m.role==='user').at(-1).text,attachment ? prompt + '\n\n[file]' : prompt);
+  // The saved turn names its attachment by file ID.
+  const attached=attachment ? '\n\n[file:' + (await attachments(key,id))[0].id + ']' : '';
+  assert.equal(saved.filter(m=>m.role==='user').at(-1).text,prompt+attached);
   return {id,saved};
 }
 

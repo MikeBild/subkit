@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
@@ -81,6 +82,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+qa_launcher_stage "$output" release
 read -r port SUBKIT_DB_PORT s3_port dynamodb_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c, socket.socket() as d:
@@ -126,15 +128,19 @@ services:
     healthcheck:
       interval: 2s
 YAML
+qa_launcher_stage "$output" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+qa_launcher_stage "$output" object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
 s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 if [[ "$journey" == recipes-postgres/journey.mjs ]]; then
+  qa_launcher_stage "$output" merchant-database
   source "$root/qa/exploratory/recipes-postgres/setup.sh"
   export QA_OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret"
   export QA_PG_ARTIFACT_ORIGIN="http://127.0.0.1:$s3_port"
 fi
 if [[ "$journey" == recipes-dynamodb/journey.mjs ]]; then
+  qa_launcher_stage "$output" merchant-database
   merchant_container="$project-dynamodb"
   export QA_DYNAMODB_IMAGE=amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1
   docker create --name "$merchant_container" "$QA_DYNAMODB_IMAGE" >/dev/null
@@ -147,6 +153,7 @@ if [[ "$journey" == recipes-dynamodb/journey.mjs ]]; then
   dynamodb_pid=$!
 fi
 cd "$runtime"
+qa_launcher_stage "$output" engine-readiness
 env -i TZ="${QA_HISTORY_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
@@ -158,10 +165,11 @@ pid=$!
 export QA_BASE="http://127.0.0.1:$port"
 for _ in $(seq 1 50); do
   if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-  kill -0 "$pid"
+  qa_engine_running "$pid" engine.private.log
   sleep 1
 done
 curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
+qa_launcher_stage "$output" command-line
 cp evidence/{release.json,SHA256SUMS,SHA256SUMS.sig} "$output/"
 export QA_HISTORY_CLI="$runtime/subkit-linux-x64"
 if [ -n "${QA_HISTORY_CLI_BINARY:-}" ]; then
@@ -175,4 +183,5 @@ chmod 700 "$QA_HISTORY_CLI"
 "$QA_HISTORY_CLI" --version > "$output/cli-version.txt"
 sha256sum "$binary" | cut -d' ' -f1 >"$output/engine-sha256.txt"
 export QA_HISTORY_OUTPUT="$output"
+qa_launcher_stage "$output" journey
 node "$root/qa/exploratory/$journey"

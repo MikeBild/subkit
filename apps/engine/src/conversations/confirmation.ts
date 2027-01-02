@@ -163,12 +163,7 @@ export function isTerminalState(s: ConfirmationState): boolean {
 }
 
 export type GateOutcome =
-  | "proceed"
-  | "confirm"
-  | "refused"
-  | "unavailable"
-  | "duplicate_pending"
-  | "approval_failed";
+  "proceed" | "confirm" | "refused" | "unavailable" | "duplicate_pending" | "approval_failed";
 
 export interface GateRecord {
   readonly tool: string;

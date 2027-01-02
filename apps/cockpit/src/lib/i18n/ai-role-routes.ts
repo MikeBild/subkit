@@ -24,8 +24,13 @@ const EN: Record<AiModelRole, string> = {
 export const aiRoleCopy = {
   de: {
     roles: DE,
-    loadError: "Die KI-Rollen konnten nicht geladen werden.",
-    saveError: "Die Rollen konnten nicht gespeichert werden.",
+    loadError: "Die KI-Rollen konnten nicht geladen werden. Lade die Seite neu.",
+    saveError:
+      "Die Rollen konnten nicht gespeichert werden. Versuche es erneut. Wenn es dabei bleibt, lade die Seite neu.",
+    connectionDeleted:
+      "Ein gewählter KI-Zugang wurde inzwischen gelöscht. Entferne ihn aus der Liste und wähle einen anderen.",
+    policyRefused:
+      "Die KI-Richtlinie lässt einen gewählten KI-Zugang nicht zu. Entferne ihn aus der Liste und wähle einen anderen.",
     loading: "KI-Rollen laden",
     title: "KI-Rollen",
     choose: "Wähle Modelle für die jeweilige Aufgabe.",
@@ -66,8 +71,12 @@ export const aiRoleCopy = {
   },
   en: {
     roles: EN,
-    loadError: "AI roles could not be loaded.",
-    saveError: "The roles could not be saved.",
+    loadError: "AI roles could not be loaded. Reload the page.",
+    saveError: "The roles could not be saved. Try again. If it keeps failing, reload the page.",
+    connectionDeleted:
+      "A chosen AI access has been deleted in the meantime. Remove it from the list and choose another one.",
+    policyRefused:
+      "The AI policy does not allow a chosen AI access. Remove it from the list and choose another one.",
     loading: "Loading AI roles",
     title: "AI roles",
     choose: "Choose models for each task.",

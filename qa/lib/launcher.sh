@@ -220,11 +220,31 @@ qa_launcher_start_docker_engine() {
     mock=(env SUBKIT_ALLOW_MOCK=1)
   fi
   jq -n --arg image "$SUBKIT_IMAGE" '{engine:"pinned Engine image in the release Compose stack",image:$image,storage:"release Compose object store",deployment:"server (Docker)",database:"isolated release Compose Postgres"}' > "$QA_RESULTS/runtime.json"
-  "${mock[@]}" "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
+  if ! "${mock[@]}" "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine; then
+    qa_launcher_record_engine_stop
+    return 1
+  fi
   QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
   QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
   [[ $QA_BASE == http://127.0.0.1:* && $QA_DOCKER_HOST_GATEWAY =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
   curl -fsS "$QA_BASE/ready" >/dev/null
+}
+
+# A Docker engine that never became ready: keep its own boot error, without the run's secrets, as the
+# reason the runner reports (runner.json `error`).
+qa_launcher_record_engine_stop() {
+  local reason secret
+  reason=$("${QA_LAUNCHER_COMPOSE[@]}" logs --no-color --no-log-prefix engine 2>&1 | jq -Rrn '
+    [inputs | fromjson? | objects] as $rows
+    | (($rows | map(select(.action == "boot.failed")) | last) // ($rows | map(select(.level == "fatal" or .level == "error")) | last))
+    | if . == null then "no boot error in its log"
+      else [.action, .phase, .error, .cause, .next] | map(select(. != null) | if type == "string" then . else tojson end) | join(" | ") end') ||
+    reason="its log was not readable"
+  for secret in "${SUBKIT_BOOTSTRAP_KEY:-}" "${SUBKIT_DB_PASSWORD:-}" "${MASTER_KEY:-}"; do
+    [[ -z "$secret" ]] || reason=${reason//"$secret"/[redacted]}
+  done
+  jq -n --arg error "engine start: the Engine container did not become ready: $reason" \
+    '{stage:"engine start",exit_code:1,error:$error}' > "$QA_RESULTS/runner.json"
 }
 
 # The Docker engine's own output as engine.raw for qa/lib/verify-log.py (call before the check).

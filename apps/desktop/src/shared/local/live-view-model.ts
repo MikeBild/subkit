@@ -13,24 +13,10 @@ export const LIVE_SOURCES = ["chat", "schedule", "task"] as const;
 export type LiveSource = (typeof LIVE_SOURCES)[number];
 
 export type LiveStatus =
-  | "idle"
-  | "running"
-  | "asking"
-  | "typing"
-  | "handover"
-  | "stopped"
-  | "lost"
-  | "finished";
+  "idle" | "running" | "asking" | "typing" | "handover" | "stopped" | "lost" | "finished";
 
 export type StepStatus =
-  | "queued"
-  | "running"
-  | "done"
-  | "waiting"
-  | "refused"
-  | "failed"
-  | "stopped"
-  | "notRun";
+  "queued" | "running" | "done" | "waiting" | "refused" | "failed" | "stopped" | "notRun";
 
 export type LiveError = "privateSuggested" | "fileDialog";
 

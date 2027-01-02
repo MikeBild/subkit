@@ -14,12 +14,7 @@ export interface TaskGrantFacts {
 }
 
 export type TaskGrantStatus =
-  | "live"
-  | "revoked"
-  | "not_yet_valid"
-  | "expired"
-  | "exhausted"
-  | "fingerprint_mismatch";
+  "live" | "revoked" | "not_yet_valid" | "expired" | "exhausted" | "fingerprint_mismatch";
 
 export function taskGrantRemainingRuns(grant: TaskGrantFacts): number | null {
   return remainingRuns(grant);

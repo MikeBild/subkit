@@ -80,6 +80,9 @@ node qa/smoke.mjs bootstrap cockpit
 export SUBKIT_API_KEY=$(cat "$QA_RUNTIME/key")
 rm "$QA_RUNTIME/key"
 stage=journey
+export QA_ENGINE_CONTAINER=$engine
+QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+export QA_DOCKER_HOST_GATEWAY
 HOME="$QA_RUNTIME/home" SUBKIT_ENGINE_URL="$QA_BASE" NO_COLOR=1 NO_UPDATE_CHECK=1 \
   "$SUBKIT_CLI" settings set egress.mode '"permissive"' --json > /dev/null
 node "$root/journey.mjs"

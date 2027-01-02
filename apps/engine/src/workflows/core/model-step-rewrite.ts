@@ -1,10 +1,7 @@
 import { MODEL_STEP_MAX_OUTPUT_TOKENS } from "../types.ts";
 
 export type ModelStepRewriteSkipReason =
-  | "not_one_user_message"
-  | "no_output_schema"
-  | "output_referenced"
-  | "request_only_fields";
+  "not_one_user_message" | "no_output_schema" | "output_referenced" | "request_only_fields";
 
 export interface ModelStepRewriteChange {
   step_id: string;

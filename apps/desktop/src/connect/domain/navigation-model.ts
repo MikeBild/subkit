@@ -10,9 +10,7 @@ export interface NavTrail {
 export const EMPTY_TRAIL: NavTrail = { trail: [], requested: null };
 
 export type ReturnTarget =
-  | { kind: "view"; view: ConnectView }
-  | { kind: "cockpit"; profileId: string }
-  | { kind: "wizard" };
+  { kind: "view"; view: ConnectView } | { kind: "cockpit"; profileId: string } | { kind: "wizard" };
 
 export type ReturnLabel = Extract<MessageKey, "common.back" | "common.close">;
 

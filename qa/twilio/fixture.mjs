@@ -7,3 +7,4 @@ export const to='+12025550112';
 export const other='+12025550113';
 export const reminder='Rappel café – 15:00 + 5 min & merci.';
 export const root='/Accounts/'+account;
+export const allStepsDone=/^(?:1 step · done|\d+ steps · all done)$/m;

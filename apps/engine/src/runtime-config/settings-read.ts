@@ -27,8 +27,7 @@ export interface SettingEntry {
 }
 
 export type SettingsView =
-  | { kind: "engine"; tenantId?: string }
-  | { kind: "tenant"; tenantId: string };
+  { kind: "engine"; tenantId?: string } | { kind: "tenant"; tenantId: string };
 
 export interface SettingsList {
   view: "engine" | "tenant";
