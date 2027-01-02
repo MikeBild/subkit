@@ -32,9 +32,7 @@ export function onServiceMarks(listener: () => void): () => void {
 }
 
 export type ServiceIdentity =
-  | { kind: "brand"; key: string }
-  | { kind: "subkit" }
-  | { kind: "generic"; driver: string | null };
+  { kind: "brand"; key: string } | { kind: "subkit" } | { kind: "generic"; driver: string | null };
 
 interface ServiceSource {
   template_slug?: string | null;

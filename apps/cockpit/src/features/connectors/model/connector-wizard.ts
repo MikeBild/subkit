@@ -5,8 +5,7 @@ export interface ConnectorWizard<Fields, Step extends string, Problem> {
 }
 
 export type FieldValue<Fields, K extends keyof Fields> =
-  | Fields[K]
-  | ((current: Fields[K]) => Fields[K]);
+  Fields[K] | ((current: Fields[K]) => Fields[K]);
 
 export type ConnectorWizardEvent<Fields, Step extends string, Problem> =
   | { [K in keyof Fields]: { type: "edit"; key: K; value: FieldValue<Fields, K> } }[keyof Fields]

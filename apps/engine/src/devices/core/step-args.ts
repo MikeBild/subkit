@@ -67,8 +67,7 @@ export interface StepArgsPlan {
 export const VAULT_STEP_KINDS: ReadonlySet<string> = new Set(["browser.sign_in", "browser.pay"]);
 
 export type StepArgsResult =
-  | { ok: true; plan: StepArgsPlan }
-  | { ok: false; code: StepArgsRefusal; detail: string };
+  { ok: true; plan: StepArgsPlan } | { ok: false; code: StepArgsRefusal; detail: string };
 
 const path = z.string().max(4096);
 const folderId = z.string().min(1).max(200);

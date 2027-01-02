@@ -21,8 +21,7 @@ const APPROVAL_BACKED_KINDS: ReadonlySet<CommitIntentKind> = new Set([
 ]);
 
 export type TaskRunIntentDecision =
-  | { allowed: true; intent: CommitIntent }
-  | { allowed: false; reason: string };
+  { allowed: true; intent: CommitIntent } | { allowed: false; reason: string };
 
 function approvalBackedDecision(intent: CommitIntent): TaskRunIntentDecision {
   const tool = readString(intent.payload, "tool");

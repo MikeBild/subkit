@@ -9,12 +9,7 @@ export type ReplyLocale = "de" | "en";
 export type HandoffKind = "save_confirm" | "confirm" | "choice" | "input" | "answer" | "review";
 
 export type SavePreviewEvidence =
-  | "passed"
-  | "passed_metadata"
-  | "passed_schema_only"
-  | "failed"
-  | "skipped_by_user"
-  | "missing";
+  "passed" | "passed_metadata" | "passed_schema_only" | "failed" | "skipped_by_user" | "missing";
 
 export interface SaveVerificationEvidence {
   preview: SavePreviewEvidence;

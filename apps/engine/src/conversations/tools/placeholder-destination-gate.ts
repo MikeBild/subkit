@@ -13,10 +13,7 @@ export const PLACEHOLDER_DESTINATION_NEXT_ACTIONS: readonly string[] = [
 ];
 
 type PlaceholderDestinationGateTool =
-  | "author_workflow"
-  | "edit_workflow_patch"
-  | "dry_run_workflow"
-  | "save_workflow_draft";
+  "author_workflow" | "edit_workflow_patch" | "dry_run_workflow" | "save_workflow_draft";
 
 const SHOWN_VIOLATIONS = 3;
 

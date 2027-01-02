@@ -138,9 +138,7 @@ export function isOpenRun(run: Pick<TaskRun, "state"> | null | undefined): boole
 }
 
 export type StartView =
-  | { kind: "none" }
-  | { kind: "due"; line: TranslationKey }
-  | { kind: "at"; at: string };
+  { kind: "none" } | { kind: "due"; line: TranslationKey } | { kind: "at"; at: string };
 
 function dueLine(task: Pick<TaskView, "grant_live" | "latest_run">): TranslationKey {
   if (!task.grant_live) return "tasks.next.due";
@@ -808,10 +806,7 @@ export function planForSave(
 }
 
 export type DraftIssue =
-  | "tasks.form.error.goal"
-  | "tasks.form.error.doneWhen"
-  | "tasks.form.error.name"
-  | ScheduleIssue;
+  "tasks.form.error.goal" | "tasks.form.error.doneWhen" | "tasks.form.error.name" | ScheduleIssue;
 
 export function taskBody(
   draft: TaskDraft,

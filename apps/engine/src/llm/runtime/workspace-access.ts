@@ -176,10 +176,7 @@ export async function workspaceRoleSetup(db: Executor, tenant: WorkspaceRef, rol
 export type AiAccessSource = "named_route" | "own_key" | "operator" | "trial";
 
 export type AiAccessGap =
-  | "workspace_missing"
-  | "policy_requires_connection"
-  | "connection_unusable"
-  | "access_missing";
+  "workspace_missing" | "policy_requires_connection" | "connection_unusable" | "access_missing";
 
 export type AiAccess =
   | { readonly configured: true; readonly role: AiModelRole; readonly source: AiAccessSource }

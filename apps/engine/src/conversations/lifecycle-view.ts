@@ -1,11 +1,5 @@
 export type ConversationOutcome =
-  | "answered"
-  | "in_progress"
-  | "failed"
-  | "awaiting_you"
-  | "committed"
-  | "abandoned"
-  | "stale";
+  "answered" | "in_progress" | "failed" | "awaiting_you" | "committed" | "abandoned" | "stale";
 
 export const STALE_AFTER_DAYS = 7;
 

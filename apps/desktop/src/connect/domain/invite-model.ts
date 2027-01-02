@@ -8,9 +8,7 @@ import {
 import { hostOf } from "../../shared/server-address.ts";
 
 export type InviteSlot =
-  | { phase: "idle" }
-  | { phase: "checking"; requestId: number }
-  | { phase: "invalid" };
+  { phase: "idle" } | { phase: "checking"; requestId: number } | { phase: "invalid" };
 
 export interface InviteField {
   open: boolean;

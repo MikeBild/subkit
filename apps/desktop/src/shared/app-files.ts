@@ -13,8 +13,7 @@ const CONTENT_TYPES: Record<string, string> = {
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._@-]*$/;
 
 export type AppFile =
-  | { ok: true; path: string; contentType: string }
-  | { ok: false; status: 404 | 405 };
+  { ok: true; path: string; contentType: string } | { ok: false; status: 404 | 405 };
 
 export function contentTypeFor(path: string): string | null {
   return CONTENT_TYPES[extname(path).toLowerCase()] ?? null;

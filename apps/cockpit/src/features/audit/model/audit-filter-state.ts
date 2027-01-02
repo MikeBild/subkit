@@ -7,15 +7,7 @@ import {
 import { localDateTimeInput, utcChoiceForInstant } from "./audit-timeline-model";
 
 export type Source =
-  | "api"
-  | "cli"
-  | "scheduler"
-  | "mcp"
-  | "webhook"
-  | "tool-chain"
-  | "ui"
-  | "chat"
-  | "queue";
+  "api" | "cli" | "scheduler" | "mcp" | "webhook" | "tool-chain" | "ui" | "chat" | "queue";
 export const SOURCES: readonly Source[] = [
   "ui",
   "chat",

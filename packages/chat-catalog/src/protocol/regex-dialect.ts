@@ -10,8 +10,7 @@ type Node =
   | { readonly type: "quant"; readonly node: Node; readonly min: number; readonly max: number };
 
 export type DialectCheck =
-  | { readonly ok: true; readonly regex: RegExp }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly regex: RegExp } | { readonly ok: false; readonly reason: string };
 
 const MAX_PATTERN = 256;
 const range = (from: number, to: number) =>

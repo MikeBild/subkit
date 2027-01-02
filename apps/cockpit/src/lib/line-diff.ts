@@ -102,9 +102,7 @@ export function splitSides(rows: readonly FocusedRow[]): DiffSides {
 }
 
 type ChangeView =
-  | { kind: "diff"; lines: DiffLine[] }
-  | { kind: "patch"; lines: string[] }
-  | { kind: "unchanged" };
+  { kind: "diff"; lines: DiffLine[] } | { kind: "patch"; lines: string[] } | { kind: "unchanged" };
 
 export function selectChangeView(input: {
   before: unknown;

@@ -1,11 +1,7 @@
 import type { DeviceBinding } from "./effect-manifest.ts";
 
 export type DeviceGrowthKind =
-  | "new_folder"
-  | "wider_folder_access"
-  | "new_site"
-  | "private_site"
-  | "new_app";
+  "new_folder" | "wider_folder_access" | "new_site" | "private_site" | "new_app";
 
 export interface DeviceGrowth {
   kind: DeviceGrowthKind;

@@ -14,11 +14,7 @@ import {
 type LlmAccessProvider = "mock" | DirectProviderKind;
 
 export type LlmAccessFailure =
-  | "key_rejected"
-  | "quota_exhausted"
-  | "model_unavailable"
-  | "unreachable"
-  | "misconfigured";
+  "key_rejected" | "quota_exhausted" | "model_unavailable" | "unreachable" | "misconfigured";
 
 export type LlmAccessResult =
   | { ok: true; model: string | null }

@@ -142,9 +142,7 @@ const MANUAL_AUTH: Record<ConnectorSignIn, string> = {
 };
 
 export type ConnectorWizardStart =
-  | { way: "how" }
-  | { way: "template"; template?: string }
-  | { way: "manual" };
+  { way: "how" } | { way: "template"; template?: string } | { way: "manual" };
 
 type Step = "how" | "service" | "signin" | "review" | "confirm" | "recipient";
 type Way = "template" | "manual";

@@ -14,8 +14,7 @@ const limitInput = z
 type RateWindow = "minute" | "ten_minutes" | "month";
 
 type AdmissionResult =
-  | { allowed: true }
-  | { allowed: false; window: RateWindow; retry_after_seconds: number };
+  { allowed: true } | { allowed: false; window: RateWindow; retry_after_seconds: number };
 
 export function rateLimitBucketKey(
   secret: string,

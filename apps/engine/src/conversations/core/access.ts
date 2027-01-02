@@ -111,11 +111,7 @@ export const visibilityTransitions: Readonly<
 };
 
 export type VisibilityRejection =
-  | "not_found"
-  | "not_owner"
-  | "task_run"
-  | "already_shared"
-  | "already_private";
+  "not_found" | "not_owner" | "task_run" | "already_shared" | "already_private";
 
 export type VisibilityMove =
   | { readonly kind: "moved"; readonly visibility: ConversationVisibility }

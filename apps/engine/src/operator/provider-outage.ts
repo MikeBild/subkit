@@ -9,9 +9,7 @@ const PROVIDER_OUTAGE_MIN_FAILURES = 2;
 const PROVIDER_OUTAGE_SCAN_LIMIT = 50;
 
 export type ProviderOutageKind =
-  | "llm_key_rejected"
-  | "llm_provider_quota"
-  | "llm_provider_unavailable";
+  "llm_key_rejected" | "llm_provider_quota" | "llm_provider_unavailable";
 
 export interface ProviderOutage {
   kind: ProviderOutageKind;

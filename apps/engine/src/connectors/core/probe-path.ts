@@ -6,8 +6,7 @@ const RETIRED_PROBE_PATHS = [
 export const PROBE_PATH_TEMPLATE_SLUGS = RETIRED_PROBE_PATHS.map(({ slug }) => slug);
 
 export type ProbePathRewrite =
-  | { changed: false }
-  | { changed: true; config: Record<string, unknown> };
+  { changed: false } | { changed: true; config: Record<string, unknown> };
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && !Array.isArray(value)

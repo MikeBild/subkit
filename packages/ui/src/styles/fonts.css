@@ -1,6 +1,6 @@
 /* One font source for the Cockpit and the three desktop windows (Calm UI R1).
  *
- * Inter is bundled as a variable woff2 (latin + latin-ext, Inter 5.3.0 from
+ * Inter is bundled as a variable woff2 (latin + latin-ext, Inter 5.3.2 from
  * @fontsource-variable/inter, SIL OFL 1.1, see fonts/LICENSE). There is no bundled mono face:
  * code, IDs and hashes use the platform's own monospace stack, the same in every window.
  *
@@ -29,7 +29,7 @@
   src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
     U+2C60-2C7F, U+A720-A7FF;
 }
 

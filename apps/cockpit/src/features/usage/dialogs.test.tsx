@@ -63,6 +63,8 @@ isolated("saving a price keeps the models another editor stored meanwhile", asyn
     HTMLInputElement: dom.window.HTMLInputElement,
     Node: dom.window.Node,
     NodeFilter: dom.window.NodeFilter,
+    Element: dom.window.Element,
+    EventTarget: dom.window.EventTarget,
     MutationObserver: dom.window.MutationObserver,
     CustomEvent: dom.window.CustomEvent,
     Event: dom.window.Event,

@@ -62,8 +62,7 @@ export function scopeFromLastRun(
 }
 
 export type OwnScope =
-  | { ok: true; scope: Record<string, unknown> }
-  | { ok: false; reason: "not_json" | "not_object" };
+  { ok: true; scope: Record<string, unknown> } | { ok: false; reason: "not_json" | "not_object" };
 
 export function parseOwnScope(text: string): OwnScope {
   if (text.trim() === "") return { ok: true, scope: {} };

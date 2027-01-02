@@ -422,9 +422,7 @@ export function checkUploads(
 }
 
 export type SectionTarget =
-  | { kind: "endpoint"; endpoint: ApiEndpoint }
-  | { kind: "section"; section: SourceSection }
-  | null;
+  { kind: "endpoint"; endpoint: ApiEndpoint } | { kind: "section"; section: SourceSection } | null;
 
 export function sectionTarget(
   key: string,

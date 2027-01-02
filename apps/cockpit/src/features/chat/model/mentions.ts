@@ -241,9 +241,7 @@ export function mentionCandidateKey(candidate: Pick<MentionCandidate, "type" | "
 }
 
 export type MentionEnter =
-  | { kind: "pick"; candidate: MentionCandidate }
-  | { kind: "wait" }
-  | { kind: "pass" };
+  { kind: "pick"; candidate: MentionCandidate } | { kind: "wait" } | { kind: "pass" };
 
 export function mentionEnter(p: {
   loading: boolean;

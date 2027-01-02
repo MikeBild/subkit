@@ -422,8 +422,7 @@ export const getSetupOperation = defineOperation<null, SetupResult>({
 });
 
 type PreparedApprover =
-  | { approver: SetupApprover; invitation?: SetupResult["invitation"] }
-  | Rejection;
+  { approver: SetupApprover; invitation?: SetupResult["invitation"] } | Rejection;
 
 async function prepareApprover(
   scope: OperationScope,

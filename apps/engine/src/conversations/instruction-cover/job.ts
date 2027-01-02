@@ -83,10 +83,7 @@ export type JobAskReason =
   | "not_started_by_person";
 
 export type JobRefusal =
-  | "other_job"
-  | "job_expired"
-  | "not_started_by_person"
-  | "outside_device_boundary";
+  "other_job" | "job_expired" | "not_started_by_person" | "outside_device_boundary";
 
 export type JobDecision =
   | {

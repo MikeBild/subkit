@@ -11,13 +11,7 @@ import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 
 type LinkStatus =
-  | "open"
-  | "unknown"
-  | "expired"
-  | "used"
-  | "forbidden"
-  | "changed"
-  | "session_required";
+  "open" | "unknown" | "expired" | "used" | "forbidden" | "changed" | "session_required";
 
 export const FINAL_RUN_LINK_LINES = {
   unknown: "finalRunLink.unknown",

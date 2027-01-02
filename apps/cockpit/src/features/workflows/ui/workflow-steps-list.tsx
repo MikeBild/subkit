@@ -84,8 +84,7 @@ import { StepDebugger } from "./step-debugger";
 import { StepDialog, type StepDraft, stepId } from "./workflow-step-editor";
 
 type PreviewResult =
-  | { result: Record<string, unknown>; failure: null }
-  | { result: null; failure: PreviewFailure };
+  { result: Record<string, unknown>; failure: null } | { result: null; failure: PreviewFailure };
 
 export function useBuildVersion(
   workflowId: string,

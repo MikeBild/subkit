@@ -9,13 +9,7 @@ import { usePageFailure } from "./use-error-detail";
 export type PageKind = "list" | "detail" | "settings" | "workspace";
 
 export type PageSurface =
-  | "overview"
-  | "decisions"
-  | "collection"
-  | "detail"
-  | "form"
-  | "installation"
-  | "audit";
+  "overview" | "decisions" | "collection" | "detail" | "form" | "installation" | "audit";
 
 export function pageColumn(): string {
   return PAGE_COLUMN;

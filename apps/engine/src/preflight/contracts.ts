@@ -16,12 +16,7 @@ const PREFLIGHT_REFUSAL_CODES = [
 export type PreflightRefusalCode = (typeof PREFLIGHT_REFUSAL_CODES)[number];
 
 export type PreflightCheckName =
-  | "master_key"
-  | "schema"
-  | "object_store"
-  | "settings_revision"
-  | "secret_bindings"
-  | "identity";
+  "master_key" | "schema" | "object_store" | "settings_revision" | "secret_bindings" | "identity";
 
 export interface PreflightCheckResult {
   check: PreflightCheckName;

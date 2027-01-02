@@ -1,11 +1,7 @@
 import { type TransitionTable, transitionSourcesIn } from "@shared/transition-table.ts";
 
 export type PatchCandidateStatus =
-  | "proposed"
-  | "applied"
-  | "rejected"
-  | "superseded"
-  | "inapplicable";
+  "proposed" | "applied" | "rejected" | "superseded" | "inapplicable";
 
 export const PATCH_CANDIDATE_TRANSITIONS: TransitionTable<PatchCandidateStatus> = {
   proposed: ["applied", "rejected", "superseded", "inapplicable"],

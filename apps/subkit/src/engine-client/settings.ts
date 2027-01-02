@@ -38,8 +38,7 @@ export interface WorkspaceApprovalRulesProposal {
   adopt: string[];
 }
 export type WorkspaceApprovalClassesProposal =
-  | { profile: "careful" | "standard" | "quick" }
-  | { classes: WorkspaceApprovalClasses["classes"] };
+  { profile: "careful" | "standard" | "quick" } | { classes: WorkspaceApprovalClasses["classes"] };
 
 export const settingsMethods = {
   async getAiSetup(this: EngineClient, refresh = false): Promise<AiSetup> {

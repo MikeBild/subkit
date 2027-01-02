@@ -23,12 +23,7 @@ const RENDERED_SCHEMA_CAP = 2000;
 const RENDERED_TRANSFORM_CAP = 1000;
 
 export type CriticRunResult =
-  | "pass"
-  | "reject"
-  | "fail_open"
-  | "skipped_min_steps"
-  | "skipped_disabled"
-  | "skipped_streak";
+  "pass" | "reject" | "fail_open" | "skipped_min_steps" | "skipped_disabled" | "skipped_streak";
 
 type CriticTool = "author_workflow" | "edit_workflow_patch";
 

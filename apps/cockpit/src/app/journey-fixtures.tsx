@@ -164,6 +164,7 @@ export async function mount(path: string, options: MountOptions = {}) {
     Element: dom.window.Element,
     Node: dom.window.Node,
     NodeFilter: dom.window.NodeFilter,
+    EventTarget: dom.window.EventTarget,
     MutationObserver: dom.window.MutationObserver,
     CustomEvent: dom.window.CustomEvent,
     Event: dom.window.Event,
