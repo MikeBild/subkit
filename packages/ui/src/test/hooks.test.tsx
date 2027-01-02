@@ -61,6 +61,53 @@ isolated("useCollectionUrl restores the state from the URL and writes changes ba
   await dom.unmount();
 });
 
+isolated("useCollectionUrl keeps a filter that only exists once the items arrived", async () => {
+  const dom = await setupDom();
+  const { act, useMemo, useState } = await import("react");
+  const { useCollection } = await import("@ui/hooks/use-collection");
+  const { useCollectionUrl } = await import("@ui/hooks/use-collection-url");
+  interface Item {
+    id: string;
+    cat: string;
+  }
+  let arrive: (items: Item[]) => void = () => {};
+  const writes: string[] = [];
+  const hook = await renderHook(dom, () => {
+    const [items, setItems] = useState<Item[]>([]);
+    arrive = setItems;
+    const config = useMemo(
+      () => ({
+        id: (item: Item) => item.id,
+        text: (item: Item) => item.id,
+        filters: [
+          { id: "all", label: "Alle", test: () => true },
+          ...[...new Set(items.map((item) => item.cat))].map((cat) => ({
+            id: `category-${cat}`,
+            label: cat,
+            test: (item: Item) => item.cat === cat,
+          })),
+        ],
+        groupings: [{ id: "none", label: "Keine", key: null }],
+      }),
+      [items],
+    );
+    const url = useCollectionUrl(config, "?filter=category-dispatch", (next) => writes.push(next));
+    return useCollection(items, config, url);
+  });
+  expect(hook.current().result.filter).toBe("all");
+  await act(async () =>
+    arrive([
+      { id: "a", cat: "dispatch" },
+      { id: "b", cat: "finance" },
+    ]),
+  );
+  expect(hook.current().result.shown.map((item) => item.id)).toEqual(["a"]);
+  expect(hook.current().result.filter).toBe("category-dispatch");
+  await act(async () => hook.current().setView("rows"));
+  expect(writes).toEqual(["?filter=category-dispatch&view=rows"]);
+  await dom.unmount();
+});
+
 isolated("useDebouncedValue settles after the delay", async () => {
   const dom = await setupDom();
   const { act, useState } = await import("react");

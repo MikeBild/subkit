@@ -115,8 +115,16 @@ describe("collection core", () => {
     expect(params.toString()).toBe("q=rechnung&filter=off&group=none&view=rows&selected=r1%2Cr3");
     expect(initialCollectionState(config, fromSearchParams(params, config))).toEqual(state);
     expect(toSearchParams(start, start).toString()).toBe("");
-    expect(fromSearchParams(new URLSearchParams("filter=bogus&view=grid&group=x"), config)).toEqual(
-      {},
+    expect(fromSearchParams(new URLSearchParams("view=grid&group=x"), config)).toEqual({});
+  });
+
+  test("an unknown filter shows everything and counts as no filter", () => {
+    const state = initialCollectionState(
+      config,
+      fromSearchParams(new URLSearchParams("filter=bogus"), config),
     );
+    const result = deriveCollection(rows, config, state);
+    expect(result.shown).toHaveLength(rows.length);
+    expect(result.filter).toBe(config.filters[0]?.id ?? "");
   });
 });
