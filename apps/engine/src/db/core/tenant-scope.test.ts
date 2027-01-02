@@ -9,6 +9,9 @@ import passkeysSql from "../migrations/0029_local_passkeys.sql" with { type: "te
 import externalPoliciesSql from "../migrations/0037_external_approval_policy.sql" with {
   type: "text",
 };
+import noForceSql from "../migrations/0071_tenant_row_security_owner_backups.sql" with {
+  type: "text",
+};
 import {
   decideScopeEntry,
   decideTenantRolePreflight,
@@ -34,10 +37,20 @@ function facts(overrides: Partial<TenantRoleFacts> = {}): TenantRoleFacts {
     can_assume_role: false,
     role_bypasses_row_security: false,
     grants_present: false,
-    row_security_forced: true,
+    row_security_enabled: true,
     ...overrides,
   };
 }
+
+const SEPARATOR = "\n--> statement-breakpoint\n";
+const forceStatement = (table: string) =>
+  `ALTER TABLE "subkit"."${table}" FORCE ROW LEVEL SECURITY;`;
+const forcedStatements = (table: string) => [
+  ...rowScopePolicyStatements([table]),
+  forceStatement(table),
+];
+const forcedMigration = (tables: readonly string[]) =>
+  `${tables.flatMap(forcedStatements).join(SEPARATOR)}\n`;
 
 const usableRole = { role_exists: true, can_assume_role: true, grants_present: true };
 
@@ -102,7 +115,7 @@ describe("row scope policy", () => {
       local_passkey_challenges: passkeysSql,
     };
     for (const [table, sql] of Object.entries(laterPolicies)) {
-      for (const statement of rowScopePolicyStatements([table]).slice(2)) {
+      for (const statement of forcedStatements(table).slice(2)) {
         expect(sql).toContain(statement);
       }
     }
@@ -115,19 +128,31 @@ describe("row scope policy", () => {
       "vault_payments",
     ];
     expect(migrationSql).toBe(
-      renderRowScopeMigration(ROW_SCOPED_TABLES.filter((table) => !later.includes(table))),
+      forcedMigration(ROW_SCOPED_TABLES.filter((table) => !later.includes(table))),
     );
-    expect(ownedResourcesSql.endsWith(renderRowScopeMigration(["owned_resources"]))).toBe(true);
+    expect(ownedResourcesSql.endsWith(forcedMigration(["owned_resources"]))).toBe(true);
     for (const table of ["vault_uses", "vault_secret_tickets", "vault_payments"]) {
-      const [, , create, enable, force] = rowScopePolicyStatements([table]);
+      const [, , create, enable, force] = forcedStatements(table);
       expect(vaultUsesSql).toContain(`${create}\n--> statement-breakpoint\n${enable}`);
       expect(vaultUsesSql).toContain(`${enable}\n--> statement-breakpoint\n${force}`);
     }
   });
 
-  test("every row-scoped table drops the retired policy, gets one policy and is forced", () => {
+  test("the owner can back up every table that an earlier migration forced", () => {
+    for (const table of ROW_SCOPED_TABLES)
+      expect(noForceSql).toContain(`ALTER TABLE "subkit"."${table}" NO FORCE ROW LEVEL SECURITY;`);
+  });
+
+  test("a new table migration enables row security without forcing it on the owner", () => {
+    expect(renderRowScopeMigration(["vault_items"])).toBe(
+      `${rowScopePolicyStatements(["vault_items"]).join(SEPARATOR)}\n`,
+    );
+    expect(renderRowScopeMigration()).not.toContain("FORCE");
+  });
+
+  test("every row-scoped table drops the retired policy, gets one policy and is enabled", () => {
     const statements = rowScopePolicyStatements();
-    expect(statements).toHaveLength(ROW_SCOPED_TABLES.length * 5);
+    expect(statements).toHaveLength(ROW_SCOPED_TABLES.length * 4);
     for (const table of ROW_SCOPED_TABLES) {
       const target = `"subkit"."${table}"`;
       expect(statements).toContain(
@@ -136,7 +161,7 @@ describe("row scope policy", () => {
       expect(statements).toContain(
         `CREATE POLICY "${ROW_SCOPE_POLICY}" ON ${target} USING (${rowScopePredicate()}) WITH CHECK (${rowScopePredicate()});`,
       );
-      expect(statements).toContain(`ALTER TABLE ${target} FORCE ROW LEVEL SECURITY;`);
+      expect(statements).toContain(`ALTER TABLE ${target} ENABLE ROW LEVEL SECURITY;`);
     }
   });
 
@@ -165,12 +190,12 @@ describe("tenantRoleProvisioningStatements", () => {
 });
 
 describe("decideTenantRolePreflight", () => {
-  test("a plain owner login is ready without any role because forced row security applies to it", () => {
+  test("a plain owner login is ready without any role", () => {
     expect(decideTenantRolePreflight(facts())).toMatchObject({ verdict: "ready", blocking: false });
   });
 
-  test("tables without forced row security are reported without blocking", () => {
-    expect(decideTenantRolePreflight(facts({ row_security_forced: false }))).toMatchObject({
+  test("tables without row security are reported without blocking", () => {
+    expect(decideTenantRolePreflight(facts({ row_security_enabled: false }))).toMatchObject({
       verdict: "scheme_incomplete",
       blocking: false,
     });

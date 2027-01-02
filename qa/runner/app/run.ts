@@ -173,16 +173,23 @@ async function runOne(
           `  ${verdict.id} still fails although its tracking issue #${journey.issue} is closed`,
         );
       }
-      const published = await publishFinding(ports.github, ledger, finding, execution.evidenceDir);
+      const published = await publishFinding(
+        ports.github,
+        ledger,
+        finding,
+        execution.evidenceDir,
+        join(request.workDir, "failed-evidence"),
+      );
       issues.set(verdict.id, published.number);
       publications.set(verdict.id, { status: "published", runUrl: request.runUrl });
-      evidence.push(...published.evidence);
+      evidence.push(...published.evidence.attached);
       if (published.created || published.reopened)
         handoffs.push({ number: published.number, severity });
       ports.log(
         `  issue #${published.number} ${published.created ? "opened" : published.reopened ? "reopened" : "updated"} for ${verdict.id}`,
       );
-      for (const note of published.skipped) ports.log(`    evidence ${note}`);
+      for (const { kind, reason } of published.evidence.failed)
+        ports.log(`    evidence ${kind}: ${reason}`);
     } catch (error) {
       publications.set(verdict.id, {
         status: "failed",

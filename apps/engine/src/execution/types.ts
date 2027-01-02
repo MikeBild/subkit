@@ -31,7 +31,28 @@ export type ExternalRequestAdmission = RequestAuthoritySnapshot & {
   request_method?: string;
   external_connector_id?: string | null;
   dispatch_effect?: "read" | "write";
+  operation?: OperationAdmission;
 };
+
+export interface PreparedOperation {
+  driver: "postgres" | "graphql" | "s3" | "sftp";
+  method: string;
+  target: string;
+  content: Record<string, unknown>;
+  headers?: Record<string, string>;
+  opaque: boolean;
+  max_attempts: number;
+}
+
+export type OperationCredential = Pick<
+  RequestAuthoritySnapshot,
+  "credential_id" | "credential_revision" | "connection_authority"
+>;
+
+export interface OperationAdmission {
+  effect: PreparedOperation;
+  credential: OperationCredential;
+}
 
 export interface RequestAuthoritySnapshot {
   referenced_authorities?: ResolvedAuthorityReference[];

@@ -13,6 +13,7 @@ import { elideWithinTurnToolOutputs } from "../tool-output-elision.ts";
 import {
   applyExecutionToolGate,
   collectSyntheticWorkflowSlugs,
+  NAMED_PALETTE_TOOLS,
 } from "../tools/authoring-palette.ts";
 import {
   intakeReviewInProgress,
@@ -241,6 +242,7 @@ export function prepareAttemptStep(
       forced,
       env.forceNoTools,
       [...unlocked, ...DEVICE_TOOL_NAMES],
+      NAMED_PALETTE_TOOLS,
     );
     env.ctx.stepToolNames = new Set(activeTools ?? Object.keys(attempt.turnTools));
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};

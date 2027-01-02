@@ -86,7 +86,6 @@ export function rowScopePolicyStatements(tables: readonly string[] = ROW_SCOPED_
     `DROP POLICY IF EXISTS ${quoteIdent(ROW_SCOPE_POLICY)} ON ${qualified(table)};`,
     `CREATE POLICY ${quoteIdent(ROW_SCOPE_POLICY)} ON ${qualified(table)} USING (${predicate}) WITH CHECK (${predicate});`,
     `ALTER TABLE ${qualified(table)} ENABLE ROW LEVEL SECURITY;`,
-    `ALTER TABLE ${qualified(table)} FORCE ROW LEVEL SECURITY;`,
   ]);
 }
 
@@ -102,7 +101,7 @@ export interface TenantRoleFacts {
   can_assume_role: boolean;
   role_bypasses_row_security: boolean;
   grants_present: boolean;
-  row_security_forced: boolean;
+  row_security_enabled: boolean;
 }
 
 export type TenantRoleVerdict =
@@ -137,12 +136,12 @@ export function tenantRoleProvisioningStatements(
 
 export function decideTenantRolePreflight(facts: TenantRoleFacts): TenantRoleDecision {
   const privileged = facts.is_superuser || facts.login_bypasses_row_security;
-  if (!facts.row_security_forced) {
+  if (!facts.row_security_enabled) {
     return {
       verdict: "scheme_incomplete",
       blocking: false,
       message:
-        "row security is not forced on the tenant tables, so unscoped access is not denied. " +
+        "row security is not enabled on the tenant tables. " +
         "Run the engine migrations again; they re-apply the policies without needing a role.",
     };
   }
@@ -150,7 +149,7 @@ export function decideTenantRolePreflight(facts: TenantRoleFacts): TenantRoleDec
     return {
       verdict: "ready",
       blocking: false,
-      message: `row security applies to ${facts.login_role} itself, no extra role is needed`,
+      message: `row security is enabled; ${facts.login_role} needs no extra role`,
     };
   }
   const usable = facts.role_exists && facts.can_assume_role && facts.grants_present;

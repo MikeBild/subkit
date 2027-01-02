@@ -26,6 +26,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { nameIdentifiers, type ResolvedIdentifier } from "@/lib/identifiers";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import {
+  failedCall,
   isStaleCall,
   isWorkflowRunTool,
   liveRunExecutionId,
@@ -605,6 +606,7 @@ export function ChatMessage({
       outcomeKey,
       headerOutcomeKey: refusalKey ?? outcomeKey,
       runKind,
+      failure: stepHasProblem(tool) ? failedCall(name, tool.output) : null,
       title: actionLabel(t, name, notRun, workflowNameFor, runKind, stale, tool.output),
     } as const;
   }
@@ -621,6 +623,14 @@ export function ChatMessage({
             {t("tool.stale.description")}
           </p>
         )}
+        {meta.failure ? (
+          <p
+            className="text-sm"
+            data-testid={`chat-message-${messageIndex}-tool-${tool.toolCallId}-next-step`}
+          >
+            {t(meta.failure.nextStep)}
+          </p>
+        ) : null}
         {resultRepeatsInput(tool.input, tool.output) ? null : <ToolInput input={tool.input} />}
         {candidateId && (
           <PatchProposalDiff
@@ -725,7 +735,7 @@ export function ChatMessage({
             ? null
             : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
-        details: background ? null : toolDetails(tool, 0, meta),
+        details: background && !meta.failure ? null : toolDetails(tool, 0, meta),
       };
     });
     const watched = tools.filter((tool) => toolTier(toolNameOf(tool)) !== "background");

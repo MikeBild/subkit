@@ -49,8 +49,8 @@ function ProviderCard({
       className="flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5"
       data-testid={`ai-setup-provider-${connection.id}`}
     >
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-medium">{connection.name}</span>
+      <span className="grid min-w-36 flex-1 grid-cols-1 gap-0.5">
+        <span className="wrap-anywhere text-sm font-medium">{connection.name}</span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span
             aria-hidden="true"
@@ -59,13 +59,13 @@ function ProviderCard({
           {t(`aiSetup.status.${connection.status}` as TranslationKey)}
         </span>
         {error ? (
-          <span role="alert" className="text-xs text-destructive">
+          <span role="alert" className="wrap-anywhere text-xs text-destructive">
             {t(error)}
           </span>
         ) : null}
       </span>
       {canWrite ? (
-        <span className="flex gap-2">
+        <span className="flex flex-wrap gap-2">
           <Button
             type="button"
             variant="outline"
@@ -132,7 +132,7 @@ function ProvidersSection({ setup, canWrite }: { setup: AiSetup | undefined; can
       }
     >
       {items.length ? (
-        <ul className="grid gap-2">
+        <ul className="grid grid-cols-1 gap-2">
           {items.map((connection) => (
             <ProviderCard
               key={connection.id}
@@ -398,7 +398,7 @@ export function AiPage({
   const { t } = useI18n();
   const setup = useAiSetup();
   return (
-    <div className="grid gap-5" data-testid="ai-setup">
+    <div className="grid grid-cols-1 gap-5" data-testid="ai-setup">
       <ProvidersSection setup={setup.data} canWrite={canWrite} />
       <ModelSection setup={setup.data} canWrite={canWrite} priceAction={priceAction} />
       <FallbackSection setup={setup.data} canWrite={canWrite} />
@@ -413,7 +413,7 @@ export function AiPage({
       ) : null}
       {advanced ? (
         <CollapsibleSection label={t("aiSetup.advanced")} testId="ai-setup-advanced">
-          <div className="grid gap-5">{advanced}</div>
+          <div className="grid grid-cols-1 gap-5">{advanced}</div>
         </CollapsibleSection>
       ) : null}
     </div>

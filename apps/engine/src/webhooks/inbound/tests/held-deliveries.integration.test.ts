@@ -401,10 +401,10 @@ describe("signed deliveries held for approval", () => {
     expect((await heldRows())[0]?.state).toBe("held");
   });
 
-  test("held deliveries are row scoped and forced", async () => {
-    const result = await ctx.db.execute<{ forced: boolean }>(
-      sql`SELECT relrowsecurity AND relforcerowsecurity AS forced FROM pg_class WHERE oid = 'subkit.webhook_held_deliveries'::regclass`,
+  test("held deliveries are row scoped and readable for an owner backup", async () => {
+    const result = await ctx.db.execute<{ enabled: boolean; forced: boolean }>(
+      sql`SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced FROM pg_class WHERE oid = 'subkit.webhook_held_deliveries'::regclass`,
     );
-    expect(result.rows[0]?.forced).toBe(true);
+    expect(result.rows[0]).toEqual({ enabled: true, forced: false });
   });
 });

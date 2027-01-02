@@ -117,7 +117,7 @@ def tool_calls(body: dict) -> list[dict]:
     for message in messages:
         if message.get("role") == "tool" and message.get("tool_call_id"):
             parsed = next(_objects(message.get("content")), None)
-            results[message["tool_call_id"]] = parsed
+            results[message["tool_call_id"]] = vb.engine_failure(parsed)
     pairs = []
     for message in messages:
         if message.get("role") != "assistant":
@@ -139,9 +139,10 @@ def pay_plan(origin: str, variant: str, card: str, amount_minor: int, currency: 
                            "snapshot_id": SNAPSHOT_ID, "number_ref": Ref("textbox", "Card number"),
                            "exp_ref": Ref("textbox", "Expiry"), "holder_ref": Ref("textbox", "Name on card"),
                            "cvv_ref": Ref("textbox", "CVV"), "submit_ref": Ref("button", "Pay")})
+    # SubKit asks before it opens an address whose path names a checkout or an order, so the shop uses /basket.
     # A repeated pay reopens and rereads the checkout first, so the Engine judges the second call on a fresh
     # snapshot (its prior-use rule) and not on a ref of the page the first submit left behind.
-    read = [("browser_open", {"url": f"{origin}/checkout/{variant}"}), ("browser_snapshot", {})]
+    read = [("browser_open", {"url": f"{origin}/basket/{variant}"}), ("browser_snapshot", {})]
     return Plan(prompt, [step for _ in range(repeat) for step in (*read, pay)])
 
 
@@ -266,6 +267,9 @@ def next_action(body: dict, plan: Plan):
 
 
 def choose(body: dict, plans: dict):
+    """The plan of a chat turn. The Engine also sends the person's message in requests without tools."""
+    if not body.get("tools") and not any(m.get("role") == "tool" for m in body.get("messages") or []):
+        return None, None
     text = _user_text(body.get("messages"))
     for name, plan in plans.items():
         if plan.prompt in text:
@@ -336,7 +340,8 @@ def serve(record: Path, plans: dict, host: str = "127.0.0.1", port: int = 0) -> 
             with lock, record.open("a") as stream:
                 stream.write(json.dumps({"at": time.time(), "plan": name,
                                          "action": action.get("name") if action else None,
-                                         "stop": action.get("stop") if action else None, "body": body}) + "\n")
+                                         "stop": action.get("stop") if action else None,
+                                         "wanted": action.get("tool") if action else None, "body": body}) + "\n")
             answer = completion(body, action)
             if not body.get("stream"):
                 return self.reply(200, answer)

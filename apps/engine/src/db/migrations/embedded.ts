@@ -88,6 +88,7 @@ import sql0067TaskRunSetupConfirmation from "./0067_task_run_setup_confirmation.
 import sql0068AttentionDismissals from "./0068_attention_dismissals.sql" with { type: "text" };
 import sql0069VaultStockInventory from "./0069_vault_stock_inventory.sql" with { type: "text" };
 import sql0070InboundSecretPlaceholder from "./0070_inbound_secret_placeholder.sql" with { type: "text" };
+import sql0071TenantRowSecurityOwnerBackups from "./0071_tenant_row_security_owner_backups.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -183,6 +184,7 @@ const SQL_BY_TAG: Record<string, string> = {
   "0068_attention_dismissals": sql0068AttentionDismissals,
   "0069_vault_stock_inventory": sql0069VaultStockInventory,
   "0070_inbound_secret_placeholder": sql0070InboundSecretPlaceholder,
+  "0071_tenant_row_security_owner_backups": sql0071TenantRowSecurityOwnerBackups,
 };
 
 const journal = journalMeta as unknown as Journal;

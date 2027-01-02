@@ -1,13 +1,21 @@
 """The normal nightly selector must reach real, origin-isolated sign-in journeys."""
 import hashlib
+import io
 import json
+import os
+from contextlib import redirect_stdout
 from pathlib import Path
+import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 import journeys
+import personal_browser
 import run
 import vault_browser as vb
+import vault_native
 import vault_session as vs
 
 
@@ -224,6 +232,135 @@ class LedgerEvidenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CertificateSetupTest(unittest.TestCase):
+    HOSTED = {"QA_EXECUTION_HOST": "github-actions-journeys", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS"}
+    LOCAL = {**HOSTED, "RUNNER_ENVIRONMENT": ""}
+
+    def session(self, failures=(), environment=HOSTED, body=None):
+        steps = []
+        vault_native.keep_trust_settings.cache_clear()
+        vault_native.resolve_fixture_hosts.cache_clear()
+        self.hosts = []
+
+        def command(args, **options):
+            step = (args[1] if args[0] == "mkcert" else "deny" if "deny" in args else
+                    "certificate" if "req" in args else args[-1])
+            steps.append(step)
+            if "input" in options:
+                self.hosts.append(options["input"].decode().split())
+            if step in failures:
+                raise failures[step]
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+
+        def opened(*_, **__):
+            steps.append("session")
+            return vault_native.nullcontext("session")
+
+        log = io.StringIO()
+        try:
+            with tempfile.TemporaryDirectory() as directory, redirect_stdout(log), \
+                    patch.dict(os.environ, environment), \
+                    patch("vault_native.local_connectors.mkcert_binary", return_value="mkcert"), \
+                    patch("vault_native.subprocess.run", side_effect=command), \
+                    patch("vault_native.time.sleep"), \
+                    patch("vault_native.vs.VaultSession", side_effect=opened):
+                with vault_native.paired_session(Path(directory), Path(directory), None):
+                    if body:
+                        raise body
+        finally:
+            self.steps, self.log = steps, log.getvalue()
+
+    def test_hosted_mac_keeps_one_denied_entry_and_renews_the_authorization_before_each_trust_change(self):
+        self.session()
+        self.assertEqual(self.steps, ["/etc/hosts", "-cert-file", "certificate", "authd", "deny", "authd", "-install",
+                                      "session", "authd", "-uninstall"])
+        self.assertEqual(self.hosts, [["127.0.0.1", *vault_native.vb.FIXTURE_HOSTS]])
+
+    def test_any_other_mac_keeps_its_trust_prompt_and_its_hosts_file(self):
+        self.session(environment=self.LOCAL)
+        self.assertEqual(self.steps, ["-cert-file", "-install", "session", "-uninstall"])
+
+    def test_failing_install_is_reported_with_its_output_although_the_cleanup_fails_too(self):
+        failures = {"-install": subprocess.CalledProcessError(1, "mkcert", b"", b"trust  denied\n"),
+                    "-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found")}
+        with self.assertRaises(vault_native.CertificateSetupError) as raised:
+            self.session(failures)
+        self.assertEqual(str(raised.exception), "mkcert -install exited 1: trust denied")
+        self.assertIn("mkcert -uninstall exited 1: not found", self.log)
+        self.assertNotIn("session", self.steps)
+
+    def test_timed_out_install_is_named_and_still_cleaned_up(self):
+        with self.assertRaises(vault_native.CertificateSetupError) as raised:
+            self.session({"-install": subprocess.TimeoutExpired("mkcert", 40, None, b"waiting for a password")})
+        self.assertEqual(str(raised.exception), "mkcert -install timed out after 40 s: waiting for a password")
+        self.assertEqual(self.steps[-2:], ["authd", "-uninstall"])
+
+    def test_failing_cleanup_does_not_hide_a_journey_error_but_is_reported_alone(self):
+        failures = {"-uninstall": subprocess.CalledProcessError(1, "mkcert", b"", b"not found")}
+        with self.assertRaisesRegex(ValueError, "journey"):
+            self.session(failures, body=ValueError("journey"))
+        with self.assertRaisesRegex(vault_native.CertificateSetupError, "mkcert -uninstall exited 1: not found"):
+            self.session(failures)
+
+
+class AwaitBrowserTest(unittest.TestCase):
+    def wait(self, personal, chrome_dirs, counts=(1,)):
+        ready = {"device": {"capabilities": {"personal": personal}}, "installed_at_readback": {"chrome_dirs": chrome_dirs}}
+        ctx = SimpleNamespace(signin_origin="http://127.0.0.1:1", phase_starts=[0], profile=Path("profile"),
+                              read_json=lambda name: {"sites": [{"origin": "https://shop.localhost:1"}]})
+        devices = [[{"enrolled_at": "2027-01-02T00:00:00Z", "allowance_counts": {"site": n}}] for n in counts]
+        clock = iter(range(0, 1000, 20))
+        with patch("vault_native.personal_browser.await_device", return_value=ready), \
+                patch("vault_native.personal_browser.devices", side_effect=devices), \
+                patch("vault_native.time.sleep"), patch("vault_native.time.time", side_effect=lambda: next(clock)):
+            vault_native.await_browser(ctx, 1000)
+            vault_native.await_websites(ctx, 1000)
+
+    def test_the_chat_waits_for_a_reported_and_installed_browser_and_names_what_is_missing(self):
+        self.wait(["browser"], ["browser/chrome-1"])
+        self.wait(["browser"], ["browser/chrome-1"], counts=(0, 1))
+        with self.assertRaisesRegex(RuntimeError, "knows 0 of the 1 websites"):
+            self.wait(["browser"], ["browser/chrome-1"], counts=(0, 0, 0, 0, 0))
+        with self.assertRaisesRegex(RuntimeError, "did not report its browser"):
+            self.wait(["files"], ["browser/chrome-1"])
+        with self.assertRaisesRegex(RuntimeError, "did not finish installing its browser"):
+            self.wait(["browser"], [])
+
+
+class OnlyThisMacTest(unittest.TestCase):
+    def test_the_macs_of_earlier_journeys_are_revoked_and_this_one_stays(self):
+        old, new = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
+        rows = [{"id": old, "enrolled_at": "2027-01-02T00:00:00Z"}, {"id": new, "enrolled_at": "2027-01-02T00:10:00Z"}]
+        since = personal_browser._instant("2027-01-02T00:09:00Z")
+        operator = Mock()
+        operator.get.return_value = {"items": rows}
+        vault_native.only_this_mac(SimpleNamespace(phase_starts=[since]), operator)
+        operator.request.assert_called_once_with("DELETE", "/v1/devices/" + old, status=204)
+        operator.get.return_value = {"items": rows[:1]}
+        with self.assertRaisesRegex(RuntimeError, "does not know this journey's Mac"):
+            vault_native.only_this_mac(SimpleNamespace(phase_starts=[since]), operator)
+        operator.request.assert_called_once()
+
+
+class ScriptStopTest(unittest.TestCase):
+    def test_a_stop_names_the_step_and_only_plain_codes_of_the_calls_before_it(self):
+        def stopped(*results):
+            messages = []
+            for number, result in enumerate(results):
+                messages += [{"role": "assistant", "tool_calls": [{"id": str(number), "function": {"name": "browser_open"}}]},
+                             {"role": "tool", "tool_call_id": str(number), "content": json.dumps(result)}]
+            return vault_native.script_stop({"stop": "ref_not_found", "wanted": "browser_sign_in",
+                                             "body": {"messages": messages}})
+        start = "scripted model stopped: ref_not_found for browser_sign_in after "
+        self.assertEqual(stopped(), start + "no call")
+        self.assertEqual(stopped({"ok": True}, {"ok": False, "error_code": "site_insecure"}),
+                         start + "browser_open: ok, browser_open: site_insecure")
+        self.assertEqual(stopped({"ok": False, "data": {"status": "failed", "error_code": "browser_action"}},
+                                 {"ok": True, "data": {"origin": None, "page": {"content": ""}}}),
+                         start + "browser_open: browser_action, browser_open: ok without a page")
+        self.assertEqual(stopped({"error_code": "Secret value 123"}), start + "browser_open: no code")
 
 
 class HarnessHashTest(unittest.TestCase):

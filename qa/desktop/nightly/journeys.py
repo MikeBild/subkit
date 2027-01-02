@@ -1973,8 +1973,14 @@ VAULT_WEBSITES = {"redaction": ["shop_origin"], "pay": ["shop_origin"], "no-logi
 VAULT_TIMEOUTS = {"pay": 720, "redaction": 720, "binding": 720, "pay-expiry": 1380, "pay-injection-model": 30}
 
 
-def allow_website(key):
-    return [field_(["Website", "https://host:port"], "{" + key + "}"), press("Add"), text("{" + key + "}", timeout=10)]
+def allow_vault_websites(plan, origins):
+    """The person allows the fixture websites once the Mac has its browser."""
+    hosts = {"members_origin": "members.example.localhost", "shop_origin": "shop.localhost", **VAULT_WEBSITE_HOSTS}
+    steps = [attach()]
+    for key in ("members_origin", *VAULT_WEBSITES.get(plan, [])):
+        origin = origins[hosts[key]]
+        steps += [field_(["Website", "https://host:port"], origin), press("Add"), text(origin, timeout=10)]
+    return [*steps, shot("vault-websites-allowed.png")]
 
 
 for case_id, plan, title, line, promise in (
@@ -2030,10 +2036,7 @@ for case_id, plan, title, line, promise in (
                      text("Connected", timeout=25), press("Next"), text("Sign in with browser"),
                      press("Open browser"), text("Waiting for confirmation in the browser", timeout=15),
                      shot("signin-waiting.png")]],
-            continuation=[text("Device registered", timeout=30), *WEBSITES,
-                          field_(["Website", "https://host:port"], "{members_origin}"), press("Add"),
-                          text("{members_origin}", timeout=10), shot("members-website-allowed.png"),
-                          *[s for key in VAULT_WEBSITES.get(plan, []) for s in allow_website(key)]],
+            continuation=[text("Device registered", timeout=30), *WEBSITES],
             check=check_vault_chat)
 
 

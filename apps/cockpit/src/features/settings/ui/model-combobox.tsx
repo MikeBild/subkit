@@ -178,7 +178,10 @@ export function ModelCombobox({
         >
           {selected ? (
             <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="truncate font-medium">
+              <span
+                className="truncate font-medium"
+                title={`${selected.name} · ${providerOf(selected.connection_id)}`}
+              >
                 {selected.name}
                 <span className="font-normal text-muted-foreground">
                   {" · "}
@@ -190,7 +193,7 @@ export function ModelCombobox({
               </span>
             </span>
           ) : (
-            <span className="flex-1 text-muted-foreground">
+            <span className="min-w-0 flex-1 wrap-anywhere text-muted-foreground">
               {value ? value.model : t("aiSetup.model.placeholder")}
             </span>
           )}

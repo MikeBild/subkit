@@ -133,7 +133,7 @@ class CapturePrerequisiteTest(unittest.TestCase):
 class PostSubmitTest(unittest.TestCase):
     def test_readbacks_include_the_populated_page_dialog_and_actual_receipt_url(self):
         from vault_redaction import post_submit
-        url = "https://shop.localhost:8443/checkout/redaction"
+        url = "https://shop.localhost:8443/basket/redaction"
         origin = "https://shop.localhost:8443"
         receipt = f"Fixture submission received {url}?receipt=received"
         def call(name, data):

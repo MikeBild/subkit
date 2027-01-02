@@ -49,6 +49,7 @@ export async function fixture(
     retryCredentials?: boolean;
     upstreamCredential?: boolean;
     mcpResource?: boolean;
+    steps?: (tenantId: string) => Promise<unknown[]>;
   } = {},
 ) {
   const environment = options.environment ?? "dev";
@@ -147,7 +148,7 @@ export async function fixture(
           },
         }
       : {}),
-    steps: [
+    steps: (await options.steps?.(tenantId)) ?? [
       ...(resourceServer
         ? [
             {

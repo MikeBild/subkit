@@ -16,6 +16,8 @@ export interface Subject {
   readonly version: string;
   readonly commit: string;
   readonly engineImage: string;
+  /** The ID of the locally loaded main image; a release names it in its evidence. */
+  readonly engineImageId?: string;
   readonly artifactSha256: string;
   readonly assetsDir?: string;
   readonly assetDigests: Readonly<Record<string, string>>;
@@ -79,6 +81,9 @@ export function releaseMetadata(subject: Subject): Record<string, unknown> {
     engine_image: subject.engineImage,
     asset_digests: subject.assetDigests,
     subject: subject.kind,
+    ...(subject.kind === "main" && subject.engineImageId
+      ? { engine_config_digest: subject.engineImageId }
+      : {}),
     ...(subject.assetsDir ? { assets_dir: subject.assetsDir } : {}),
   };
 }

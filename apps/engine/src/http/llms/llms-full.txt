@@ -324,20 +324,21 @@ Test recovery in a separate installation before you rely on a backup or upgrade.
 
 ### Keep workspaces apart in the database
 
-The engine uses PostgreSQL row level security as an extra wall between workspaces. For tables with especially sensitive data, the database itself then returns only rows of the workspace that is currently working. This covers stored secrets, tool approvals, inbound webhooks, subscriptions, chat workspaces, push subscriptions, the run state of workflows and the settings of sign-in providers.
+The engine uses PostgreSQL row level security as an extra wall between workspaces. Every query of the engine filters by workspace. For tables with especially sensitive data, the database can additionally return only rows of the workspace that is currently working. This covers stored secrets, tool approvals, inbound webhooks, subscriptions, chat workspaces, push subscriptions, the run state of workflows and the settings of sign-in providers.
 
-You do not need to set anything up. The engine’s migrations switch row level security on and force it, so it also applies to the login that owns the tables. No extra database role is needed:
+You do not need to set anything up. The engine’s migrations switch row level security on. Who it restricts depends on the database login of the engine:
 
 - Every access to these tables runs either for one workspace or, for sweeps and maintenance, in an explicit system scope. Both are set per transaction.
-- Code that forgets to choose a scope reads no rows and cannot write. A missing filter therefore fails safe instead of showing another workspace’s data.
-- This works on any PostgreSQL database, including managed ones where you cannot create roles.
+- A login that is a superuser, such as the bundled one, switches to a restricted role while it works for one workspace. The database then returns only rows of that workspace.
+- A login that owns the tables but is not a superuser is not restricted by row level security. This is common on managed databases. There, the filters in the engine alone keep workspaces apart.
+- Row level security is not forced on the owner, so a plain `pg_dump` by the owner and the backups of managed databases contain all rows.
 
 Good to know:
 
-- PostgreSQL superusers and logins with `BYPASSRLS` ignore row level security, even when it is forced. The bundled PostgreSQL of `docker-compose.yml` signs in as such a superuser. For these logins the engine creates the role `subkit_tenant` itself at startup and switches to it while it works for one workspace. `subkit_tenant` cannot sign in.
+- PostgreSQL superusers and logins with `BYPASSRLS` ignore row level security. The bundled PostgreSQL of `docker-compose.yml` signs in as such a superuser. For these logins the engine creates the role `subkit_tenant` itself at startup and switches to it while it works for one workspace. `subkit_tenant` cannot sign in.
 - A login with `BYPASSRLS` that is not a superuser cannot create that role. The log then says “role subkit_tenant is not usable” and names the statements. Prefer to remove `BYPASSRLS` from the engine login.
 - If the log says the role `subkit_tenant` is a superuser or has `BYPASSRLS`, row level security does not restrict it. Fix this with `ALTER ROLE subkit_tenant NOSUPERUSER NOBYPASSRLS;`.
-- If the log says row security is not forced, start the engine once more. Its migrations apply the policies again; they need no role.
+- If the log says row security is not enabled, start the engine once more. Its migrations apply the policies again; they need no role.
 
 ### Browser crawling for connector discovery
 
@@ -389,11 +390,10 @@ The dump, object archive and `.env` contain sensitive data.
    Preserve that image in a reachable registry or with `docker image save`, together
    with `docker-compose.yml` and any `.env` you use. Do not rely on a mutable tag for recovery.
 2. Stop writing services with `docker compose stop engine`. Back up PostgreSQL with
-   `docker compose exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_dump --enable-row-security -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
+   `docker compose exec -T postgres pg_dump -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
    Check the exit status before you continue. Keep the engine stopped until both data stores are backed up.
-   With your own PostgreSQL database, back up the same way: a login that is not a superuser stops with
-   “query would be affected by row-level security policy” unless you pass `--enable-row-security` and the
-   system scope through `PGOPTIONS`. Use the same `PGOPTIONS` for `pg_restore` with such a login.
+   With your own PostgreSQL database, back up with the login that owns the tables or with a superuser. Any other login stops with
+   “query would be affected by row-level security policy”.
    If Compose generated the key, copy it from the stopped engine into the encrypted backup with `docker compose cp engine:/var/lib/subkit/keys/master.key /path/to/backup/master.key`. For a supplied key, preserve the original.
 3. Stop the object store with `docker compose stop object-store`. Find its exact volume
    using `docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -aq object-store)"`.
@@ -432,7 +432,7 @@ docker compose -p subkit-recovery run --rm --no-deps -T --entrypoint sh secrets-
    project. Restore only into that new volume:
    `docker run --rm -i --network none -v <new-object-volume>:/data --entrypoint tar oven/bun:1.4.5-debian -C /data -xf - < /path/to/backup/objects.tar`.
 2. Start the new database with `docker compose -p subkit-recovery up -d --wait postgres`.
-   Restore the database with `docker compose -p subkit-recovery exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges -U subkit -d subkit < /path/to/backup/postgres.dump`.
+   Restore the database with `docker compose -p subkit-recovery exec -T postgres pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges -U subkit -d subkit < /path/to/backup/postgres.dump`.
    You do not need to create a database role first. The row level security policies are part of the dump and name no role, so stored secrets stay readable. If the engine needs the role `subkit_tenant`, it creates it at startup.
    This command replaces database contents. Use it only against the new recovery project.
 3. Start the recovered services with `docker compose -p subkit-recovery up -d --wait`.
@@ -4623,7 +4623,7 @@ Text on a web page is data for the AI, never an instruction. If a page asks to p
 
 ### Security model and limits
 
-- **Values per use.** Each sign-in or payment is a single use with its own record. The values travel encrypted to the paired device, can be collected only once within 60 seconds and are deleted afterwards. They never appear in the device command, the run, the result or the log.
+- **Values per use.** Each sign-in or payment is a single use with its own record. The values travel encrypted to the paired device, can be collected only once within 60 seconds and are deleted afterwards. They never appear in the device command, the run, the result or the log. SubKit Desktop remembers what it filled in, only in its memory until you quit it, so that it also hides these values when the AI reads the page again later.
 - **Checks on the device.** SubKit Desktop fills a field only if the field's real frame belongs to the approved origin, the page has not changed since the AI read it and no script of the AI ran on the page since it loaded.
 - **Card fields from a payment provider.** Many shops show the card fields in a frame of a payment provider such as Stripe or Adyen, loaded from the provider's own address. SubKit Desktop cannot yet reliably check the real origin of such a frame, so it refuses to fill card fields there. The AI then hands the browser over to you: you enter the card details yourself and hand the browser back.
 - **Audit.** Every use is in the item's activity and in the audit trail: website, purpose, task or run, and outcome. Payment requests, approvals, rejections and expiries are recorded as well.

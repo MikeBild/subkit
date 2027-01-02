@@ -498,6 +498,13 @@
       "when": 1798698551317,
       "tag": "0070_inbound_secret_placeholder",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798869015008,
+      "tag": "0071_tenant_row_security_owner_backups",
+      "breakpoints": true
     }
   ]
 }

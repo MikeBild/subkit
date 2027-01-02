@@ -3,6 +3,14 @@ import { generateText, type ToolSet, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 import { createToolSelection } from "../../llm/index.ts";
+import { createEmptyDraftDocument } from "../authoring-state/index.ts";
+import {
+  CONNECTOR_AUTHORING_SKILL,
+  filterByAuthoringPalette,
+  NAMED_PALETTE_TOOLS,
+  WORKFLOW_AUTHORING_SKILL,
+} from "../tools/authoring-palette.ts";
+import { listTools } from "../tools/index.ts";
 
 const sample = tool({
   description: "Example action",
@@ -79,5 +87,52 @@ describe("conversation provider tool selection", () => {
     expect([...seen]).toEqual(routed);
     expect(select(tools, ["mcp_tenant_action_42"], null, false)).toEqual(["mcp_tenant_action_42"]);
     expect(select(tools, routed, null, true)).toEqual([]);
+  });
+
+  test("bug #1826: a palette over the limit gives up plain reads, never a tool the palette names", () => {
+    for (const skills of [[], [CONNECTOR_AUTHORING_SKILL, WORKFLOW_AUTHORING_SKILL]]) {
+      const visible = filterByAuthoringPalette(
+        listTools(),
+        createEmptyDraftDocument(),
+        new Set(skills),
+      ).map((entry) => entry.name);
+      const padding = Object.keys(palette(128)).map((name) => name.replace("mcp_", "read_"));
+      const tools = Object.fromEntries([...padding, ...visible].map((name) => [name, sample]));
+      const offered =
+        createToolSelection()(tools, undefined, null, false, [], NAMED_PALETTE_TOOLS) ?? [];
+      expect(offered).toHaveLength(128);
+      expect(offered).toContain("save_task");
+      expect(offered).toContain("get_engine_status");
+      const named = visible.filter((name) => NAMED_PALETTE_TOOLS.has(name));
+      expect(named.filter((name) => !offered.includes(name))).toEqual([]);
+    }
+  });
+
+  test("bug #1856: the limit never hides the person's tasks, schedules, notes or the diagnosis", () => {
+    for (const skills of [[], [CONNECTOR_AUTHORING_SKILL, WORKFLOW_AUTHORING_SKILL]]) {
+      const visible = filterByAuthoringPalette(
+        listTools(),
+        createEmptyDraftDocument(),
+        new Set(skills),
+      ).map((entry) => entry.name);
+      const tools = Object.fromEntries(visible.map((name) => [name, sample]));
+      const offered =
+        createToolSelection()(tools, undefined, null, false, [], NAMED_PALETTE_TOOLS) ?? [];
+      expect(visible.length).toBeGreaterThan(128);
+      expect(offered).toEqual(
+        expect.arrayContaining([
+          "ai_connection_status",
+          "diagnose_workflow",
+          "find_my_notes",
+          "find_task",
+          "get_task",
+          "get_task_run",
+          "list_schedules",
+          "list_tasks",
+          "propose_workflow_repair",
+          "read_my_note",
+        ]),
+      );
+    }
   });
 });

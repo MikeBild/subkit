@@ -1060,6 +1060,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
 
                             ctx.payment_notice = payment_notice
                             ctx.hand_back = hand_back
+                            vault_native.await_browser(ctx, deadline)
+                            allowed = steps_on(driver, process.pid, deadline, driver_env(journey), work / "websites",
+                                               catalog.allow_vault_websites(journey.vault_plan, ctx.vault.origins))
+                            if allowed.get("status") != "completed":
+                                raise RuntimeError("the fixture websites could not be allowed in SubKit Desktop")
+                            vault_native.await_websites(ctx, deadline)
                             ctx.vault_rows = vault_native.run_chat(ctx, deadline, capture_live)
                         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
                             harness_error = f"vault chat: {error}" if type(error) is RuntimeError else (
@@ -1262,7 +1268,7 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
-        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl"):
+        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl", vault_native.TRAIL):
             if (source / name).exists():
                 shutil.copyfile(source / name, target / name)
         for name in ("redaction-login", "redaction-card", "redaction-card-comparison"):
@@ -1730,10 +1736,12 @@ def main():
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
     fixture = signin_fixture.not_started()
-    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+    selected = [journeys[i] for i in ids if i not in skips]
+    if signin_fixture.needed(selected, os.environ):
         print("::group::Start the bundled Engine sign-in fixture", flush=True)
         fixture = signin_fixture.start(runtime, app, version,
-                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)),
+                                       environ=signin_fixture.environment(selected, os.environ))
         if fixture["status"] == "ready":
             os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
         print(json.dumps(signin_fixture.summary(fixture)), flush=True)
@@ -1797,7 +1805,8 @@ def main():
                                  hard_deadline=deadline, desktops=desktops, earlier=tuple(earlier),
                                  **({"previous": previous} if previous else {}))
             except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                detail = f": {error}" if isinstance(error, vault_native.CertificateSetupError) else ""
+                reason = (f"vault setup or readback failed ({type(error).__name__}{detail})" if journey.vault_plan
                           else f"harness crash: {type(error).__name__}: {error}")
                 result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
                           "reason": reason, "action": journey.action,

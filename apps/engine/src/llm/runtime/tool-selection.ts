@@ -44,6 +44,7 @@ export function createToolSelection() {
     forced: string | null,
     forceNoTools: boolean,
     unlocked: readonly string[] = [],
+    named: ReadonlySet<string> = new Set(),
   ): string[] | undefined {
     catalog = tools;
     eligible = (routed ?? Object.keys(tools)).filter(
@@ -65,7 +66,8 @@ export function createToolSelection() {
     );
     const connected =
       routed === undefined ? eligible.filter((name) => name.startsWith("mcp_")) : [];
-    return [...new Set([SEARCH_TOOL, ...priority, ...connected, ...eligible])].slice(
+    const kept = eligible.filter((name) => named.has(name));
+    return [...new Set([SEARCH_TOOL, ...priority, ...connected, ...kept, ...eligible])].slice(
       0,
       PROVIDER_TOOL_LIMIT,
     );

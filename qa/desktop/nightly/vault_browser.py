@@ -322,6 +322,15 @@ def binding_deviations(row: dict, expected: dict) -> list[dict]:
     return out
 
 
+def engine_failure(result):
+    """The model gets a failed tool as `{ok: false, data: {status, error_code, message, …}}` (normalizeToolResultPayload,
+    apps/engine/src/conversations/tools/result-payload.ts). Every check reads the code and the message on the outside."""
+    data = result.get("data") if isinstance(result, dict) and result.get("ok") is False else None
+    if not isinstance(data, dict) or "error_code" in result or "error_code" not in data:
+        return result
+    return {**result, "error_code": data["error_code"], "message": data.get("message")}
+
+
 def device_result(result: dict) -> dict:
     """The device's vault result as the model gets it: dispatched uses arrive inside the Engine's `{ok, data}`
     envelope (`vaultToolData`, apps/engine/src/conversations/core/device-tools/vault.ts#L137-L159). An Engine
