@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/launcher-stage.sh"
 suite=$1
 output=$2
 status=0
@@ -68,7 +69,9 @@ case "$suite" in
   *) QA_FIRST_PARTY_DIAGNOSTICS=1 bash qa/task-budget/run.sh "$output" "$suite" || status=$? ;;
 esac
 }
-run_suite 2> >(tee "$stderr_log" >&2)
+qa_capture_stderr "$stderr_log"
+run_suite
+qa_release_stderr
 unset NODE_OPTIONS
 if [[ ! -s "$output/release.json" && -d "$output" ]]; then
   # The launcher stopped before it copied the release identity; the receipt still names why.

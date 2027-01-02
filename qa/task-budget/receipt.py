@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloud"))
-from stopped import describe, stop_of  # noqa: E402
+from stopped import describe, read, stop_of  # noqa: E402
 
 CASES = {
     "round-limit-result-is-reviewable": (
@@ -23,17 +23,20 @@ CASES = {
 
 
 def receipt(report, tag, folder):
-    if report.get("release") != tag:
+    """A suite that stopped before its journey has no report: its launcher names the stop."""
+    if report is not None and report.get("release") != tag:
         raise ValueError("task-budget observation release does not match signed release")
-    observations = {row["id"]: row for row in report["cases"]}
+    observations = {row["id"]: row for row in report["cases"]} if report else {}
     stop = stop_of(folder, report)
+    # Exit 77 means the environment cannot run the suite.
+    undecided = "blocked" if read(folder / "launcher.json").get("command_exit") == 77 else "inconclusive"
     cases = []
     for observed_id, (case_id, title) in CASES.items():
         observation = observations.get(observed_id)
-        status = observation["status"] if observation else "inconclusive"
+        status = observation["status"] if observation else undecided
         cases.append({
             "id": case_id, "title": title, "status": status,
-            **({"actual": describe(observation or stop, observed_id, stop)} if status == "inconclusive" else {}),
+            **({"actual": describe(observation or stop, observed_id, stop)} if status in {"inconclusive", "blocked"} else {}),
             "steps": [{
                 "id": observed_id, "status": status, "evidence": "observations.json",
                 "actual": observation or stop,
@@ -44,5 +47,5 @@ def receipt(report, tag, folder):
 
 if __name__ == "__main__":
     path = Path(sys.argv[1])
-    observed = json.loads(path.read_text()) if path.exists() else {"release": sys.argv[2], "cases": []}
+    observed = json.loads(path.read_text()) if path.exists() else None
     print(json.dumps(receipt(observed, sys.argv[2], path.parent), indent=2))

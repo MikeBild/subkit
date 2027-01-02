@@ -66,6 +66,11 @@ first source that has an error:
    error, with the line of the harness;
 3. the stage in `launcher.json` and the last line the launcher printed.
 
+A launcher names its stages and the reason of an Engine that exited with
+[`launcher-stage.sh`](../lib/launcher-stage.sh); one that does not is reported as the stage `launcher`.
+It must leave its error on stderr, because a receipt reads no log file. `stopped-launcher.test.ts` stops
+each launcher of the Cockpit suites for real. A missing prerequisite (exit 77) makes the cases `blocked`.
+
 Keys, tokens, and passwords in addresses are redacted. `harness-screens.test.ts` compares the test
 IDs and the awaited texts in these harnesses with the Cockpit sources, so a renamed control or a
 reworded message fails the runner tests instead of a nightly run. Shared ways through the Cockpit live

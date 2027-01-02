@@ -23,6 +23,7 @@ for ((i = 1; i <= $#; i++)); do
   if [[ "\${!i}" == -o ]]; then next=$((i + 1)); target=\${!next}; fi
   if [[ "\${!i}" == http* ]]; then url=\${!i}; fi
 done
+if [[ "$url" == http://127.0.0.1* && "$STOP_AT" == journey ]]; then echo '{"version":"${VERSION}"}'; exit; fi
 if [[ "$url" == http://127.0.0.1* ]]; then echo "curl: (7) Failed to connect" >&2; exit 7; fi
 if [[ -f "$RELEASE_ASSETS/\${url##*/}" ]]; then cp "$RELEASE_ASSETS/\${url##*/}" "$target"; else echo '{}' > "$target"; fi
 `,
@@ -32,7 +33,7 @@ const PIN = `export QA_PIN_TAG=${TAG} QA_PIN_RELEASE_JSON={} QA_PIN_ENGINE_IMAGE
 
 const ASSETS: Readonly<Record<string, string>> = {
   "docker-compose.yml": "services: {}\n",
-  engine_linux_x64: `#!/bin/bash\necho '${JSON.stringify({ level: "fatal", msg: ENGINE_ERROR })}'\nexit 1\n`,
+  engine_linux_x64: `#!/bin/bash\n[[ "$PATH" == *:ready-engine ]] && exec sleep 60\necho '${JSON.stringify({ level: "fatal", msg: ENGINE_ERROR })}'\nexit 1\n`,
   "subkit-linux-x64": `#!/bin/bash\necho ${VERSION}\n`,
 };
 
@@ -175,19 +176,48 @@ for (const suite of SUITES) {
   );
 }
 
-linuxTest(
-  "bug #1799: task-budget reports a missing browser as blocked",
-  async () => {
-    const cases = await receipt("task-budget", "browser", {
-      QA_CHROMIUM_EXECUTABLE: join(dir, "no-chromium"),
-    });
-    expect(cases.length).toBeGreaterThan(0);
-    for (const row of cases)
-      expect(row).toMatchObject({
-        status: "blocked",
-        actual:
-          "Stopped at release: task-budget requires an executable Chromium at QA_CHROMIUM_EXECUTABLE",
-      });
-  },
-  30_000,
-);
+// The browser module cannot open a browser here, so every journey stops at its first step.
+for (const suite of SUITES.filter((name) => name !== "connector-maintenance"))
+  linuxTest(
+    `bug #1799: ${suite} names a stop inside its journey, not its launcher`,
+    async () => {
+      const cases = await receipt(suite, "journey", { PATH: `${env.PATH}:ready-engine` });
+      const launcher = join(dir, `${suite}-journey`, "evidence", "launcher.json");
+      expect(JSON.parse(readFileSync(launcher, "utf8")).last_stage).toBe("journey");
+      expect(cases.length).toBeGreaterThan(0);
+      for (const row of cases) {
+        expect(row.status).toBe("inconclusive");
+        expect(row.actual).not.toContain("The launcher ended without an error message");
+      }
+    },
+    30_000,
+  );
+
+// A prerequisite this machine lacks: the variable that hides it, the stage and the message.
+const PREREQUISITES = [
+  [
+    "QA_CHROMIUM_EXECUTABLE",
+    "release",
+    "task-budget requires an executable Chromium at QA_CHROMIUM_EXECUTABLE",
+  ],
+  [
+    "QA_PLAYWRIGHT_MODULE",
+    "prerequisites",
+    "task-budget requires Playwright; run npm ci --prefix qa",
+  ],
+] as const;
+
+for (const [variable, stage, message] of PREREQUISITES)
+  linuxTest(
+    `bug #1799: task-budget without ${variable} is blocked and says why`,
+    async () => {
+      const cases = await receipt("task-budget", variable, { [variable]: join(dir, "missing") });
+      expect(cases.length).toBeGreaterThan(0);
+      for (const row of cases)
+        expect(row).toMatchObject({
+          status: "blocked",
+          actual: `Stopped at ${stage}: ${message}`,
+        });
+    },
+    30_000,
+  );
