@@ -7516,6 +7516,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14524-http-intake": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-intake/qa14524/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "intake-collector-recovers-from-invalid-json-attachment",
+        "intake-collector-redacts-credential-in-persisted-original"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14519-http-files": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -32477,17 +32494,18 @@
       "id": "intake-collector-recovers-from-invalid-json-attachment",
       "surface": "http",
       "persona": "Inbox collector",
-      "goal": "Ungültigen JSON-Anhang unter derselben Anfrage-ID korrigieren",
+      "goal": "Correct an invalid JSON attachment under the same request ID",
       "given": "Signed Engine v12.1.6 on Managed Cloud Linux, isolated synthetic data and independent authenticated readback.",
       "action": "Submit malformed JSON labelled application/json, inspect the inventory with a second member, then correct the bytes using the same request ID.",
       "expected": "The malformed upload returns HTTP 422 content_type_mismatch and leaves neither an item nor a file. The corrected request stores exactly one item and the exact valid JSON.",
-      "readback": "HTTP 422 content_type_mismatch preserved the two inventories. The corrected submission returned 201. A separate member reopened the sole item and downloaded the exact JSON via its Files inventory ID. The separately checked attachment ID route still returned HTTP 400 on this release, tracked by #517.",
+      "readback": "Live run on main (launcher-qa14524-http-intake): the malformed upload answered 422 content_type_mismatch and the reader's item and file lists stayed empty. The corrected upload with the same request ID answered 201. The reader's lists then held exactly one item and one file; the reader reopened the item with the exact JSON as its text and downloaded the same JSON through its attachment ID in their browser session.",
       "channel": "HTTP with second member readback",
       "source": {
-        "path": "qa/files-results/journey.py",
-        "line": 128
+        "path": "qa/http-intake/qa14524/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "suite": "launcher-qa14524-http-intake",
+      "status": "automated",
       "criteria": [
         "The malformed upload returns HTTP 422 content_type_mismatch and leaves neither an item nor a file. The corrected request stores exactly one item and the exact valid JSON."
       ]
@@ -32500,13 +32518,14 @@
       "given": "Managed Cloud Linux; signed Engine and CLI, synthetic isolated workspace, Cockpit when applicable, built-in mock, and independent readback.",
       "action": "Capture ordinary text together with a synthetic credential marker, then reopen with a different member.",
       "expected": "Capture a synthetic credential marker and reopen both the captured original and item content to verify redaction.",
-      "readback": "The reopened original carried 1 redaction. Both current and original text retained the loading instruction, neither contained the marker, and the original URL was https://example.test/loading.",
+      "readback": "Live run on main (launcher-qa14524-http-intake): the reader reopened the item the collector captured. The captured original and the item content both kept the two ordinary lines and carried ***REDACTED:pat*** in place of the marker; no other field held any part of it, and the original recorded 1 redaction.",
       "channel": "Intake HTTP API",
       "source": {
-        "path": "qa/knowledge-intake/journey.mjs",
-        "line": null
+        "path": "qa/http-intake/qa14524/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "suite": "launcher-qa14524-http-intake",
+      "status": "automated",
       "criteria": [
         "Capture a synthetic credential marker and reopen both the captured original and item content to verify redaction."
       ]

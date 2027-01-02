@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 250 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 252 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -387,8 +387,8 @@
 | [intake-body-edit-rejects-empty-replacement-without-changing-original](intake-body-edit-rejects-empty-replacement-without-changing-original.md) | Save a body edit, then reject an empty replacement and keep the edited body and immutable capture. | spec only |
 | [intake-capture-retains-author-and-publication-text](intake-capture-retains-author-and-publication-text.md) | Independently reopen the original source attribution and publication value after capturing an attributed source. | automated |
 | [intake-clearing-editor-note-retains-original-capture](intake-clearing-editor-note-retains-original-capture.md) | Remove an editor note by saving an explicit empty string and independently verify the original capture and source stay intact. | automated |
-| [intake-collector-recovers-from-invalid-json-attachment](intake-collector-recovers-from-invalid-json-attachment.md) | Ungültigen JSON-Anhang unter derselben Anfrage-ID korrigieren | spec only |
-| [intake-collector-redacts-credential-in-persisted-original](intake-collector-redacts-credential-in-persisted-original.md) | Keep credential-like material out of both stored copies of a capture | spec only |
+| [intake-collector-recovers-from-invalid-json-attachment](intake-collector-recovers-from-invalid-json-attachment.md) | Correct an invalid JSON attachment under the same request ID | automated |
+| [intake-collector-redacts-credential-in-persisted-original](intake-collector-redacts-credential-in-persisted-original.md) | Keep credential-like material out of both stored copies of a capture | automated |
 | [intake-collector-rejects-request-id-reused-for-different-content](intake-collector-rejects-request-id-reused-for-different-content.md) | Preserve the original when a collection request ID is used for a changed record | spec only |
 | [intake-curator-revise-and-recover](intake-curator-revise-and-recover.md) | Inbox-Aufnahme bearbeiten und wiederherstellen | spec only |
 | [intake-editor-note-limit-preserves-last-valid-version](intake-editor-note-limit-preserves-last-valid-version.md) | Save a note at the 20000-character boundary and reject a longer note without changing the item. | spec only |
