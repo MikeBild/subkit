@@ -65,6 +65,21 @@ test("environment rejection retains its specific public issue code", () => {
   ]);
 });
 
+test("bug #1878: a path authority stays valid when the connector address has a base path", () => {
+  const input = fixture({ method: "GET", body: undefined, path: "/pages/${item.id}" });
+  const step = input.definition.steps[0];
+  if (step?.kind !== "request") throw new Error("request missing");
+  const boundary = readPathBoundary(step, "https://example.test/v1");
+  if (!boundary) throw new Error("boundary missing");
+  input.bindings[0]!.read_path = boundary;
+  input.bindings[0]!.target = readPathTarget(boundary);
+  const result = compileWorkflowEffectManifest(input);
+  expect(result.manifest.issues).toEqual([]);
+  expect(result.eligible_for_repeated_runs).toBe(true);
+  input.bindings[0]!.read_path = { ...boundary, base_path: "/v2" };
+  expect(compileWorkflowEffectManifest(input).eligible_for_repeated_runs).toBe(false);
+});
+
 for (const kind of ["storage", "read_path", "boundary"] as const) {
   test(`${kind} rejects a target changed independently of the reviewed profile`, () => {
     const input = fixture(
