@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { S3Client } from "@bradenmacdonald/s3-lite-client";
 import { testEnv } from "../test-helpers/determinism/env.ts";
 
 const IMAGE =
-  "chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9";
+  "chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168";
 
 const ACCESS_KEY = "subkit-fixture-key";
 const SECRET_KEY = "subkit-fixture-secret";
@@ -114,6 +115,34 @@ export async function startObjectStore(namePrefix: string): Promise<ObjectStoreF
   if (!authenticating) {
     await stop();
     throw new Error("object store fixture did not become ready within 90 seconds");
+  }
+
+  const probe = new S3Client({
+    region: "us-east-1",
+    endPoint: `http://127.0.0.1:${port}`,
+    bucket: "fixture-ready",
+    accessKey: ACCESS_KEY,
+    secretKey: SECRET_KEY,
+    pathStyle: true,
+  });
+  let writeError: unknown = new Error("no write attempted");
+  while (writeError && Date.now() < deadline) {
+    try {
+      if (!(await probe.bucketExists("fixture-ready"))) await probe.makeBucket("fixture-ready");
+      await probe.putObject("ready", "ready");
+      await probe.deleteObject("ready");
+      await probe.removeBucket("fixture-ready");
+      writeError = null;
+    } catch (error) {
+      writeError = error;
+      await new Promise((r) => setTimeout(r, 300)); // allow-wall-clock: fixture warm-up
+    }
+  }
+  if (writeError) {
+    await stop();
+    throw new Error("object store fixture did not accept a write within 90 seconds", {
+      cause: writeError,
+    });
   }
 
   return {

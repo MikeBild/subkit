@@ -7,7 +7,7 @@ def source($name; $image):
        $image == "node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee"
   then "public.ecr.aws/docker/library/" + $image
   elif ($name == "object-store" or $name == "object-store-init") and
-       $image == "chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9"
+       $image == "chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168"
   then "mirror.gcr.io/" + $image
   else empty end;
 
