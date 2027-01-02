@@ -248,6 +248,36 @@ describe.skipIf(skip)("intake backlog dedupe", () => {
     expect(different.group_key).toBeNull();
   });
 
+  test.each([
+    { stuck: "the model never says whether it is ready", readyAnswers: false },
+    { stuck: "the model never answers the comparison", readyAnswers: true },
+  ])(
+    "bug #1889: an entry is saved without the comparison when $stuck",
+    async ({ readyAnswers }) => {
+      const never = new Promise<never>(() => {});
+      await clipWith({ title: "Waiting candidate", body: "An open entry to compare with." });
+      const saved = await createIntakeItem(
+        {
+          tenant_id: ctx.tenantId,
+          actor,
+          client_request_id: nextUuid(),
+          title: "Saved without the comparison",
+          captured_at: "2026-10-10T07:00:00.000Z",
+          body: "The report must not wait for the model.",
+        },
+        ctx.testDb.db,
+        {
+          embedder: {
+            available: () => (readyAnswers ? Promise.resolve(true) : never),
+            embed: () => never,
+          },
+          similarityWaitMs: 20,
+        },
+      );
+      expect(saved.title).toBe("Saved without the comparison");
+    },
+  );
+
   test("bug #1019: independent notes keep separate working copies and optimistic versions", async () => {
     const independent = { independent_note: true };
     const input = {

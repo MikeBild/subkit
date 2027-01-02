@@ -153,7 +153,7 @@ export async function createSessionIntakeItem(
   const similar_id = await similarOpenIntakeItem(
     db,
     { ...p, target, exclude_request_id: client_request_id },
-    deps.embedder,
+    deps,
   );
   return (db as Db).transaction(async (tx) => {
     const collector = await sessionCollector(tx, p.tenant_id, p.actor);
