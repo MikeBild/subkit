@@ -12,6 +12,7 @@ STEP_FIELDS = ("stopped_at", "stoppedAt", "stage", "location")
 ERROR_FIELDS = ("error", "message", "summary", "failure", "blocker", "diagnostic", "interruption",
                 "reason", "fixtureError", "directControlBlocker")
 CASE_FIELDS = ("id", "goal", "label", "name")
+UNDECIDED = ("blocked", "inconclusive", "unverified", "needs_review")
 
 
 def clean(value, limit=600):
@@ -61,8 +62,23 @@ def read(path):
     return value if isinstance(value, dict) else {}
 
 
+def stopped_row(report):
+    """The last row of a report, when it stopped without a verdict and recorded its own error."""
+    for name in ("cases", "goals", "observations"):
+        rows = report.get(name)
+        last = rows[-1] if isinstance(rows, list) and rows else None
+        if not isinstance(last, dict) or not isinstance(last.get("status"), str):
+            continue
+        if last["status"] not in UNDECIDED:
+            continue
+        label, error = field(last, CASE_FIELDS), field(last, ERROR_FIELDS)
+        if label and error:
+            return {"stopped_at": step_of(last) or label, "error": error}
+    return None
+
+
 def stop_of(folder, report=None):
-    """The stop of a whole suite: its report, then an uncaught error, then the launcher."""
+    """The stop of a whole suite: its report, an uncaught error, its last row, then the launcher."""
     report = report if isinstance(report, dict) else {}
     error = field(report, ERROR_FIELDS)
     if error:
@@ -70,6 +86,9 @@ def stop_of(folder, report=None):
     crash = read(folder / "journey-stop.json")
     if field(crash, ERROR_FIELDS):
         return {"stopped_at": step_of(crash) or "journey", "error": field(crash, ERROR_FIELDS)}
+    row = stopped_row(report)
+    if row:
+        return row
     launcher = read(folder / "launcher.json")
     try:
         lines = (folder / "launcher-stderr.txt").read_text(errors="replace").splitlines()

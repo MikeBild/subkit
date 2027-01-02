@@ -67,7 +67,8 @@ first source that has an error:
 1. the field the harness recorded, for example `interruption`, `diagnostic` or `blocker`;
 2. `journey-stop.json`, which [`journey-stop.mjs`](../cloud/journey-stop.mjs) writes for an uncaught
    error, with the line of the harness;
-3. the stage in `launcher.json` and the last line the launcher printed.
+3. the last row of the report, when it stopped without a verdict and recorded its own error;
+4. the stage in `launcher.json` and the last line the launcher printed.
 
 A launcher names its stages and the reason of an Engine that exited with
 [`launcher-stage.sh`](../lib/launcher-stage.sh); one that does not is reported as the stage `launcher`.
