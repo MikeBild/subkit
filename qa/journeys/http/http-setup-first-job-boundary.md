@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Synthetic preferences and independently issued read credential for the same personal record.  
 **When:** Save at the published maximum and attempt an oversized replacement.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14523-http`
 
 **Then (acceptance criteria):**
 
 1. A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it.
 
-Harness: [`qa/exploratory/http-setup-boundaries/journey.mjs`](../../../qa/exploratory/http-setup-boundaries/journey.mjs)
+Harness: [`qa/http-journeys/qa14523/cases.mjs`](../../../qa/http-journeys/qa14523/cases.mjs)

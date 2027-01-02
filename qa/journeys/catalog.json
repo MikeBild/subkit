@@ -7575,6 +7575,25 @@
         "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
         "chat-first-18-write-never-executes-without-confirmation"
       ]
+    },
+    "launcher-qa14523-http": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-journeys/qa14523/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "http-file-finalize-repeat-preserves-content",
+        "http-setup-connector-suggestions-boundary",
+        "http-setup-first-job-boundary",
+        "intake-body-edit-rejects-empty-replacement-without-changing-original"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -30641,16 +30660,17 @@
       "given": "Synthetic local workspace with two independent member identities.",
       "action": "Exercise a upload lifecycle operation and read it back through an independent workspace identity.",
       "expected": "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable.",
-      "readback": "{\"after\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"before\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"code\": \"conflict\", \"readback\": {\"code\": null, \"status\": 200, \"text\": \"Synthetic released content\"}, \"status\": 409}",
+      "readback": "Live run on main (launcher-qa14523-http): a member uploaded unique bytes and finalized them; the independent reader saw the file ready as version 1 and downloaded it. The second finalize answered 409 conflict. The reader then saw the same version 1 and SHA-256, still ready, and downloaded exactly the same bytes in their browser session.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-upload-lifecycle/journey.mjs",
-        "line": 110
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-file-first-version-is-current-on-create",
@@ -31365,16 +31385,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": [\"synthetic-service-00\", \"synthetic-service-01\", \"synthetic-service-02\", \"synthetic-service-03\", \"synthetic-service-04\", \"synthetic-service-05\", \"synthetic-service-06\", \"synthetic-service-07\", \"synthetic-service-08\", \"synthetic-service-09\", \"synthetic-service-10\", \"synthetic-service-11\", \"synthetic-service-12\", \"synthetic-service-13\", \"synthetic-service-14\", \"synthetic-service-15\", \"synthetic-service-16\", \"synthetic-service-17\", \"synthetic-service-18\", \"synthetic-service-19\", \"synthetic-service-20\", \"synthetic-service-21\", \"synthetic-service-22\", \"synthetic-service-23\", \"synthetic-service-24\", \"synthetic-service-25\", \"synthetic-serv...",
+      "readback": "Live run on main (launcher-qa14523-http): saving 50 connector slugs answered 200 and a second, separately issued key of the same member read exactly those 50 in order. A replacement with 51 different slugs answered 400 bad_request, and the second key still read the first 50.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-environment-choice-clears-only-environment-unset",
@@ -31424,16 +31445,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"before\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"rejected\": {\"code\": \"bad_request\", \"http\": 400}, \"unchangedTimestamp\": true}",
+      "readback": "Live run on main (launcher-qa14523-http): saving a first job of 120 non-ASCII characters answered 200 and a second, separately issued key of the same member read exactly that text. A different text of 121 characters answered 400 bad_request, and the second key still read the first text.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-first-job-trims-and-rejects-blank-text",
@@ -32422,16 +32444,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Save a valid body edit then submit an empty replacement.",
       "expected": "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact.",
-      "readback": "The first edit returned 200 and kept the original. The empty replacement returned 400 bad_request and independent readback confirmed the last valid state.",
+      "readback": "Live run on main (launcher-qa14523-http): a member's body edit answered 200; the independent reader saw the revised body as version 2 and the unchanged original capture. The empty replacement answered 400 bad_request, and the reader then saw the same body, version, title, state and original capture.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/intake-body-boundaries/journey.mjs",
-        "line": 80
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "intake-capture-retains-author-and-publication-text",
