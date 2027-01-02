@@ -45,6 +45,7 @@ export async function finalRunCardAfterTrial(
   },
   input: unknown,
 ): Promise<ToolResult | null> {
+  if (ctx.direct_mcp_invocation === true) return null;
   const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
   if (!finalRunCardReachable(ctx.surface, principal)) return null;
   const bound = ctx
