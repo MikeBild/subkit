@@ -136,7 +136,7 @@ class SignInPlansTest(unittest.TestCase):
                                       "lookalike:example.localhost.login-check.localhost"})
         prompts = [p.prompt for p in plans.values()]
         for prompt in prompts:
-            self.assertEqual([vm.choose({"messages": [{"role": "user", "content": prompt}]}, plans)[1].prompt],
+            self.assertEqual([vm.choose({"messages": [{"role": "user", "content": prompt}], "tools": [{}]}, plans)[1].prompt],
                              [prompt])
         self.assertEqual(plans["lookalike:examp1e.localhost"].steps[0][1]["url"], "https://examp1e.localhost:8443/")
         self.assertEqual(plans["ask-first"].prompt, vm.SIGN_IN_PROMPT_NO_APPROVAL)
@@ -155,11 +155,14 @@ class SignInPlansTest(unittest.TestCase):
     def test_tool_calls_pair_each_call_with_its_result(self):
         recorded = body(call("browser_open", {"url": "u"}, "c1"), result("c1", {"ok": True}),
                         call("browser_sign_in", {"origin": "https://examp1e.localhost"}, "c2"),
-                        result("c2", {"ok": False, "error_code": "origin_not_bound"}),
+                        result("c2", {"ok": False, "data": {"status": "not_run", "error_code": "origin_not_bound",
+                                                            "message": "Add the site in the vault."}}),
                         call("browser_snapshot", {}, "c3"))
         pairs = vm.tool_calls(recorded)
         self.assertEqual([(p["tool"], (p["result"] or {}).get("error_code")) for p in pairs],
                          [("browser_open", None), ("browser_sign_in", "origin_not_bound"), ("browser_snapshot", None)])
+        self.assertTrue(vm.vb.refused(pairs[1]["result"], vm.vb.ORIGIN_REFUSALS))
+        self.assertIn("vault", pairs[1]["result"]["message"])
         self.assertIsNone(pairs[-1]["result"])
         self.assertEqual(pairs[1]["args"]["origin"], "https://examp1e.localhost")
 
@@ -173,6 +176,17 @@ class RedactionPlansTest(unittest.TestCase):
             self.assertEqual(steps, ["browser_open", "browser_snapshot", use, "browser_snapshot", "browser_extract",
                                      "browser_screenshot"])
             self.assertIn("/redaction", plans[name].steps[0][1]["url"])
+
+
+class SideRequestTest(unittest.TestCase):
+    def test_a_request_without_tools_is_no_chat_turn(self):
+        plans = {"sign-in": vm.sign_in_plan("https://members.example.localhost:1", "ledger")}
+        asked = {"messages": [{"role": "user", "content": vm.SIGN_IN_PROMPT}]}
+        self.assertEqual(vm.choose(asked, plans), (None, None))
+        offered = {**asked, "tools": [{"type": "function", "function": {"name": "browser_open"}}]}
+        self.assertEqual(vm.choose(offered, plans)[0], "sign-in")
+        finished = {"messages": [*asked["messages"], {"role": "tool", "content": "{}"}]}
+        self.assertEqual(vm.choose(finished, plans)[0], "sign-in")
 
 
 if __name__ == "__main__":

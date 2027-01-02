@@ -201,12 +201,17 @@ describe("chat dispatcher", () => {
       .select()
       .from(conversationToolCalls)
       .where(eq(conversationToolCalls.conversation_id, card.conversation_id));
-    const authoringCalls = toolCalls.filter((c) =>
-      ["save_workflow_draft", "edit_workflow_patch", "author_workflow", "validate_draft"].includes(
-        c.tool,
-      ),
+    const ranAuthoring = toolCalls.filter(
+      (c) =>
+        [
+          "save_workflow_draft",
+          "edit_workflow_patch",
+          "author_workflow",
+          "validate_draft",
+        ].includes(c.tool) &&
+        (c.output as { error_code?: string } | null)?.error_code !== "tool_not_offered",
     );
-    expect(authoringCalls).toEqual([]);
+    expect(ranAuthoring).toEqual([]);
   });
 
   test("/subkit run <slug> routes through the conversation run contract", async () => {

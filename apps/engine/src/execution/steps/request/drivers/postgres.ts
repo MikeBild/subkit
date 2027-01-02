@@ -2,19 +2,22 @@ import {
   pgQueryCursor,
   pgQueryWithCount,
   pgTransaction,
+  postgresConnectorTarget,
 } from "../../../../connectors/drivers/postgres.ts";
 import { withEgressAudit } from "../../../../connectors/egress.ts";
 import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
 import { recordSuccessShape } from "../../../../schema-versions/index.ts";
 import { type ExpectedRowCount, evaluateExpectedRowCount } from "../../../expected-row-count.ts";
-import type { ConnectorResolutionSummary, StepResult } from "../../../types.ts";
+import type { ConnectorResolutionSummary, PreparedOperation, StepResult } from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
 import { evidenceFromThrow } from "../circuit-evidence.ts";
-import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { classifyRequestStepSideEffects } from "../side-effects.ts";
 import {
+  admitOperation,
   egressScope,
   elapsed,
   failedStep,
+  heldOperationResult,
   type RequestConnector,
   type RequestDispatch,
   type RequestStepDriver,
@@ -26,6 +29,42 @@ interface SqlDispatchResult {
   output: unknown;
   rowCount: number | null;
   rowCountPerStatement?: Array<number | null>;
+}
+
+function sqlOperation(
+  d: RequestDispatch,
+  connector: RequestConnector,
+  transaction: boolean,
+): PreparedOperation {
+  const { step } = d.p;
+  const sqlBlock = step.sql as NonNullable<typeof step.sql>;
+  return {
+    driver: "postgres",
+    method: step.method ?? "SQL",
+    target: postgresConnectorTarget(connector).href,
+    content: {
+      query: sqlBlock.query,
+      params: d.parts.sql_params ?? [],
+      ...(step.expected_row_count === undefined
+        ? {}
+        : { expected_row_count: step.expected_row_count }),
+      ...(sqlBlock.also?.length
+        ? {
+            also: sqlBlock.also.map((statement, index) => ({
+              query: statement.query,
+              params: d.parts.sql_also_params?.[index] ?? [],
+              ...(statement.expected_row_count === undefined
+                ? {}
+                : { expected_row_count: statement.expected_row_count }),
+            })),
+          }
+        : {}),
+      transaction,
+      ...(sqlBlock.cursor ? { cursor: { fetch_size: sqlBlock.cursor.fetch_size } } : {}),
+    },
+    opaque: false,
+    max_attempts: 1,
+  };
 }
 
 function connectorCredentialUse(d: RequestDispatch, connector: RequestConnector) {
@@ -142,28 +181,39 @@ async function executePostgres(d: RequestDispatch): Promise<StepResult> {
       (sqlBlock.also !== undefined && sqlBlock.also.length > 0) ||
       (p.step.expected_row_count !== undefined && !useCursor);
 
+    const operation = sqlOperation(d, connector, useTransaction);
     if (d.state.holdThisStep) {
-      return heldStepResult({
-        start: d.start,
-        clock: d.clock,
-        method: p.step.method ?? "SQL",
-        url: null,
-        body: {
-          query: sqlBlock.query,
-          params: d.parts.sql_params ?? [],
-          ...(sqlBlock.also && sqlBlock.also.length > 0
-            ? {
-                also: sqlBlock.also.map((s, alsoIndex) => ({
-                  query: s.query,
-                  params: d.parts.sql_also_params?.[alsoIndex] ?? [],
-                })),
-              }
-            : {}),
+      return await heldOperationResult(
+        d,
+        operation,
+        {
+          method: operation.method,
+          url: null,
+          body: {
+            query: sqlBlock.query,
+            params: d.parts.sql_params ?? [],
+            ...(sqlBlock.also && sqlBlock.also.length > 0
+              ? {
+                  also: sqlBlock.also.map((s, alsoIndex) => ({
+                    query: s.query,
+                    params: d.parts.sql_also_params?.[alsoIndex] ?? [],
+                  })),
+                }
+              : {}),
+          },
         },
-      });
+        {
+          driver: "postgres",
+          query_preview: sqlBlock.query.slice(0, 120),
+          row_count: null,
+          transaction: useTransaction,
+          cursor: useCursor,
+          connector: connectorMeta,
+        },
+      );
     }
 
-    await d.before_dispatch();
+    await d.before_dispatch(undefined, undefined, await admitOperation(d, operation));
     const dispatched = await withEgressAudit(
       {
         ...egressScope(d),

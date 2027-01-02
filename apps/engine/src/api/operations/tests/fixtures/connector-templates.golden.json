@@ -23,7 +23,7 @@
   "http.recipe.missing": "{\"status\":404,\"body\":{\"code\":\"not_found\",\"message\":\"connector_recipe not found\",\"trace_id\":\"<trace>\"}}",
   "http.recipe.missing-template": "{\"status\":404,\"body\":{\"code\":\"not_found\",\"message\":\"connector_template not found\",\"trace_id\":\"<trace>\"}}",
   "http.recipe.denied": "{\"status\":403,\"body\":{\"code\":\"forbidden\",\"message\":\"permission_denied:connector:read\",\"trace_id\":\"<trace>\",\"hint\":\"you lack connector:read; request a grant or a key with that permission\",\"details\":{\"required\":\"connector:read\",\"cause\":\"no_matching_grant\"}}}",
-  "http.pack.solutions": "7380f637f82a84a92b15fa31bc2d77973cde11733d0c4545e45bdd733c0b4ebb",
+  "http.pack.solutions": "fa547a7a05f92166f56efb9db59398548dcec72c35c17cd57e6eaf7981b19bb4",
   "http.pack.devops": "ed1012e1db673175b28d0bf9d8138de314316fa1bb0ae357adddc1d67dcf1211",
   "http.pack.unknown": "{\"status\":400,\"body\":{\"code\":\"bad_request\",\"message\":\"request validation failed\",\"trace_id\":\"<trace>\",\"details\":{\"formErrors\":[],\"fieldErrors\":{\"vertical\":[\"Invalid option: expected one of \\\"revops\\\"|\\\"customer-success\\\"|\\\"finance\\\"|\\\"data\\\"|\\\"devops\\\"|\\\"security\\\"|\\\"marketing\\\"|\\\"hr\\\"|\\\"solutions\\\"\"]}}}}",
   "http.pack.denied": "{\"status\":403,\"body\":{\"code\":\"forbidden\",\"message\":\"permission_denied:connector:read\",\"trace_id\":\"<trace>\",\"hint\":\"you lack connector:read; request a grant or a key with that permission\",\"details\":{\"required\":\"connector:read\",\"cause\":\"no_matching_grant\"}}}",

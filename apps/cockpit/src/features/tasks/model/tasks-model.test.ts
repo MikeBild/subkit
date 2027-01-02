@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { conversationHref } from "@/app/links";
 import { auditActionLabel } from "@/features/audit/model/audit-entries";
 import { CATALOGS, type TranslationKey, translate } from "@/lib/i18n";
 import { CONVERSATION_ID, run, task } from "./tasks-fixtures";
@@ -132,10 +131,17 @@ describe("run state words", () => {
     ).toStartWith("/chat/new?");
   });
 
-  test("continuing a run with a conversation opens that conversation instead of a new chat", () => {
-    const words = { t: () => "prompt", time: (at: string) => at };
+  test("continuing a run that has a conversation starts a new chat with the prepared request", () => {
+    const words = {
+      t: (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
+        translate("en", key, values),
+      time: (at: string) => at.slice(0, 10),
+    };
     const resumed = run({ id: "run-resumed", conversation_id: CONVERSATION_ID });
-    expect(taskRunContinueHref(task(), resumed, words)).toBe(conversationHref(CONVERSATION_ID));
+    const target = new URL(taskRunContinueHref(task(), resumed, words), "http://cockpit");
+    expect(target.pathname).toBe("/chat/new");
+    expect(target.searchParams.get("prompt")).toContain("run-resumed");
+    expect(target.searchParams.get("send")).toBeNull();
   });
 
   test("tones never rely on a state the badge does not know", () => {

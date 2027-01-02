@@ -307,9 +307,9 @@
       ],
       "budgetMinutes": 20,
       "subjects": [
-        "main",
         "release"
       ],
+      "releaseOnly": "Both journeys update between two signed releases; the CLI refuses a build that is not signed with the release key.",
       "browser": false,
       "requiredFiles": [],
       "cleanupReceipt": true,

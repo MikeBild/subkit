@@ -29,7 +29,7 @@ async function decode(page, png) {
 export async function compareWindow(browser, { url, fields, colors, capture, sha256, review }) {
   const target = new URL(url);
   if (!['members.example.localhost', 'shop.localhost'].includes(target.hostname)
-      || !['/checkout/redaction', '/redaction'].includes(target.pathname)
+      || !['/basket/redaction', '/redaction'].includes(target.pathname)
       || !['https:', 'http:'].includes(target.protocol) || target.username || target.password) {
     throw new Error('reference requires the local redaction fixture');
   }

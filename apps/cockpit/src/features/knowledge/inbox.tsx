@@ -38,6 +38,7 @@ import { useActorDirectory } from "@/app/actor-directory";
 import { actorLabel } from "@/app/actor-directory-model";
 import { chatNewHref, conversationHref, recordHref, routerTarget } from "@/app/links";
 import { useSession } from "@/app/session";
+import { useOptionalSession } from "@/app/session-context";
 import { Button } from "@/components/cockpit/patterns/controls";
 import { searchWithTab, tabFromSearch } from "@/components/cockpit/patterns/page-tabs";
 import { CollapsibleSection } from "@/components/cockpit/patterns/section";
@@ -76,8 +77,7 @@ const ORIGIN_KEY = {
   note: "kn.inbox.origin.note",
 } as const;
 export function useIntakeCategories() {
-  const { permissions } = useSession();
-  const enabled = permissions.includes("intake:read");
+  const enabled = useOptionalSession()?.permissions.includes("intake:read") ?? false;
   const categories = useQuery({
     queryKey: ["intake", "categories"],
     queryFn: () => listIntakeCategories(),

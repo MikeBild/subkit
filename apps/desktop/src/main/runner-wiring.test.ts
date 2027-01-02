@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const posted: { type: string; sites?: unknown }[] = [];
+const holdExit: { release: (() => void) | null } = { release: null };
+
 mock.module("electron", () => ({
   shell: {},
   utilityProcess: {
@@ -11,7 +14,15 @@ mock.module("electron", () => ({
       return {
         on() {},
         once: (_name: string, listener: (code: number) => void) => exits.push(listener),
-        postMessage: () => exits.splice(0).forEach((exit) => void exit(0)),
+        postMessage: (message: { type: string }) => {
+          posted.push(message);
+          if (message.type !== "shutdown") return;
+          const exit = () => {
+            for (const listener of exits.splice(0)) listener(0);
+          };
+          if (holdExit.release) holdExit.release = exit;
+          else exit();
+        },
       };
     },
   },
@@ -30,7 +41,19 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function enroll(state: { unreadable?: boolean; unknown?: boolean; opens: () => boolean }) {
+async function settle() {
+  for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+async function enroll(
+  state: {
+    unreadable?: boolean;
+    unknown?: boolean;
+    opens: () => boolean;
+    browser?: () => unknown;
+  },
+  act: (wiring: InstanceType<typeof RunnerWiring>) => Promise<void> = async () => {},
+) {
   const userData = mkdtempSync(join(tmpdir(), "runner-wiring-"));
   dirs.push(userData);
   const stored: string[] = [];
@@ -53,7 +76,7 @@ async function enroll(state: { unreadable?: boolean; unknown?: boolean; opens: (
       rememberRunner: () => {},
     },
     computer: () => ({ enabled: false, apps: [], helper: null }),
-    browser: () => null,
+    browser: state.browser ?? (() => null),
     permissions: () => ({}),
     target: () => ({
       origin: "https://test.invalid",
@@ -79,7 +102,8 @@ async function enroll(state: { unreadable?: boolean; unknown?: boolean; opens: (
     onError: (scope: string) => errors.push(scope),
   } as never);
   wiring.refresh();
-  for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
+  await settle();
+  await act(wiring);
   await wiring.shutdown();
   return { stored, errors, enrollments };
 }
@@ -109,5 +133,26 @@ describe("the runner key", () => {
       stored: ["runner-key:https://test.invalid"],
       enrollments: 1,
     });
+  });
+});
+
+describe("the websites of a runner", () => {
+  test("a website allowed while the runner restarts reaches the new runner", async () => {
+    let browser: { sites: string[] } | null = null;
+    await enroll({ opens: () => true, browser: () => browser }, async (wiring) => {
+      holdExit.release = () => {};
+      browser = { sites: [] };
+      wiring.refresh();
+      await settle();
+      browser = { sites: ["https://shop.test"] };
+      wiring.refresh();
+      const release = holdExit.release;
+      holdExit.release = null;
+      release?.();
+      await settle();
+    });
+    expect(posted.findLast((message) => message.type === "sites")?.sites).toEqual([
+      "https://shop.test",
+    ]);
   });
 });

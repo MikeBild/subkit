@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey, Suite } from "../core/catalog.ts";
 import type { SuiteRun } from "../core/outcome.ts";
@@ -34,14 +34,21 @@ async function teardownVerified(evidenceDir: string, required: boolean): Promise
   return teardownClean(teardown);
 }
 
-// A launcher that stops before its receipt names the stage and cause in runner.json `error`.
-async function launcherError(evidenceDir: string): Promise<string | undefined> {
+// Without an `error` in runner.json the reason is the command that stopped the launcher: the last
+// one the trace names that is not just a wrapper starting the next script.
+async function launcherError(evidenceDir: string, tracePath: string): Promise<string | undefined> {
   const runner = await readJson(join(evidenceDir, "runner.json"));
   const error =
     typeof runner === "object" && runner !== null && !Array.isArray(runner)
       ? (runner as Record<string, unknown>).error
       : undefined;
-  return typeof error === "string" && error.trim() ? error.trim().slice(0, 500) : undefined;
+  if (typeof error === "string" && error.trim()) return error.trim().slice(0, 500);
+  const stops = (await readFile(tracePath, "utf8").catch(() => ""))
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.replace(/^\d+ /, ""));
+  const stop = stops.findLast((line) => !/^\S+:\d+: bash /.test(line)) ?? stops.at(-1);
+  return stop?.slice(0, 500);
 }
 
 async function requiredFilesPresent(
@@ -84,6 +91,7 @@ export async function executeSuite(
   const runtime = join(context.workDir, name);
   const evidenceDir = join(runtime, "evidence");
   const logPath = join(runtime, "suite.log");
+  const tracePath = join(runtime, "launcher-trace.log");
   await mkdir(evidenceDir, { recursive: true });
   const [hostPort, dbPort, fixturePort] = context.ports;
   const env: Record<string, string> = {
@@ -98,6 +106,8 @@ export async function executeSuite(
     QA_EXECUTION_HOST: "github-actions-journeys",
     QA_STORAGE_EVIDENCE: join(evidenceDir, "storage-phases.jsonl"),
     QA_EVIDENCE: evidenceDir,
+    QA_LAUNCHER_TRACE: tracePath,
+    BASH_ENV: join(import.meta.dir, "../launcher-trace.sh"),
   };
   delete env.GITHUB_ACTIONS;
   if (context.browser) env.QA_CHROMIUM_EXECUTABLE = context.browser;
@@ -193,7 +203,8 @@ export async function executeSuite(
       receipt,
       cleanupVerified,
       evidenceComplete,
-      launcherError: result.exitCode === 0 ? undefined : await launcherError(evidenceDir),
+      launcherError:
+        result.exitCode === 0 ? undefined : await launcherError(evidenceDir, tracePath),
     },
     evidenceDir,
     logPath,

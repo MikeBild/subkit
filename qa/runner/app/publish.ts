@@ -1,10 +1,12 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { GithubClient, IssueRef } from "../adapters/github.ts";
 import { listFiles } from "../adapters/system.ts";
-import { selectEvidence } from "../core/evidence.ts";
+import { kindOf, MAX_EVIDENCE_BYTES, selectEvidence } from "../core/evidence.ts";
 import {
   containsSecret,
+  type EvidenceKind,
+  type EvidenceReport,
   type Finding,
   issueBody,
   issueTitle,
@@ -53,8 +55,7 @@ export interface PublishedFinding {
   readonly number: number;
   readonly created: boolean;
   readonly reopened: boolean;
-  readonly evidence: readonly PublishedEvidence[];
-  readonly skipped: readonly string[];
+  readonly evidence: EvidenceReport;
 }
 
 export class IssueLedger {
@@ -76,33 +77,73 @@ async function uploadEvidence(
   number: number,
   finding: Finding,
   evidenceDir: string,
-): Promise<{ evidence: PublishedEvidence[]; skipped: string[] }> {
+): Promise<Pick<EvidenceReport, "attached" | "failed">> {
   const files = (await listFiles(evidenceDir)).map((file) => ({
     ...file,
     path: join(evidenceDir, file.path),
   }));
   const candidates = selectEvidence(files, finding.verdict.id, finding.verdict.evidence);
-  const evidence: PublishedEvidence[] = [];
-  const skipped: string[] = [];
+  const attached: PublishedEvidence[] = [];
+  const failed: { kind: EvidenceKind; reason: string }[] = [];
   const stamp = Date.now().toString(36);
-  for (const [index, candidate] of candidates.entries()) {
-    const name = `${candidate.kind}-${index + 1}-${stamp}-${finding.journey.id}`.slice(0, 100);
-    if (candidate.kind !== "screenshot") {
-      const content = await readFile(candidate.path, "utf8").catch(() => null);
-      if (content === null || containsSecret(content)) {
-        skipped.push(`${candidate.kind}: withheld, possible credential or unreadable`);
+  for (const [index, { kind, path }] of candidates.entries()) {
+    const name = `${kind}-${index + 1}-${stamp}-${finding.journey.id}`.slice(0, 100);
+    if (kind !== "screenshot") {
+      const problem = await textProblem(path);
+      if (problem) {
+        failed.push({ kind, reason: problem });
         continue;
       }
     }
     try {
-      evidence.push(await github.uploadEvidence(number, name, candidate.kind, candidate.path));
+      attached.push(await github.uploadEvidence(number, name, kind, path));
     } catch (error) {
-      skipped.push(
-        `${candidate.kind}: ${error instanceof Error ? error.message : "upload failed"}`,
-      );
+      failed.push({ kind, reason: error instanceof Error ? error.message : "upload failed" });
     }
   }
-  return { evidence, skipped };
+  return { attached, failed };
+}
+
+async function textProblem(path: string): Promise<string | null> {
+  const content = await readFile(path, "utf8").catch(() => null);
+  if (content === null) return "it cannot be read";
+  return containsSecret(content) ? "it may contain a credential" : null;
+}
+
+async function keepEvidence(
+  finding: Finding,
+  evidenceDir: string,
+  keepDir: string,
+): Promise<Pick<EvidenceReport, "kept" | "withheld">> {
+  const { id, evidence } = finding.verdict;
+  const files = (await listFiles(evidenceDir)).filter(
+    (file) => evidence.includes(file.path) || file.path.split("/").includes(id),
+  );
+  const kept: string[] = [];
+  const withheld: { file: string; reason: string }[] = [];
+  for (const { path, size } of files) {
+    const source = join(evidenceDir, path);
+    const kind = kindOf(path);
+    const problem =
+      size === 0
+        ? "it is empty"
+        : size > MAX_EVIDENCE_BYTES
+          ? "it is too large"
+          : kind === null
+            ? "it cannot be checked for credentials"
+            : kind === "screenshot"
+              ? null
+              : await textProblem(source);
+    if (problem) {
+      withheld.push({ file: path, reason: problem });
+      continue;
+    }
+    const target = join(keepDir, finding.journey.id, path);
+    await mkdir(dirname(target), { recursive: true });
+    await copyFile(source, target);
+    kept.push(path);
+  }
+  return { kept, withheld };
 }
 
 export async function publishFinding(
@@ -110,31 +151,31 @@ export async function publishFinding(
   ledger: IssueLedger,
   finding: Finding,
   evidenceDir: string,
+  keepDir: string,
 ): Promise<PublishedFinding> {
   const marker = await markerOf(finding.journey.id, finding.verdict);
+  const collect = async (number: number): Promise<EvidenceReport> => ({
+    ...(await uploadEvidence(github, number, finding, evidenceDir)),
+    ...(await keepEvidence(finding, evidenceDir, keepDir)),
+  });
   const existing = await ledger.find(marker);
   if (existing) {
     const reopened = existing.state === "closed";
     if (reopened) await github.reopen(existing.number);
-    const { evidence, skipped } = await uploadEvidence(
-      github,
-      existing.number,
-      finding,
-      evidenceDir,
-    );
-    const comment = stillFailingComment(finding, evidence);
+    const report = await collect(existing.number);
+    const comment = stillFailingComment(finding, report);
     if (publicProblem(comment)) throw new PublicationRefused(publicProblem(comment)!, "a comment");
     await github.comment(existing.number, comment);
     ledger.remember({ ...existing, state: "open" });
-    return { number: existing.number, created: false, reopened, evidence, skipped };
+    return { number: existing.number, created: false, reopened, evidence: report };
   }
-  const draft = issueBody(finding, marker, []);
+  const draft = issueBody(finding, marker, null);
   const problem = publicProblem(draft);
   if (problem) throw new PublicationRefused(problem, finding.journey.id);
   const number = await github.createIssue(issueTitle(finding), draft, labelsFor(finding));
-  const { evidence, skipped } = await uploadEvidence(github, number, finding, evidenceDir);
-  const body = issueBody(finding, marker, evidence);
+  const report = await collect(number);
+  const body = issueBody(finding, marker, report);
   if (!publicProblem(body)) await github.editIssueBody(number, body);
   ledger.remember({ number, state: "open", body, labels: labelsFor(finding) });
-  return { number, created: true, reopened: false, evidence, skipped };
+  return { number, created: true, reopened: false, evidence: report };
 }

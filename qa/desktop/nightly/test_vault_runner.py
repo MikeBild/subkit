@@ -29,6 +29,7 @@ class VaultRunnerTest(unittest.TestCase):
         self.log = root / "engine.log"
         self.log.touch()
         self.person, self.tenant, self.chat = [str(uuid4()) for _ in range(3)]
+        self.asks = []
         self.items, self.keys, self.settings = {}, {}, {}
         self.public_chats = {}
         config = root / "bundled-server-oidc/config"
@@ -63,6 +64,12 @@ class VaultRunnerTest(unittest.TestCase):
                 elif key == "setup" and self.command == "DELETE" and path.startswith("/v1/identity/api-keys/"):
                     del test.keys[path.split("/")[-1]]
                     status = 204
+                elif key == "setup" and route == ("GET", "/v1/devices"):
+                    result = {"items": [{"id": str(uuid4()), "enrolled_at": "2027-01-02T00:00:00Z"}]}
+                elif test.keys.get(key) == "Desktop QA author" and route == ("PUT", "/v1/identity/me/setup"):
+                    test.asks.append(body["ask_before_writing"])
+                elif test.keys.get(key) == "Desktop QA reader" and route == ("GET", "/v1/identity/me/setup"):
+                    result = {"ask_before_writing": test.asks[-1]}
                 elif key in test.keys and route == ("GET", "/v1/identity/whoami"):
                     result = {"id": test.person}
                 elif test.keys.get(key) == "Desktop QA author" and route == ("POST", "/v1/vault"):
@@ -99,7 +106,7 @@ class VaultRunnerTest(unittest.TestCase):
         thread.start()
         cleanup.callback(thread.join)
         cleanup.callback(server.shutdown)
-        self.ctx = SimpleNamespace(work=self.session.work, vault=self.session,
+        self.ctx = SimpleNamespace(work=self.session.work, vault=self.session, phase_starts=[0],
             signin_origin=f"http://127.0.0.1:{server.server_port}", journey=SimpleNamespace(vault_plan="ask-first"))
 
     def event(self, row):
@@ -126,6 +133,7 @@ class VaultRunnerTest(unittest.TestCase):
             rows = native.run_chat(self.ctx, time.time() + 5)
         self.assertTrue(all(r["passed"] for r in rows))
         self.assertFalse(self.items or self.keys)
+        self.assertEqual(self.asks, [False, None])
         self.assertEqual(self.settings["/v1/settings/llm.providers.openai.base_url"], self.session.model_url + "/v1")
         trace = json.loads((self.ctx.work / "vault-engine-requests.json").read_text())
         self.assertEqual(trace[0]["conversation_id"], self.chat)
@@ -192,7 +200,7 @@ class LookalikeAndNoLoginRunnerTest(VaultRunnerTest):
     def test_no_login_reads_the_stored_chat_and_the_model_results(self):
         seen = {}
 
-        def no_login(session, reader, chat, flipped):
+        def no_login(session, reader, chat, flipped, answered):
             seen["chat"] = chat
             return [{"name": "no-login", "passed": True, "observed": {}}]
         with patch.object(native, "check_no_login", no_login):
@@ -207,12 +215,18 @@ class NoLoginReadbackTest(unittest.TestCase):
         import vault_verdicts as verdicts
         stop = {"ok": False, "error_code": "origin_not_bound", "data": {"status": "not_run"}}
         fill = {"ok": False, "error_code": "field_protected", "data": {"status": "not_run"}}
+
+        def body(*results):
+            calls = list(zip(("browser_sign_in", "browser_fill"), results))
+            return {"body": {"messages": [
+                {"role": "assistant", "tool_calls": [{"id": tool, "function": {"name": tool}} for tool, _ in calls]},
+                *({"role": "tool", "tool_call_id": tool, "content": json.dumps(result)} for tool, result in calls)]}}
         session = SimpleNamespace(values={"password": "pw", "totp_base32": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"},
-                                  record=Path("/nonexistent/record"), journal=lambda: [],
-                                  collect=lambda plan: {"calls": [{"tool": "browser_sign_in", "result": stop},
-                                                                  {"tool": "browser_fill", "result": fill}],
+                                  record=Path("/nonexistent/record"), journal=lambda: [], work=Path(os.devnull).parent,
+                                  collect=lambda plan: {"records": [body(stop), body({"status": "not_run"}, fill)],
                                                         "window": (0.0, 1.0)})
-        with patch.object(native.readback, "conversation_events", return_value=[]) as events, \
+        with patch.object(native, "TRAIL", Path(os.devnull).name), \
+                patch.object(native.readback, "conversation_events", return_value=[]) as events, \
                 patch.object(verdicts, "no_login", return_value=["rows"]) as verdict:
             self.assertEqual(native.check_no_login(session, "reader", "chat-id", True), ["rows"])
         events.assert_called_once_with("reader", "chat-id")
@@ -465,6 +479,20 @@ class NativeActionOrderTest(unittest.TestCase):
             observed = native.wait_turn(session, "pay-frame", reader, chat, time.time() + 2, hand_back)
         self.assertEqual(observed, detail)
         self.assertEqual(events, ["poll", "poll", "person handed back", "poll"])
+
+
+    def test_the_person_says_yes_once_and_the_wait_goes_on_to_the_result(self):
+        chat, said = str(uuid4()), []
+        asking = {"conversation": {"id": chat}, "resume_summary": {"pending_approval": {"id": "q1", "summary": "Allow typing?"}}}
+        done = {"conversation": {"id": chat}, "messages": [{"role": "assistant"}]}
+        session = SimpleNamespace(collect=lambda plan, polling: {"records": [{"action": None if len(said) else "browser_fill"}]})
+        details = [asking, asking, done]
+        reader = SimpleNamespace(get=lambda path: details.pop(0))
+        with patch.object(native.time, "sleep"):
+            self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2, None, said.append), done)
+        self.assertEqual(said, ["Allow typing?"])
+        reader = SimpleNamespace(get=lambda path: asking)
+        self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2), asking)
 
 
 class HandoverCardTest(unittest.TestCase):

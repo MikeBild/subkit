@@ -17,6 +17,7 @@ export interface OwnerLogin {
 export interface RowSecurityDb {
   ctx: TestDb;
   owner: OwnerLogin;
+  runtime: OwnerLogin;
   cleanup: () => Promise<void>;
 }
 
@@ -80,6 +81,13 @@ export async function handOverOwnership(admin: pg.Pool, role: string): Promise<v
     END $$`);
 }
 
+export async function grantRuntimeAccess(admin: pg.Pool, role: string): Promise<void> {
+  await admin.query(`
+    GRANT USAGE ON SCHEMA subkit TO "${role}";
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA subkit TO "${role}";
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA subkit TO "${role}"`);
+}
+
 export function loginPool(url: string, role: string, max = 1): OwnerLogin {
   const target = new URL(url);
   target.username = role;
@@ -105,13 +113,19 @@ export async function createRowSecurityDb(label: string): Promise<RowSecurityDb>
   await createPlainLogin(ctx.pool, role);
   await handOverOwnership(ctx.pool, role);
   const owner = loginPool(ctx.url, role);
+  const runtimeRole = loginRoleName("rls_runtime", ctx.dbName);
+  await createPlainLogin(ctx.pool, runtimeRole);
+  await grantRuntimeAccess(ctx.pool, runtimeRole);
+  const runtime = loginPool(ctx.url, runtimeRole);
   return {
     ctx,
     owner,
+    runtime,
     cleanup: async () => {
       await owner.pool.end().catch(() => {});
+      await runtime.pool.end().catch(() => {});
       await ctx.cleanup();
-      await dropLogins(role);
+      await dropLogins(role, runtimeRole);
     },
   };
 }

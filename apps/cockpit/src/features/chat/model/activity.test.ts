@@ -9,7 +9,13 @@ import {
   startActivity,
   type TurnActivity,
 } from "./activity";
-import { type ActivityNames, activitySentence, stepOutcomeKey } from "./activity-labels";
+import {
+  type ActivityNames,
+  activitySentence,
+  stepName,
+  stepOutcomeKey,
+  stepSentence,
+} from "./activity-labels";
 
 const T0 = 1_700_000_000_000;
 const CONNECTOR = "c0ffee00-0000-4000-8000-000000000001";
@@ -153,6 +159,24 @@ describe("reduceActivity", () => {
     const [step] = recentSteps(state);
     expect(step?.ok).toBe(false);
     expect(step && stepOutcomeKey(step)).toBe("chat.activity.history.failed");
+  });
+
+  test("bug #1826: a failed save or a rejected call never reads as done while the turn runs", () => {
+    const ended = (tool: string, error_code: string) => {
+      const [step] = recentSteps(
+        play([
+          [0, { type: "tool_call_start", call_id: "x", tool }],
+          [10, { type: "tool_result", call_id: "x", tool, output: { ok: false, error_code } }],
+        ]),
+      );
+      if (!step) throw new Error("step missing");
+      return [stepSentence(en, step, names), stepName(en, step, names)];
+    };
+    expect(ended("save_task", "task_invalid")).toEqual(["Task not saved", "Task not saved"]);
+    expect(ended("delete_connector", "tool_input_rejected")).toEqual([
+      "Action not run",
+      "Action not run",
+    ]);
   });
 
   test("a tool retry shows the attempt against the cap while the step runs", () => {

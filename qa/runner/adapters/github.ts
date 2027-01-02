@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import type { EvidenceKind, PublishedEvidence } from "../core/publication.ts";
 import { capture } from "./system.ts";
 
@@ -44,15 +44,19 @@ export interface ClosableIssues
   close(number: number): Promise<void>;
 }
 
-const IMAGE_URL = /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+$/;
-const URL_TOKEN = /[\s"'<>()[\]]+/;
 const MAX_BYTES = 20 * 1024 * 1024;
-const IMAGE_SIGNATURES: readonly (readonly number[])[] = [
-  [0x89, 0x50, 0x4e, 0x47],
-  [0xff, 0xd8, 0xff],
-  [0x47, 0x49, 0x46, 0x38],
-  [0x52, 0x49, 0x46, 0x46],
+const IMAGE_SIGNATURES: readonly {
+  readonly type: string;
+  readonly bytes: readonly number[];
+}[] = [
+  { type: "image/png", bytes: [0x89, 0x50, 0x4e, 0x47] },
+  { type: "image/jpeg", bytes: [0xff, 0xd8, 0xff] },
+  { type: "image/gif", bytes: [0x47, 0x49, 0x46, 0x38] },
+  { type: "image/webp", bytes: [0x52, 0x49, 0x46, 0x46] },
 ];
+
+const imageDocument = (type: string, data: Uint8Array): string =>
+  `<!doctype html>\n<title>Screenshot of the failing journey</title>\n<img alt="Screenshot of the failing journey" src="data:${type};base64,${Buffer.from(data).toString("base64")}">\n`;
 
 const sha256 = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
@@ -150,27 +154,25 @@ export function githubClient(repo: string, cwd: string): GithubClient & Closable
       const digest = sha256(data);
       const folder = await mkdtemp(join(tmpdir(), "subkit-evidence-"));
       try {
-        let flags: string[];
+        let content: string;
+        let file = "evidence.txt";
         if (kind === "screenshot") {
-          if (
-            !IMAGE_SIGNATURES.some((signature) =>
-              signature.every((byte, index) => data[index] === byte),
-            )
-          )
-            throw new Error(`Evidence ${name} is not an image`);
-          const staged = join(folder, `screenshot${extname(path).toLowerCase()}`);
-          await writeFile(staged, data);
-          flags = [
-            "--body",
-            `Screenshot · SHA-256 ${digest}`,
-            "--attach",
-            `${staged}#Screenshot of the failing journey`,
-          ];
+          const image = IMAGE_SIGNATURES.find(({ bytes }) =>
+            bytes.every((byte, index) => data[index] === byte),
+          );
+          if (!image) throw new Error(`Evidence ${name} is not an image`);
+          content = imageDocument(image.type, data);
+          file = "screenshot.html";
         } else {
-          const staged = join(folder, "evidence.txt");
-          await writeFile(staged, new TextDecoder("utf-8", { fatal: true }).decode(data));
-          flags = ["--body-file", staged];
+          content = new TextDecoder("utf-8", { fatal: true }).decode(data);
         }
+        const staged = join(folder, file);
+        const flags = [
+          "--body-file",
+          staged,
+          ...(kind === "screenshot" ? ["--type", "embedded_html"] : []),
+        ];
+        await writeFile(staged, content);
         await artifact("create", String(number), "--name", name, ...flags);
         const listed = JSON.parse(
           await artifact("list", String(number), "--json", "number,name,url"),
@@ -183,25 +185,9 @@ export function githubClient(repo: string, cwd: string): GithubClient & Closable
         const url = entry.url?.startsWith(`https://github.com/${repo}/`)
           ? entry.url
           : `https://api.github.com/repos/${repo}/issues/${number}/artifacts/${entry.number}`;
-        if (kind !== "screenshot") {
-          const published = new TextDecoder().decode(downloaded);
-          if (published.trimEnd() !== new TextDecoder().decode(data).trimEnd())
-            throw new Error(`Uploaded ${name} differs from the local bytes`);
-          return { kind, url, sha256: sha256(downloaded) };
-        }
-        const images = [
-          ...new Set(
-            new TextDecoder()
-              .decode(downloaded)
-              .split(URL_TOKEN)
-              .filter((token) => IMAGE_URL.test(token)),
-          ),
-        ];
-        if (images.length !== 1) throw new Error(`Expected one uploaded image for ${name}`);
-        const fetched = new Uint8Array(await (await fetch(images[0]!)).arrayBuffer());
-        if (fetched.length && sha256(fetched) !== digest)
+        if (new TextDecoder().decode(downloaded).trimEnd() !== content.trimEnd())
           throw new Error(`Uploaded ${name} differs from the local bytes`);
-        return { kind, url: images[0]!, sha256: digest };
+        return { kind, url, sha256: kind === "screenshot" ? digest : sha256(downloaded) };
       } finally {
         await rm(folder, { recursive: true, force: true });
       }

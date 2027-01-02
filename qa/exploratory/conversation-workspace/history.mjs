@@ -107,9 +107,9 @@ async function rename(page,key,id,title) {
   assert.equal((await detail(key,id)).conversation.title,title);
 }
 async function select(page,id,title) {
-  // A row names its chat and when it was last active, for example “Dispatch history now”.
-  const row=new RegExp('^'+title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s|$)');
-  await page.getByTestId('conversation-list').getByRole('button',{name:row}).click();
+  // The row button also announces time and excerpt, so match its title element, not its accessible name.
+  const rowTitle=page.getByTestId(/^conversation-item-\d+-title$/).and(page.getByText(title,{exact:true}));
+  await page.getByTestId('conversation-list').getByRole('button').filter({has:rowTitle}).click();
   await page.waitForURL(url=>url.pathname===path(id),{timeout:12000});
 }
 const firstPrompt='Please acknowledge that dispatch uses the amber gate.';

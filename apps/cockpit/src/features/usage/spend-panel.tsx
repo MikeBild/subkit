@@ -47,7 +47,7 @@ export function SpendPanelView({
   const limitLabel = (limit: number) => (limit > 0 ? usd(limit) : t("setup.budget.none"));
   return (
     <Panel className="flex flex-col">
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <IconTile icon={Gauge} size="sm" />
         <SectionHeading className="flex-1">{t("us.spend")}</SectionHeading>
         {panel && (

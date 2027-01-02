@@ -52,6 +52,7 @@ import {
   foldTranscript,
   hiddenHandoffFillers,
   toolRole,
+  unsavedTask,
 } from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { transcriptTimeMarks } from "../model/timestamps";
@@ -220,10 +221,9 @@ export function ChatTranscript({
       ) ||
       (tasksByMessage.get(message.id) ?? []).length > 0,
   );
-  const declined =
-    busy || pendingToolCallIds.size > 0 || sendPending || showOptimistic
-      ? null
-      : declinedTail(grouped);
+  const settled = !(busy || pendingToolCallIds.size > 0 || sendPending || showOptimistic);
+  const declined = settled ? declinedTail(grouped) : null;
+  const unsaved = settled ? unsavedTask(grouped) : null;
   const spoken = messages.map((message) => ({
     role: message.role,
     spoke:
@@ -460,6 +460,15 @@ export function ChatTranscript({
                   >
                     {t("chat.declined.retry")}
                   </Button>
+                </p>
+              </MessageScrollerItem>
+            ) : null}
+            {unsaved ? (
+              <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-task-not-saved">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-warning-ink">{t(unsaved.title)}</span>
+                  {" · "}
+                  {t(unsaved.nextStep)}
                 </p>
               </MessageScrollerItem>
             ) : null}

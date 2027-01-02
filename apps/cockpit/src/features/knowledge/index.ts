@@ -1,3 +1,5 @@
+export { useIntakeCategories } from "./inbox";
+export { IntakeNoteDialog } from "./intake-dialogs";
 export { categoryCounts, sortRows } from "./list-model";
 export {
   FilePage,

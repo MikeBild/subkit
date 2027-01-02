@@ -48,6 +48,14 @@ const ancestorsOf = (name: string): Set<string> => {
 const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
+  test("both journey jobs keep the evidence of failed journeys", () => {
+    for (const name of ["linux", "desktop"]) {
+      const upload = jobs[name]?.steps?.find((step) => step.with?.name?.startsWith("journeys-"));
+      expect(upload?.if).toBe("always()");
+      expect(upload?.with?.path).toContain("/run/failed-evidence/\n");
+    }
+  });
+
   test("Linux retains the CLI setup teardown receipt even on failure", () => {
     const uploads = jobs.linux?.steps?.filter((step) =>
       step.uses?.startsWith("actions/upload-artifact@"),
@@ -303,4 +311,15 @@ test("bug #1788: the report job tracks suites without a verdict and keeps the st
   expect(steps[track]?.if).toContain("github.ref == 'refs/heads/main'");
   expect(steps[keep]?.if).toContain("!cancelled()");
   expect(steps[keep]?.with).toMatchObject({ name: "suite-verdicts", overwrite: true });
+});
+
+test("bug #1835: a run from another branch files no issue for a failed journey", () => {
+  const runs = Object.values(jobs)
+    .flatMap((job) => job?.steps ?? [])
+    .filter((step) => step.run?.includes("cli.ts run "));
+  expect(runs).toHaveLength(2);
+  for (const step of runs)
+    expect(step.env?.QA_PUBLISH).toContain(
+      "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && '1' || '0'",
+    );
 });

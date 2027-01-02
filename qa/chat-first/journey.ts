@@ -8,10 +8,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { type JourneyStep, STEP_ATTACHMENT } from "../runner/core/playwright-receipt.ts";
+import { errorText, type JourneyStep, STEP_ATTACHMENT } from "../runner/core/playwright-receipt.ts";
 import { adminEngine, Engine, evidenceDir, type JourneyFixture, readFixture } from "./engine.ts";
 
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 const UPDATE_BASELINES = process.env.QA_UPDATE_BASELINES === "1";
 const AXE_BLOCKING = new Set(["serious", "critical"]);
 
@@ -28,16 +27,6 @@ const knownFindings = (): readonly KnownFinding[] =>
       findings: KnownFinding[];
     }
   ).findings;
-
-export const errorText = (error: unknown): string =>
-  (error instanceof Error ? error.message : String(error))
-    .replace(ANSI_ESCAPE, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("at ") && !/^\d+ \|/.test(line))
-    .slice(0, 4)
-    .join(" · ")
-    .slice(0, 600);
 
 const axeSource = (): string => {
   const addon = createRequire(join(process.cwd(), "package.json")).resolve(
@@ -267,7 +256,11 @@ export const test = base.extend<{ journey: Journey }>({
               .screenshot({ path: join(dir, `${name}-failed.png`) })
               .then(() => evidence.push(`${id}/${name}-failed.png`))
               .catch(() => undefined);
-            await record("failed", errorText(error));
+            const visible = await page
+              .locator("main")
+              .allInnerTexts()
+              .catch(() => []);
+            await record("failed", errorText(error, visible[0]));
             throw error;
           }
           const unsettled = await settleAnimations(page);

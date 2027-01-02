@@ -6,7 +6,11 @@ import {
   lookupDriver,
   requestDriverKind,
 } from "../../../connectors/drivers/port.ts";
-import { getConnectorForEnvironment, isCircuitOpenBlocking } from "../../../connectors/index.ts";
+import {
+  getConnectorForEnvironment,
+  isCircuitOpenBlocking,
+  loadConnectorSystem,
+} from "../../../connectors/index.ts";
 import type { CredentialUseSnapshot } from "../../../credentials/index.ts";
 import { workflowRequestNeedsApproval } from "../../../identity/index.ts";
 import {
@@ -28,7 +32,7 @@ import { resolveScopeForJsonata } from "../../jsonata-bindings.ts";
 import type { MaterializedRequest } from "../../prepared-request.ts";
 import { applyResponseFilters, ResponseFilterFailError } from "../../response-filter.ts";
 import { isConfirmedTransactionalMail, settleTransactionalMail } from "../../transactional-mail.ts";
-import type { RequestMeta, StepResult } from "../../types.ts";
+import type { OperationAdmission, RequestMeta, StepResult } from "../../types.ts";
 import { buildStepErrorDetail } from "../error-detail.ts";
 import {
   type CredentialSnapshot,
@@ -477,6 +481,7 @@ async function dispatchRequestStep(
     path: string | undefined,
     credential: CredentialSnapshot = state.credentialSnapshot,
     request?: MaterializedRequest,
+    operation?: OperationAdmission,
   ) => {
     try {
       if (
@@ -503,6 +508,7 @@ async function dispatchRequestStep(
         external_connector_id: state.activeConnector?.id ?? null,
         ...(documentedRead ? { requires_review: false } : {}),
         ...(request ? { request } : {}),
+        ...(operation ? { operation } : {}),
         dispatch_effect: effect,
       });
       await persistCredentialUse(credential.credential_snapshot);
@@ -657,8 +663,22 @@ async function dispatchRequestStep(
       own_credentials: ownCredentials,
       own_connector: ownConnector,
       authority_snapshot: authoritySnapshot,
-      before_dispatch: (credential, request) =>
-        beforeDispatch(parts.path ?? undefined, credential, request),
+      before_dispatch: (credential, request, operation) =>
+        beforeDispatch(parts.path ?? undefined, credential, request, operation),
+      connector_credential: async () => {
+        const system = connector
+          ? await loadConnectorSystem(p.ctx.tenant_id, connector.id, p.ctx.execution_mode, p.ctx.db)
+          : null;
+        const binding = (await system?.getAuthorityMetadata())?.binding;
+        return {
+          credential_id: binding?.primary?.id ?? null,
+          credential_revision: binding?.primary?.revision ?? null,
+          connection_authority:
+            binding?.primary && binding.connection
+              ? { id: binding.connection.id, revision: binding.connection.revision }
+              : null,
+        };
+      },
       persist_credential_use: persistCredentialUse,
       record_effect: recordEffect,
     };

@@ -81,6 +81,7 @@ export interface CollectionServerCounts {
 
 export interface CollectionResult<T> {
   total: number;
+  filter: string;
   shown: T[];
   groups: CollectionGroup<T>[];
   chips: CollectionChip[];
@@ -205,12 +206,13 @@ export function deriveCollection<T>(
     id: filter.id,
     label: filter.label,
     count: server?.filters[filter.id] ?? found.filter(filter.test).length,
-    pressed: filter.id === (active?.id ?? ""),
+    pressed: filter.id === active?.id,
     dot: filter.dot,
   }));
   const selectedIds = new Set(state.selected);
   return {
     total: server?.total ?? items.length,
+    filter: active?.id ?? state.filter,
     shown,
     groups,
     chips,
@@ -239,7 +241,7 @@ export function fromSearchParams<T>(
   const q = params.get("q");
   if (q !== null) patch.q = q;
   const filter = params.get("filter");
-  if (filter && config.filters.some((entry) => entry.id === filter)) patch.filter = filter;
+  if (filter) patch.filter = filter;
   const group = params.get("group");
   if (group && config.groupings.some((entry) => entry.id === group)) patch.group = group;
   const view = params.get("view");

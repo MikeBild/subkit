@@ -14,6 +14,9 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 - `--target main` builds the engine image, CLI binaries and Clipper archive from the checkout and signs `SHA256SUMS` with a one-time key.
 - Without Docker, as in factory jobs, `--target main` compiles the Linux engine and CLI binaries directly. Journeys that call `docker` exit `77` and report `blocked`. Launcher journeys use the database `journeys` on the PostgreSQL in `DATABASE_URL` when it runs on loopback.
 - The main subject also carries `subkit-desktop-runner.cjs`, the SubKit Desktop runner bundle built by `apps/desktop/scripts/build.ts --production` (the `dist/runner.cjs` the app forks). The black-box desktop chat suite `launcher-qa14476-desktop-chat` hosts it outside Electron; without it that suite reports `blocked`.
+- `engine_config_digest` of the main subject is the ID of the image loaded on the machine that runs the suites, so launchers compare a running engine the same way for main and for a release.
+- A suite that needs signed releases lists only `release` in `subjects` and says why in `releaseOnly`; `plan` names it as left out of a main run.
+- A launcher that stops early reports its script, line and command (`qa/runner/launcher-trace.sh`), unless it writes its own `error` to `runner.json`.
 - `--target vX.Y.Z` resolves the signed GitHub release.
 
 `cli.ts env --subject <dir>` prints the environment every harness reads: `QA_SUBJECT`, `QA_RELEASE_PUBLIC_KEY` and a `PATH` whose `curl` shim serves the main build's release assets.
@@ -35,7 +38,7 @@ A suite is one command in the catalog. It must:
 3. Write one receipt with a verdict per journey id: `passed`, `failed` with `expected` and `actual`, or `blocked` with a reason.
    A suite that stops early names the step and its error: each undecided case carries `actual`, never `null`.
 4. Read every effect back through an independent channel.
-5. Put screenshots, logs and traces into the evidence directory, named after the journey id.
+5. Put screenshots, logs and traces into the evidence directory, named after the journey id. For a failed journey, the issue gets the screenshot as an HTML document, and its files stay with the run for 14 days under `failed-evidence/<journey id>`. Files that cannot be checked for credentials, such as `trace.zip`, are left out and named.
 6. Tear everything down and write `teardown.json`.
 7. Exit `77` when the environment cannot run it.
 
@@ -87,7 +90,7 @@ drops the answers of the page being left.
 | `blocked` | Environment, timeout or cleanup failed | Receipt with the last redacted log lines |
 | `inconclusive` | No decisive observation | Receipt only |
 
-Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. A `known-failing` journey that fails files nothing while the tracking issue in its catalog field `issue` is open; once that issue is closed, its failure is reported like any other. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
+Only runs on `main` and on release tags file or update issues; a run from another branch leaves its report and receipts. Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. A `known-failing` journey that fails files nothing while the tracking issue in its catalog field `issue` is open; once that issue is closed, its failure is reported like any other. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
 
 ### Suites without a verdict
 

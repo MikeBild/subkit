@@ -40,6 +40,21 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
 }
 
+const ACTIVATED_BY_ENTER = [
+  "a[href]",
+  "button",
+  "summary",
+  ...["button", "link", "menuitem", "option", "tab", "checkbox", "radio", "switch"].map(
+    (role) => `[role="${role}"]`,
+  ),
+].join(",");
+
+export function ownsEnter(combo: string, target: EventTarget | null): boolean {
+  if (combo !== "enter") return false;
+  if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
+  return target.closest(ACTIVATED_BY_ENTER) !== null;
+}
+
 export type HotkeyMap = Record<string, (event: KeyboardEvent) => void>;
 
 export function useHotkeys(
@@ -59,6 +74,7 @@ export function useHotkeys(
       for (const [combo, handler] of Object.entries(latest.current)) {
         if (!matchHotkey(combo, event)) continue;
         if (isTypingTarget(event.target) && !allowed.includes(combo)) continue;
+        if (ownsEnter(combo, event.target)) continue;
         event.preventDefault();
         handler(event);
         return;

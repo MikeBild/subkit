@@ -13,14 +13,17 @@ import {
   storageBoundary,
   storageKeyViolation,
 } from "../../../../workflows/storage-boundary.ts";
-import type { ConnectorResolutionSummary, StepResult } from "../../../types.ts";
+import type { ConnectorResolutionSummary, PreparedOperation, StepResult } from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
 import { evidenceFromStatus, evidenceFromThrow } from "../circuit-evidence.ts";
-import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { classifyRequestStepSideEffects } from "../side-effects.ts";
 import {
+  admitOperation,
   egressScope,
   elapsed,
   failedStep,
+  heldOperationResult,
+  payloadFacts,
   type RequestDispatch,
   type RequestStepDriver,
   recordDriverOutcome,
@@ -62,6 +65,21 @@ async function executeS3(d: RequestDispatch): Promise<StepResult> {
         : objectPath
           ? `/${objectPath.replace(/^\/+/, "")}`
           : (d.parts.path ?? d.parts.url ?? "/");
+    const operation = (): PreparedOperation => ({
+      driver: "s3",
+      method,
+      target: `s3://${connector.slug}${reqPath}`,
+      content: {
+        key: reqPath,
+        ...payloadFacts(typeof params.body === "string" ? params.body : null),
+        ...(s3Spec?.content_type ? { content_type: s3Spec.content_type } : {}),
+        ...(s3Spec?.metadata ? { metadata: s3Spec.metadata } : {}),
+        ...(s3Spec?.range ? { range: s3Spec.range } : {}),
+        ...(s3Spec?.presign ? { presign: s3Spec.presign } : {}),
+      },
+      opaque: false,
+      max_attempts: 1,
+    });
     const params: Parameters<typeof executeS3Request>[0] = {
       on_credential_use: async (snapshot) => {
         const effect = classifyRequestStepSideEffects(
@@ -80,7 +98,16 @@ async function executeS3(d: RequestDispatch): Promise<StepResult> {
       method,
       path: reqPath,
       ...(s3Spec?.scope
-        ? { before_dispatch: d.before_dispatch, signal: d.signal, timeout_ms: d.timeout_ms }
+        ? {
+            before_dispatch: async (credential, request) =>
+              d.before_dispatch(
+                credential,
+                request,
+                await admitOperation(d, operation(), credential),
+              ),
+            signal: d.signal,
+            timeout_ms: d.timeout_ms,
+          }
         : {}),
     };
     const resolvedStepBody = d.parts.body;
@@ -145,16 +172,20 @@ async function executeS3(d: RequestDispatch): Promise<StepResult> {
         );
     }
     if (d.state.holdThisStep) {
-      return heldStepResult({
-        start: d.start,
-        clock: d.clock,
-        method,
-        url: reqPath,
-        headers: d.parts.step_headers,
-        body: params.body ?? null,
-      });
+      return await heldOperationResult(
+        d,
+        operation(),
+        {
+          method,
+          url: reqPath,
+          headers: d.parts.step_headers,
+          body: params.body ?? null,
+        },
+        { driver: "s3", method, connector: connectorMeta },
+      );
     }
-    if (!params.before_dispatch) await d.before_dispatch();
+    if (!params.before_dispatch)
+      await d.before_dispatch(undefined, undefined, await admitOperation(d, operation()));
     const res = await withEgressAudit(
       {
         ...egressScope(d),

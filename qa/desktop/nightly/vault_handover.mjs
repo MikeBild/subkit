@@ -14,3 +14,10 @@ export async function finishHandover(page, timeout = 60000) {
   await done.waitFor({ state: 'detached', timeout });
   return { finished: true };
 }
+
+export async function sayYes(page, timeout = 60000) {
+  const yes = page.locator('[data-testid$="-approval-approve"]').first();
+  await yes.click({ timeout });
+  await yes.waitFor({ state: 'detached', timeout });
+  return { answered: true };
+}

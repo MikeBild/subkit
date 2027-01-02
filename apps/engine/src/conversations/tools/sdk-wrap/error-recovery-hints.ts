@@ -11,6 +11,10 @@ import {
 export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
   connector_timeout:
     "the connector did not answer in time, so the outcome is unknown. Retry a read once; never repeat a write before checking whether it took effect. If it times out again, tell the user the connector is slow or unavailable and offer report_problem.",
+  tool_not_offered:
+    "the tool was not part of this step, so nothing ran. Load it with search_available_tools when that tool is offered, then call it; otherwise tell the person that this action was not carried out. Never report it as done.",
+  tool_input_rejected:
+    "the arguments did not match the tool's schema, so nothing ran. Correct them against the schema and call the tool once more; ask the person for a value that is theirs to decide. Never report the action as done.",
   invalid_local_command:
     "the local command could not be read. Ask the user for the exact command and its arguments, then retry start_connector_from_description with that command. Never guess a command.",
   local_command_confirmation_not_writable:

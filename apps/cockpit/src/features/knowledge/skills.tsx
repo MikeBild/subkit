@@ -219,7 +219,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
   const menu = usePageMenu({
     pkg: "skill",
     categories: "skill",
-    category: categoryOfFilter(model.state.filter),
+    category: categoryOfFilter(model.result.filter),
   });
   const entry = (x: SkillView): CollectionEntry => ({
     title: x.name,

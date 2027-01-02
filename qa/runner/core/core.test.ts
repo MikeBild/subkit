@@ -314,25 +314,30 @@ describe("publication", () => {
     );
   });
   test("issue bodies are public-safe and complete", async () => {
-    const body = issueBody(finding, await markerOf("a-one", verdict), [
-      {
-        kind: "screenshot",
-        url: "https://github.com/user-attachments/assets/abc-123",
-        sha256: "c".repeat(64),
-      },
-      {
-        kind: "runtime_log",
-        url: "https://api.github.com/repos/MikeBild/subkit/issues/5/artifacts/7",
-        sha256: "d".repeat(64),
-      },
-    ]);
+    const body = issueBody(finding, await markerOf("a-one", verdict), {
+      failed: [],
+      kept: [],
+      withheld: [],
+      attached: [
+        {
+          kind: "screenshot",
+          url: "https://github.com/user-attachments/assets/abc-123",
+          sha256: "c".repeat(64),
+        },
+        {
+          kind: "runtime_log",
+          url: "https://api.github.com/repos/MikeBild/subkit/issues/5/artifacts/7",
+          sha256: "d".repeat(64),
+        },
+      ],
+    });
     expect(publicProblem(body)).toBeNull();
     for (const part of [
       "## Acceptance criteria",
       "1. Returns 409",
       "Returned 200",
       "bun qa/runner/cli.ts run --target main=",
-      "Runtime log: [download]",
+      "Runtime log: [open]",
       "CLI trace: not captured",
     ])
       expect(body).toContain(part);

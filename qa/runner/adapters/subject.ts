@@ -106,6 +106,7 @@ async function compileAssets(root: string, outDir: string) {
 async function buildDesktopRunner(root: string, outDir: string): Promise<void> {
   const desktop = join(root, "apps/desktop");
   try {
+    await capture(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], desktop);
     await capture(["bun", "run", "scripts/build.ts", "--production"], desktop);
     await Bun.write(
       join(outDir, "subkit-desktop-runner.cjs"),
@@ -248,11 +249,26 @@ export async function resolveReleaseSubject(
   });
 }
 
+async function withLocalImageId(root: string, subject: Subject): Promise<Subject> {
+  if (subject.kind !== "main" || !subject.engineImage) return subject;
+  if (!(await imageExists(root, subject.engineImage))) return subject;
+  const inspected = await docker(
+    root,
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    subject.engineImage,
+  );
+  return { ...subject, engineImageId: inspected.trim() };
+}
+
 export async function installSubject(
   root: string,
-  subject: Subject,
+  selected: Subject,
   subjectFile: string,
 ): Promise<Record<string, string>> {
+  const subject = await withLocalImageId(root, selected);
   if (subject.kind === "main" && subject.assetsDir) {
     for (const name of new Set([
       "engine_linux_x64",

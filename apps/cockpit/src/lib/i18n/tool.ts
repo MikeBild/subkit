@@ -84,6 +84,8 @@ export const toolEn = {
   "tool.background.downloadFile.past": "Created a download link",
   "tool.background.fetchConnectorDocs.active": "Fetching connector documentation…",
   "tool.background.fetchConnectorDocs.past": "Fetched connector documentation",
+  "tool.background.inspectMcpConnector.active": "Reading the tools of a connector…",
+  "tool.background.inspectMcpConnector.past": "Read the tools of a connector",
   "tool.background.suggestConnectorTemplates.active": "Looking for a matching template…",
   "tool.background.suggestConnectorTemplates.past": "Looked for a matching template",
   "tool.name.runWorkflow": "Ran a workflow",
@@ -177,6 +179,13 @@ export const toolEn = {
   "tool.name.pauseTask": "Paused a task",
   "tool.name.resumeTask": "Resumed a task",
   "tool.name.saveTask": "Saved a task",
+  "tool.name.saveTask.failed": "Task not saved",
+  "tool.name.rejected": "Action not run",
+  "tool.nextStep.describeTask": "Ask again with a name, a goal and how to tell that it is done.",
+  "tool.nextStep.readReason":
+    "The details of this step name the reason. Ask again once it is resolved.",
+  "tool.nextStep.askAgain":
+    "This action did not run and changed nothing. Ask again and say what you need.",
   "tool.name.scheduleTaskCheck": "Set the next check",
   "tool.background.aiConnectionStatus.active": "Checking the AI connection…",
   "tool.background.aiConnectionStatus.past": "Checked the AI connection",
@@ -401,6 +410,8 @@ export const toolDe: Record<keyof typeof toolEn, string> = {
   "tool.background.downloadFile.past": "Download-Link erstellt",
   "tool.background.fetchConnectorDocs.active": "Konnektor-Doku wird geholt…",
   "tool.background.fetchConnectorDocs.past": "Konnektor-Doku geholt",
+  "tool.background.inspectMcpConnector.active": "Tools eines Konnektors werden gelesen…",
+  "tool.background.inspectMcpConnector.past": "Tools eines Konnektors gelesen",
   "tool.background.suggestConnectorTemplates.active": "Passende Vorlage wird gesucht…",
   "tool.background.suggestConnectorTemplates.past": "Passende Vorlage gesucht",
   "tool.name.runWorkflow": "Workflow ausgeführt",
@@ -494,6 +505,14 @@ export const toolDe: Record<keyof typeof toolEn, string> = {
   "tool.name.pauseTask": "Aufgabe pausiert",
   "tool.name.resumeTask": "Aufgabe fortgesetzt",
   "tool.name.saveTask": "Aufgabe gespeichert",
+  "tool.name.saveTask.failed": "Aufgabe nicht gespeichert",
+  "tool.name.rejected": "Aktion nicht ausgeführt",
+  "tool.nextStep.describeTask":
+    "Frag noch einmal und nenne einen Namen, ein Ziel und woran man erkennt, dass sie erledigt ist.",
+  "tool.nextStep.readReason":
+    "Die Details dieses Schritts nennen den Grund. Versuch es erneut, sobald er behoben ist.",
+  "tool.nextStep.askAgain":
+    "Diese Aktion lief nicht und hat nichts geändert. Frag noch einmal und sag, was du brauchst.",
   "tool.name.scheduleTaskCheck": "Nächste Prüfung festgelegt",
   "tool.background.aiConnectionStatus.active": "KI-Verbindung wird geprüft…",
   "tool.background.aiConnectionStatus.past": "KI-Verbindung geprüft",

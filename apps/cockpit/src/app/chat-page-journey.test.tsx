@@ -384,6 +384,33 @@ isolated("Chat drafts › a new chat left before its id arrives owns its draft",
   expect(chat.draft()).toBe("Belongs to the second new chat");
 });
 
+for (const started of [false, true]) {
+  isolated(
+    `Chat › an answer that finishes after the person left ${started ? "a started" : "a new"} chat keeps their page`,
+    async () => {
+      const chat = await mountDrafts("/chat/new");
+      await chat.type("Start");
+      await chat.send();
+      const turn = chat.sent[0]?.stream();
+      if (!turn) throw new Error("the first message was never sent");
+      const begin = async () => {
+        turn.push("conversation_started", { conversation: chatRecord(CREATED) });
+        await chat.app.settle(60);
+      };
+      if (started) await begin();
+      await chat.app.click("nav-settings");
+      const left = chat.app.dom.window.location.pathname;
+      expect(left).toContain("/settings");
+      if (!started) await begin();
+      chat.list(CREATED);
+      finishTurn(turn, CREATED);
+      await chat.app.settle(60);
+      expect(chat.app.dom.window.location.pathname).toBe(left);
+      expect(chat.app.find("chat-composer-input")).toBeNull();
+    },
+  );
+}
+
 isolated("Chat drafts › a failed send returns to the conversation it came from", async () => {
   const chat = await mountDrafts(`/chat/${FIRST}`);
   await chat.type("Failed text");
