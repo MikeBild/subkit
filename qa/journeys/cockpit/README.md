@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 338 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 342 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -48,14 +48,14 @@
 | [chat-member-decline-or-allow-one-held-note](chat-member-decline-or-allow-one-held-note.md) | Einmalig über einen Schreibvorgang im Chat entscheiden | automated |
 | [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Permanently delete the selected chat and keep the similarly named chat | automated |
 | [chat-member-find-own-thread-among-identical-peer-titles](chat-member-find-own-thread-among-identical-peer-titles.md) | Find your own chat among conversations with the identical title | automated |
-| [chat-member-finds-task-run-only-via-task](chat-member-finds-task-run-only-via-task.md) | Die Laufunterhaltung zur Aufgabe öffnen und aus dem normalen Chatverlauf heraushalten | spec only |
+| [chat-member-finds-task-run-only-via-task](chat-member-finds-task-run-only-via-task.md) | Open the task's run conversation and keep it out of the normal chat history | automated |
 | [chat-member-keeps-oversized-existing-file-out-of-conversation](chat-member-keeps-oversized-existing-file-out-of-conversation.md) | Eine bereits gespeicherte Datei über dem Chatlimit vom Gespräch fernhalten | spec only |
 | [chat-member-recurring-shift-update-uses-saved-rule](chat-member-recurring-shift-update-uses-saved-rule.md) | Freigegebenes Schichtupdate regelmäßig ohne erneute Frage schreiben | spec only |
-| [chat-member-renew-personal-rule-and-verify-expiry](chat-member-renew-personal-rule-and-verify-expiry.md) | Eigene Regel in Cockpit verlängern | spec only |
+| [chat-member-renew-personal-rule-and-verify-expiry](chat-member-renew-personal-rule-and-verify-expiry.md) | Renew a personal rule in the Cockpit | automated |
 | [chat-member-save-reopen-and-revoke-personal-note-rule](chat-member-save-reopen-and-revoke-personal-note-rule.md) | Persönliche Chat-Regel speichern, erneut öffnen und widerrufen | automated |
 | [cli-align-installed-version-to-older-engine](cli-align-installed-version-to-older-engine.md) | Installierte CLI gezielt an eine ältere Engine-Version angleichen | automated |
-| [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren | spec only |
-| [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | spec only |
+| [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Keep the destination on a Clipper update and configure new installations deliberately | automated |
+| [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | automated |
 | [cli-restore-retained-release-after-update](cli-restore-retained-release-after-update.md) | Vorige CLI-Version nach einem Update wiederherstellen | automated |
 | [cli-stale-branding-logo-revision-preserves-local-copy](cli-stale-branding-logo-revision-preserves-local-copy.md) | Keep the exported logo when an obsolete revision is refused | spec only |
 | [cli-start-saved-slug-beyond-first-workflow-page](cli-start-saved-slug-beyond-first-workflow-page.md) | Start an approved workflow by slug beyond the first catalog page | spec only |

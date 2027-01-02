@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Eigene Regel in Cockpit verlängern  
-**Who:** Workspace-Mitglied im Browser  
-**Given:** Signierte Engine und Cockpit, lokaler OIDC-Testanbieter, deterministisches Modell und synthetische Schichtnotizen.  
-**When:** In Settings › Rules Renew verwenden und Ablauf nach Reload sowie Audit unabhängig lesen.  
-**Read back through:** Cockpit, HTTP und lokaler Empfänger  
-**Status:** spec only, waiting for a harness
+**Goal:** Renew a personal rule in the Cockpit  
+**Who:** Workspace member in the browser  
+**Given:** Signed Engine and Cockpit, local OIDC test provider, deterministic model and synthetic shift notes.  
+**When:** Use Renew in Settings › Rules, then read the expiry after a reload and through the audit independently.  
+**Read back through:** Cockpit, HTTP and local receiver  
+**Status:** automated · suite `launcher-qa14525-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Die manuelle Verlängerung setzt die Laufzeit derselben Regel auf 90 Tage ab jetzt.
+1. The manual renewal sets the lifetime of the same rule to 90 days from now.
 
-Harness: [`qa/exploratory/chat-consent/shift-updates.mjs`](../../../qa/exploratory/chat-consent/shift-updates.mjs)
+Harness: [`qa/cockpit/qa14525/journey.mjs`](../../../qa/cockpit/qa14525/journey.mjs)

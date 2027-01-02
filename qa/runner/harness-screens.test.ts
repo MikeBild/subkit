@@ -7,6 +7,7 @@ const ROOT = resolve(import.meta.dir, "../..");
 // The harnesses behind the suites that lost their verdict to changed screens (#1799).
 const HARNESSES = [
   "qa/airtable/journey.mjs",
+  "qa/cockpit/qa14525/journey.mjs",
   "qa/exploratory/branding/journey.mjs",
   "qa/exploratory/chat-consent/journey.mjs",
   "qa/exploratory/connectors/cases.mjs",

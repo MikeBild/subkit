@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren  
-**Who:** CLI-Anwender  
-**Given:** Signierte CLI und Clipper-ZIP im isolierten Linux-Profil. Chromium blockierte die Erweiterung per Richtlinie; Anmeldung, Browser-Aufnahme und Inbox-Übergabe blieben blockiert.  
-**When:** Clipper per CLI installieren, CLI-Profil wechseln, bestehende Installation aktualisieren und neue bzw. explizit adressierte Installation prüfen.  
-**Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
-**Status:** spec only, waiting for a harness
+**Goal:** Keep the destination on a Clipper update and configure new installations deliberately  
+**Who:** CLI user  
+**Given:** Signed CLI and Clipper ZIP in an isolated Linux profile. Chromium blocked the extension by policy; sign-in, browser capture and inbox handoff remained blocked.  
+**When:** Install the Clipper via the CLI, switch the CLI profile, update the existing installation and check a new and an explicitly addressed installation.  
+**Read back through:** Cockpit and independent HTTP readback  
+**Status:** automated · suite `launcher-qa14525-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Bestehende Installation behält die Adresse. Neue Installation nutzt das aktive Profil oder explizite Ziel, ohne andere Installationen zu ändern.
+1. The existing installation keeps its address. A new installation uses the active profile or the explicit destination, without changing other installations.
 
-Harness: [`qa/clipper-managed/journey.mjs`](../../../qa/clipper-managed/journey.mjs)
+Harness: [`qa/cockpit/qa14525/journey.mjs`](../../../qa/cockpit/qa14525/journey.mjs)

@@ -7594,6 +7594,32 @@
         "intake-body-edit-rejects-empty-replacement-without-changing-original"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14525-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14525/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-member-finds-task-run-only-via-task",
+        "chat-member-renew-personal-rule-and-verify-expiry",
+        "cli-clipper-install-update-preserves-and-selects-profile-destination",
+        "cli-refuse-restore-of-current-file-version"
+      ]
     }
   },
   "journeys": [
@@ -12662,20 +12688,21 @@
       "id": "chat-member-finds-task-run-only-via-task",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Die Laufunterhaltung zur Aufgabe öffnen und aus dem normalen Chatverlauf heraushalten",
+      "goal": "Open the task's run conversation and keep it out of the normal chat history",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Die Laufunterhaltung zur Aufgabe öffnen und aus dem normalen Chatverlauf heraushalten",
+      "action": "Open the task's run conversation and keep it out of the normal chat history.",
       "expected": "The owner's normal Cockpit chat list includes the ordinary control conversation and excludes the task run conversation. The Runs tab still opens that exact task run conversation.",
-      "readback": "{\"normal_titles\":[\"Ordinary handoff · control\"],\"task_chat_title\":\"Stock tally task control\",\"task_chat_id\":\"61ec1d30-accc-4f76-9edf-19d28193d781\",\"list_has_task_chat\":false,\"opened_path\":\"/cockpit/chat/61ec1d30-accc-4f76-9edf-19d28193d781\"}",
+      "readback": "Live run on main (launcher-qa14525-cockpit): the member's second key read the run's own conversation on the task. A freshly loaded chat list showed only the ordinary conversation. Runs › Open conversation led to exactly the run's conversation, which names the task, and the chat list still showed only the ordinary conversation afterwards.",
       "channel": "Cockpit Chat and Tasks, HTTP task and conversation readback",
       "source": {
-        "path": "qa/chat-package23/r3.mjs",
-        "line": 48
+        "path": "qa/cockpit/qa14525/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The owner's normal Cockpit chat list includes the ordinary control conversation and excludes the task run conversation. The Runs tab still opens that exact task run conversation."
-      ]
+      ],
+      "suite": "launcher-qa14525-cockpit"
     },
     {
       "id": "chat-member-keeps-oversized-existing-file-out-of-conversation",
@@ -12704,21 +12731,22 @@
     {
       "id": "chat-member-renew-personal-rule-and-verify-expiry",
       "surface": "cockpit",
-      "persona": "Workspace-Mitglied im Browser",
-      "goal": "Eigene Regel in Cockpit verlängern",
-      "given": "Signierte Engine und Cockpit, lokaler OIDC-Testanbieter, deterministisches Modell und synthetische Schichtnotizen.",
-      "action": "In Settings › Rules Renew verwenden und Ablauf nach Reload sowie Audit unabhängig lesen.",
-      "expected": "Die manuelle Verlängerung setzt die Laufzeit derselben Regel auf 90 Tage ab jetzt.",
-      "readback": "HTTP 200. Dieselbe Regel blieb aktiv, das spätere Ablaufdatum blieb nach Reload erhalten, und Audit ordnete die Verlängerung dem Mitglied zu.",
-      "channel": "Cockpit, HTTP und lokaler Empfänger",
+      "persona": "Workspace member in the browser",
+      "goal": "Renew a personal rule in the Cockpit",
+      "given": "Signed Engine and Cockpit, local OIDC test provider, deterministic model and synthetic shift notes.",
+      "action": "Use Renew in Settings › Rules, then read the expiry after a reload and through the audit independently.",
+      "expected": "The manual renewal sets the lifetime of the same rule to 90 days from now.",
+      "readback": "Live run on main (launcher-qa14525-cockpit): the renewal answered 200. The member's second key read the same single rule, still active, with an expiry exactly 90 days after the click and otherwise unchanged. Settings › Rules showed that expiry after a reload, the audit trail holds one renewal by the member, and the notes service received nothing more.",
+      "channel": "Cockpit, HTTP and local receiver",
       "source": {
-        "path": "qa/exploratory/chat-consent/shift-updates.mjs",
+        "path": "qa/cockpit/qa14525/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die manuelle Verlängerung setzt die Laufzeit derselben Regel auf 90 Tage ab jetzt."
-      ]
+        "The manual renewal sets the lifetime of the same rule to 90 days from now."
+      ],
+      "suite": "launcher-qa14525-cockpit"
     },
     {
       "id": "chat-member-save-reopen-and-revoke-personal-note-rule",
@@ -12763,21 +12791,22 @@
     {
       "id": "cli-clipper-install-update-preserves-and-selects-profile-destination",
       "surface": "cockpit",
-      "persona": "CLI-Anwender",
-      "goal": "Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren",
-      "given": "Signierte CLI und Clipper-ZIP im isolierten Linux-Profil. Chromium blockierte die Erweiterung per Richtlinie; Anmeldung, Browser-Aufnahme und Inbox-Übergabe blieben blockiert.",
-      "action": "Clipper per CLI installieren, CLI-Profil wechseln, bestehende Installation aktualisieren und neue bzw. explizit adressierte Installation prüfen.",
-      "expected": "Bestehende Installation behält die Adresse. Neue Installation nutzt das aktive Profil oder explizite Ziel, ohne andere Installationen zu ändern.",
-      "readback": "Update behielt 127.0.0.1. Neue Installation nutzte localhost aus dem zweiten Profil. Explizites Ziel nutzte 127.0.0.1 im dritten Verzeichnis. Je 19 unveränderliche Dateien entsprachen dem signierten ZIP. Aktives Profil und frühere Installationen blieben unverändert.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "CLI user",
+      "goal": "Keep the destination on a Clipper update and configure new installations deliberately",
+      "given": "Signed CLI and Clipper ZIP in an isolated Linux profile. Chromium blocked the extension by policy; sign-in, browser capture and inbox handoff remained blocked.",
+      "action": "Install the Clipper via the CLI, switch the CLI profile, update the existing installation and check a new and an explicitly addressed installation.",
+      "expected": "The existing installation keeps its address. A new installation uses the active profile or the explicit destination, without changing other installations.",
+      "readback": "Live run on main (launcher-qa14525-cockpit): the update replaced a stale file and kept 127.0.0.1 although the active profile named localhost. A new folder took localhost from the active profile, and an explicit address won over it. All 19 files of each installation matched the released archive, the other installations and the active profile stayed as they were, and every configured address opened the Cockpit sign-in.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
-        "path": "qa/clipper-managed/journey.mjs",
+        "path": "qa/cockpit/qa14525/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Bestehende Installation behält die Adresse. Neue Installation nutzt das aktive Profil oder explizite Ziel, ohne andere Installationen zu ändern."
-      ]
+        "The existing installation keeps its address. A new installation uses the active profile or the explicit destination, without changing other installations."
+      ],
+      "suite": "launcher-qa14525-cockpit"
     },
     {
       "id": "cli-refuse-restore-of-current-file-version",
@@ -12787,16 +12816,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Restore the current version by CLI, read history and bytes as a separate member, then restore an earlier version as the positive control.",
       "expected": "The current file version returns HTTP 409 current_version without changing history; restoring an earlier version succeeds and appends a version with its original bytes.",
-      "readback": "The current version returned HTTP 409 and current_version. The other identity read unchanged versions and bytes. The earlier version returned 200, became version 3 on the same file and restored the original bytes.",
+      "readback": "Live run on main (launcher-qa14525-cockpit): restoring the current version 2 answered 409 current_version, and another member still read versions 2 and 1 and the same bytes. Restoring version 1 succeeded; the other member then read version 3 as current on the same file, downloaded the original bytes, and the Cockpit listed versions 3, 2 and 1.",
       "channel": "Signed Linux CLI, independent HTTP member readback and Cockpit version history",
       "source": {
-        "path": "qa/cli/restore-current/journey.mjs",
-        "line": 124
+        "path": "qa/cockpit/qa14525/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The current file version returns HTTP 409 current_version without changing history; restoring an earlier version succeeds and appends a version with its original bytes."
-      ]
+      ],
+      "suite": "launcher-qa14525-cockpit"
     },
     {
       "id": "cli-restore-retained-release-after-update",

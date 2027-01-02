@@ -14,6 +14,7 @@ const suites = [
   "qa14516",
   "qa14516-web-watcher",
   "qa14517",
+  "qa14525",
 ];
 // The fixture's python3 stops every launcher at the release lookup, the step after the readiness checks.
 const PAST_READINESS = 91;
@@ -100,6 +101,7 @@ beforeAll(async () => {
   for (const path of [
     ...suites.map((suite) => `qa/cockpit/${suite}`),
     "qa/mcp/qa14473",
+    "qa/desktop/oidc-server-fixture",
     "qa/lib",
     "qa/release.py",
     "qa/release-pin.sh",
