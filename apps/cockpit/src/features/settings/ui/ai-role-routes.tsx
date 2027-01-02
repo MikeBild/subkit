@@ -205,7 +205,7 @@ export function AiRoleRoutes({
 
   return (
     <section
-      className="grid gap-4"
+      className="grid grid-cols-1 gap-4"
       aria-labelledby="ai-roles-title"
       data-testid="settings-ai-role-routes"
     >
@@ -217,7 +217,7 @@ export function AiRoleRoutes({
         <p className="text-sm text-muted-foreground">{aiRoleCopy[locale].setupFirst}</p>
       ) : (
         <>
-          <div className="grid gap-1 text-sm font-medium">
+          <div className="grid grid-cols-1 gap-1 text-sm font-medium">
             <span id="ai-role-label">{aiRoleCopy[locale].task}</span>
             <Select
               value={role}
@@ -256,7 +256,7 @@ export function AiRoleRoutes({
             </span>
           </div>
           {role === "pilot" && pilot ? <PilotNotice status={pilot.status} locale={locale} /> : null}
-          <div className="grid gap-2 rounded-xl border p-3">
+          <div className="grid grid-cols-1 gap-2 rounded-xl border p-3">
             {targets.length === 0 ? (
               <p className="text-sm text-muted-foreground">{aiRoleCopy[locale].noModel}</p>
             ) : (
@@ -284,7 +284,7 @@ export function AiRoleRoutes({
             )}
           </div>
           {canWrite && targets.length < maxTargets ? (
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <Select
                 value={connectionId}
                 onValueChange={resetSelection}

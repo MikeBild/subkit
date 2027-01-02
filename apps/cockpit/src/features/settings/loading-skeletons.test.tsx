@@ -14,7 +14,9 @@ const count = (html: string, needle: string) => html.split(needle).length - 1;
 describe("settings loading keeps the loaded layout", () => {
   test("a guided area draws one question card per question with bordered setting rows", () => {
     const html = render(<AreaListSkeleton area="access" />);
-    expect(count(html, "grid gap-3 rounded-xl border bg-background p-4 sm:p-5")).toBe(4);
+    expect(count(html, "grid grid-cols-1 gap-3 rounded-xl border bg-background p-4 sm:p-5")).toBe(
+      4,
+    );
     expect(html).toContain("@container/settings-panel overflow-hidden rounded-lg border");
     expect(count(html, 'data-slot="settings-row-skeleton"')).toBe(7);
     expect(html).not.toContain("settings-rows-skeleton");
