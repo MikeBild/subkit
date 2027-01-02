@@ -30,10 +30,10 @@ afterAll(async () => {
   await rls?.cleanup();
 }, 30_000);
 
-describe("services under forced row security for a plain owner", () => {
+describe("services under row security for a runtime login", () => {
   test("the vault service stores, resolves and reveals only inside its tenant", async () => {
-    const owner = rls.owner.db;
-    const created = await createVaultItem(owner, {
+    const db = rls.runtime.db;
+    const created = await createVaultItem(db, {
       tenant_id: tenantA,
       actor: null,
       viewer: ADMIN_VIEWER,
@@ -46,7 +46,7 @@ describe("services under forced row security for a plain owner", () => {
     });
     const handle = { scope: "workspace" as const, name: "service-token", field: null };
     expect(
-      await resolveVaultHandle(owner, {
+      await resolveVaultHandle(db, {
         tenant_id: tenantA,
         environment: "dev",
         user_id: null,
@@ -54,7 +54,7 @@ describe("services under forced row security for a plain owner", () => {
       }),
     ).toMatchObject({ ok: true, secret: { value: "fixture-row-security-token" } });
     expect(
-      await resolveVaultHandle(owner, {
+      await resolveVaultHandle(db, {
         tenant_id: tenantB,
         environment: "dev",
         user_id: null,
@@ -62,7 +62,7 @@ describe("services under forced row security for a plain owner", () => {
       }),
     ).toMatchObject({ ok: false, code: "key_not_found" });
     expect(
-      await revealVaultItem(owner, {
+      await revealVaultItem(db, {
         tenant_id: tenantA,
         id: created.id,
         actor: null,
@@ -70,22 +70,22 @@ describe("services under forced row security for a plain owner", () => {
       }),
     ).toMatchObject({ values: { token: "fixture-row-security-token" } });
     await expect(
-      revealVaultItem(owner, {
+      revealVaultItem(db, {
         tenant_id: tenantB,
         id: created.id,
         actor: null,
         viewer: ADMIN_VIEWER,
       }),
     ).rejects.toMatchObject({ code: "not_found" });
-    expect(await listVaultItems(owner, tenantB, ADMIN_VIEWER)).toEqual([]);
-    expect((await listVaultItems(owner, tenantA, ADMIN_VIEWER)).map((i) => i.name)).toEqual([
+    expect(await listVaultItems(db, tenantB, ADMIN_VIEWER)).toEqual([]);
+    expect((await listVaultItems(db, tenantA, ADMIN_VIEWER)).map((i) => i.name)).toEqual([
       "service-token",
     ]);
   });
 
   test("connector credentials are written and read through the tenant scope", async () => {
-    const owner = rls.owner.db;
-    const connector = await seedConnector(owner, { tenant_id: tenantA, auth_type: "bearer" });
+    const db = rls.runtime.db;
+    const connector = await seedConnector(db, { tenant_id: tenantA, auth_type: "bearer" });
     await upsertCredential(
       {
         tenant_id: tenantA,
@@ -95,10 +95,10 @@ describe("services under forced row security for a plain owner", () => {
         value: { mode: "bearer", token: "fixture-connector-token" },
         actor_id: null,
       },
-      owner,
+      db,
     );
-    const own = await getCredentialForConnector(tenantA, connector.id, "dev", owner);
+    const own = await getCredentialForConnector(tenantA, connector.id, "dev", db);
     expect(own?.value).toMatchObject({ mode: "bearer", token: "fixture-connector-token" });
-    expect(await getCredentialForConnector(tenantB, connector.id, "dev", owner)).toBeNull();
+    expect(await getCredentialForConnector(tenantB, connector.id, "dev", db)).toBeNull();
   });
 });

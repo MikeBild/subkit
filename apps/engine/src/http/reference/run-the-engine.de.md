@@ -92,20 +92,21 @@ Teste die Wiederherstellung in einer separaten Installation, bevor du dich auf e
 
 ### Arbeitsbereiche in der Datenbank trennen
 
-Die Engine nutzt Row Level Security von PostgreSQL als zusätzliche Wand zwischen Arbeitsbereichen. Bei Tabellen mit besonders schutzwürdigen Daten liefert dann die Datenbank selbst nur Zeilen des Arbeitsbereichs, der gerade arbeitet. Das betrifft gespeicherte Geheimnisse, Freigaben von Tools, eingehende Webhooks, Abonnements, Chat-Arbeitsbereiche, Push-Abonnements, den Laufzustand von Workflows und die Einstellungen der Anmelde-Anbieter.
+Die Engine nutzt Row Level Security von PostgreSQL als zusätzliche Wand zwischen Arbeitsbereichen. Jede Abfrage der Engine filtert nach Arbeitsbereich. Bei Tabellen mit besonders schutzwürdigen Daten kann die Datenbank zusätzlich selbst nur Zeilen des Arbeitsbereichs liefern, der gerade arbeitet. Das betrifft gespeicherte Geheimnisse, Freigaben von Tools, eingehende Webhooks, Abonnements, Chat-Arbeitsbereiche, Push-Abonnements, den Laufzustand von Workflows und die Einstellungen der Anmelde-Anbieter.
 
-Du musst dafür nichts einrichten. Die Migrationen der Engine schalten Row Level Security ein und erzwingen sie. Damit gilt sie auch für den Login, dem die Tabellen gehören. Eine zusätzliche Datenbankrolle ist nicht nötig:
+Du musst dafür nichts einrichten. Die Migrationen der Engine schalten Row Level Security ein. Für wen sie gilt, hängt vom Datenbank-Login der Engine ab:
 
 - Jeder Zugriff auf diese Tabellen läuft entweder für einen Arbeitsbereich oder, bei Sweeps und Wartung, in einem ausdrücklichen System-Scope. Beides gilt jeweils für eine Transaktion.
-- Code, der keinen Scope wählt, liest keine Zeilen und kann nicht schreiben. Ein vergessener Filter scheitert also sicher, statt Daten eines anderen Arbeitsbereichs zu zeigen.
-- Das funktioniert mit jeder PostgreSQL-Datenbank, auch mit verwalteten Datenbanken, in denen du keine Rollen anlegen darfst.
+- Ein Login mit Superuser-Rechten, etwa der mitgelieferte, wechselt in eine eingeschränkte Rolle, solange er für einen Arbeitsbereich arbeitet. Die Datenbank liefert dann nur Zeilen dieses Arbeitsbereichs.
+- Einen Login, dem die Tabellen gehören und der kein Superuser ist, schränkt Row Level Security nicht ein. Das ist bei verwalteten Datenbanken üblich. Dort trennen allein die Filter der Engine die Arbeitsbereiche.
+- Row Level Security wird für den Eigentümer nicht erzwungen. Ein einfaches `pg_dump` des Eigentümers und die Backups verwalteter Datenbanken enthalten deshalb alle Zeilen.
 
 Gut zu wissen:
 
-- Superuser und Logins mit `BYPASSRLS` ignorieren Row Level Security, auch wenn sie erzwungen ist. Das mitgelieferte PostgreSQL der `docker-compose.yml` meldet sich als solcher Superuser an. Für diese Logins legt die Engine die Rolle `subkit_tenant` beim Start selbst an und wechselt in sie, solange sie für einen Arbeitsbereich arbeitet. `subkit_tenant` kann sich nicht anmelden.
+- Superuser und Logins mit `BYPASSRLS` ignorieren Row Level Security. Das mitgelieferte PostgreSQL der `docker-compose.yml` meldet sich als solcher Superuser an. Für diese Logins legt die Engine die Rolle `subkit_tenant` beim Start selbst an und wechselt in sie, solange sie für einen Arbeitsbereich arbeitet. `subkit_tenant` kann sich nicht anmelden.
 - Ein Login mit `BYPASSRLS`, der kein Superuser ist, kann diese Rolle nicht anlegen. Das Log meldet dann „role subkit_tenant is not usable“ und nennt die Befehle. Nimm dem Login der Engine besser `BYPASSRLS` weg.
 - Meldet das Log, dass die Rolle `subkit_tenant` Superuser ist oder `BYPASSRLS` hat, schränkt Row Level Security sie nicht ein. Behebe das mit `ALTER ROLE subkit_tenant NOSUPERUSER NOBYPASSRLS;`.
-- Meldet das Log, dass Row Level Security nicht erzwungen ist, starte die Engine noch einmal. Die Migrationen der Engine legen die Policies erneut an und brauchen dafür keine Rolle.
+- Meldet das Log, dass Row Level Security nicht eingeschaltet ist, starte die Engine noch einmal. Die Migrationen der Engine legen die Policies erneut an und brauchen dafür keine Rolle.
 
 ### Browser-Crawling für die Connector-Discovery
 
@@ -158,11 +159,10 @@ Dump, Objektarchiv und `.env` enthalten sensible Daten.
    Bewahre dieses Image in einer erreichbaren Registry oder mit `docker image save` auf, zusammen
    mit `docker-compose.yml` und einer gegebenenfalls vorhandenen `.env`. Verlass dich für die Wiederherstellung nicht auf einen veränderlichen Tag.
 2. Stoppe schreibende Dienste mit `docker compose stop engine`. Sichere PostgreSQL mit
-   `docker compose exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_dump --enable-row-security -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
+   `docker compose exec -T postgres pg_dump -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
    Prüfe den Exit-Status, bevor du weitermachst. Lass die Engine gestoppt, bis beide Datenspeicher gesichert sind.
-   Bei einer eigenen PostgreSQL-Datenbank sicherst du genauso: Ein Login, der kein Superuser ist, bricht sonst
-   mit „query would be affected by row-level security policy“ ab. Übergib deshalb `--enable-row-security` und den
-   System-Scope über `PGOPTIONS`. Mit so einem Login gilt dasselbe `PGOPTIONS` auch für `pg_restore`.
+   Bei einer eigenen PostgreSQL-Datenbank sicherst du mit dem Login, dem die Tabellen gehören, oder mit einem Superuser. Jeder andere Login bricht
+   mit „query would be affected by row-level security policy“ ab.
    Wenn Compose den Schlüssel erzeugt hat, kopiere ihn aus der gestoppten Engine in das verschlüsselte Backup: `docker compose cp engine:/var/lib/subkit/keys/master.key /path/to/backup/master.key`. Bei einem selbst gesetzten Schlüssel sichere dessen Original.
 3. Stoppe den Objektspeicher mit `docker compose stop object-store`. Ermittle sein genaues Volume
    mit `docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -aq object-store)"`.
@@ -201,7 +201,7 @@ docker compose -p subkit-recovery run --rm --no-deps -T --entrypoint sh secrets-
    Stelle nur in dieses neue Volume wieder her:
    `docker run --rm -i --network none -v <new-object-volume>:/data --entrypoint tar oven/bun:@@BUN_VERSION@@-debian -C /data -xf - < /path/to/backup/objects.tar`.
 2. Starte die neue Datenbank mit `docker compose -p subkit-recovery up -d --wait postgres`.
-   Stelle die Datenbank mit `docker compose -p subkit-recovery exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges -U subkit -d subkit < /path/to/backup/postgres.dump` wieder her.
+   Stelle die Datenbank mit `docker compose -p subkit-recovery exec -T postgres pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges -U subkit -d subkit < /path/to/backup/postgres.dump` wieder her.
    Eine Datenbankrolle musst du vorher nicht anlegen. Die Policies für Row Level Security gehören zum Dump und nennen keine Rolle, gespeicherte Geheimnisse bleiben also lesbar. Braucht die Engine die Rolle `subkit_tenant`, legt sie sie beim Start selbst an.
    Dieser Befehl ersetzt Datenbankinhalte. Verwende ihn nur gegen das neue Wiederherstellungsprojekt.
 3. Starte die wiederhergestellten Dienste mit `docker compose -p subkit-recovery up -d --wait`.
