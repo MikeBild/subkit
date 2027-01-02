@@ -2,8 +2,11 @@ import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
 import type { ToolPart } from "@/components/ai-elements/tool";
 import { noteResultOf } from "@/features/notes";
 import {
+  type FailedCall,
+  failedCall,
   isWorkflowRunTool,
   liveRunExecutionId,
+  SAVE_TASK_TOOL,
   workflowResultLink,
   workflowRunKind,
 } from "@/lib/tool-presentation";
@@ -203,6 +206,18 @@ export function declinedRetryKey(
   tool: ToolPart,
 ): "chat.declined.runPrompt" | "chat.declined.prompt" {
   return declinedFinalCard(tool) ? "chat.declined.runPrompt" : "chat.declined.prompt";
+}
+
+export function unsavedTask(
+  messages: readonly { role: string; groups: readonly TranscriptGroup[] }[],
+): FailedCall | null {
+  let save: ToolPart | null = null;
+  for (const message of messages) {
+    if (message.role === "user") save = null;
+    for (const group of message.groups)
+      if (group.kind === "tool" && toolNameOf(group.tool) === SAVE_TASK_TOOL) save = group.tool;
+  }
+  return save && stepHasProblem(save) ? failedCall(SAVE_TASK_TOOL, save.output) : null;
 }
 
 export function declinedTail(
