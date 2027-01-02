@@ -161,6 +161,31 @@ test("bug #1799: a case that recorded its own error carries that error to the ru
   expect(row?.actual).toBe(`Stopped at finance-usage-majority-contributor: ${TIMEOUT}`);
 });
 
+test("bug #1799: a suite whose last control stopped carries that control's error", () => {
+  const error = "AssertionError [ERR_ASSERTION]: the grant covers another environment";
+  const cases = receipt("held-airtable-graph", {
+    "observations.json": {
+      release: TAG,
+      cases: [
+        { id: "held-twin-write", status: "passed_control" },
+        { id: "approved-twin-write", status: "blocked", diagnostic: error },
+      ],
+    },
+    "launcher.json": { last_stage: "journey" },
+  });
+  expectStopNamed(cases, "Stopped at approved-twin-write", error);
+});
+
+test("bug #1799: a note on a control that passed is not reported as the stop", () => {
+  const cases = receipt("held-airtable-graph", {
+    "observations.json": {
+      release: TAG,
+      cases: [{ id: "held-twin-write", status: "passed_control", reason: "the write was held" }],
+    },
+  });
+  expectStopNamed(cases, "after held-twin-write", "The journey ended without reaching this case");
+});
+
 test("bug #1799: a journey that crashed before its first observation reports the crash", () => {
   expectStopNamed(
     receipt("conversation-branch", {
