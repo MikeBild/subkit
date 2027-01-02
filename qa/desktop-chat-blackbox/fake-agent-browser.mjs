@@ -32,11 +32,12 @@ appendFileSync(state.log, JSON.stringify({ at: new Date().toISOString(), tool, a
 const done = data => answer({ success: true, data, error: null, code: null });
 if (tool === 'agent_browser_stream_disable') done({ streaming: false });
 else if (tool === 'agent_browser_open') {
-  writeFileSync(statePath, JSON.stringify({ ...state, url: String(args.url ?? state.url) }));
+  writeFileSync(statePath, JSON.stringify({ ...state, url: String(args.url ?? state.url), opened: true }));
   done({ url: String(args.url ?? state.url) });
 } else if (tool === 'agent_browser_get_url') done({ url: state.url });
 else if (tool === 'agent_browser_get_title') done({ title: state.title });
 else if (tool === 'agent_browser_snapshot') done({ snapshot: state.snapshot, origin: new URL(state.url).origin });
-else if (tool === 'agent_browser_tab_list') done({ tabs: [{ id: 't1', url: state.url, active: true }] });
+else if (tool === 'agent_browser_tab_list') done({ tabs: [
+  { tabId: 't1', targetId: 'target-1', url: state.opened ? state.url : 'about:blank', active: true }] });
 // Everything else (scripts, typing, clicking, filling) is not part of this page: it fails visibly.
 else answer({ success: false, data: null, error: 'not supported by the QA fake browser: ' + tool, code: 'unsupported' }, true);

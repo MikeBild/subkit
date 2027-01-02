@@ -106,7 +106,7 @@ Die Profile liegen in `~/.subkit/config.json`.
 
 | Befehl | Was er tut |
 | --- | --- |
-| `subkit login --engine-url <adresse> --profile <name>` | Legt ein weiteres Profil an. |
+| `subkit login --engine-url <adresse> --profile <name>` | Legt ein weiteres Profil an und macht es zum aktiven Profil. |
 | `subkit profile list` | Zeigt alle Profile. |
 | `subkit profile use <name>` | Wechselt das aktive Profil. |
 | `subkit status` | Zeigt das aktive Profil, die Betriebsbereitschaft der Engine und den Status des KI-Zugangs. |

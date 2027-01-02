@@ -9,6 +9,7 @@
 //
 // Verdicts: passed, failed (a documented promise did not hold), blocked (setup or
 // harness prerequisite missing; never a product statement).
+import { BASIS, DE, EN } from './documented.mjs';
 import { openManualSettings } from './manual-settings.mjs';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -31,24 +32,6 @@ const JOURNEY_TIMEOUT_MS = Number(env.QA_JOURNEY_TIMEOUT_SECONDS || 100) * 1000;
 const SUITE_DEADLINE = Date.now() + Number(env.QA_SUITE_BUDGET_SECONDS || 540) * 1000;
 const ONLY = (env.QA_ONLY_JOURNEYS || '').split(',').filter(Boolean);
 const marker = randomUUID().slice(0, 8);
-
-const EN = {
-  permissionDenied: 'Allow access to this engine to save the connection.',
-  connectionVerified: 'Connection checked. Categories loaded and collection permission confirmed.',
-  invalidEngine: 'Use an HTTPS address or HTTP on localhost.',
-  retryPending: 'Saving is not confirmed yet. Retry; your draft remains available.',
-  needsSettings: 'Set an engine address and API key first. After a browser restart, enter the key again.',
-  categoryMessages: ['Choose a valid category before collecting.', 'Enter a valid category.'],
-  notKnowledge: 'Not yet admitted as knowledge or a skill.',
-  menuPage: 'Save page to SubKit',
-  menuSelection: 'Save selection to SubKit',
-  tryAgain: 'Try again',
-};
-const DE = {
-  connectionVerified: 'Verbindung geprüft. Kategorien geladen und Sammelrecht bestätigt.',
-  menuPage: 'Seite in SubKit sichern',
-  save: 'Sammeln',
-};
 
 const report = {
   schema_version: 1, suite: 'nightly-web-clipper-linux', release, marker,
@@ -503,14 +486,12 @@ function profileHolds(secret) {
 }
 
 // ---------- Journeys ----------
-// Each `basis` entry is an exact sentence from the released guide; it is checked
+// documented.mjs holds the exact guide sentences behind each journey; they are checked
 // against the guide at the release commit before the journey runs.
 const journeys = [
   {
     id: 'clipper-connect-denied-host-access-then-allowed',
     goal: 'A collector saves the connection, refuses Chrome’s access prompt and sees the documented reason, then saves again, allows access and gets a checked connection.',
-    basis: ['7. Allow access when Chrome asks for it.', 'The Web Clipper checks the connection, loads your categories and confirms that the key may save items.',
-      '| "Allow access to this engine to save the connection." | Save again and allow access when Chrome asks. |'],
     requiredOps: ['clipper loads categories', 'clipper checks collection permission'],
     setupConnection: false,
     async run(j) {
@@ -545,12 +526,13 @@ const journeys = [
   },
   {
     id: 'clipper-rejects-unsupported-engine-address',
-    goal: 'A collector enters a plain-HTTP remote address and an address with a query; the settings refuse both with the documented message, ask for no browser access and keep the working connection.',
-    basis: ['| "Use an HTTPS address or HTTP on localhost." | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |'],
+    goal: 'A collector enters addresses with a query, a fragment, a user name and password, or another protocol; the settings refuse each one with the documented message, ask for no browser access and keep the working connection.',
     async run(j) {
       const before = await optionsState();
       j.notes.attempts = [];
-      for (const address of ['http://clipper-docs.example.test', engineOrigin + '/?team=qa']) {
+      const { host } = new URL(engineOrigin);
+      for (const [kind, address] of [['query', engineOrigin + '/?team=qa'], ['fragment', engineOrigin + '/#team'],
+        ['credentials', `https://qa:synthetic@${host}`], ['protocol', `ftp://${host}`]]) {
         await options.reload();
         // Changing the address empties the required key field (options.ts input
         // listener), so the collector pastes the key again, as for any new address.
@@ -560,11 +542,12 @@ const journeys = [
         await options.evaluate(() => { document.querySelector('#status').textContent = ''; });
         await options.locator('#settings-form #save-key').click();
         const prompt = native(['permission', new URL(address).origin, 'count', '--timeout', '2']);
+        const refused = prompt.promptCount > 0 ? native(['permission', new URL(address).origin, 'deny', '--timeout', '8']) : null;
         await options.waitForFunction(() => document.querySelector('#status').textContent.trim(), null, { timeout: 8000 }).catch(() => {});
         const after = await optionsState();
-        j.notes.attempts.push({ kind: address.startsWith('http:') ? 'plain-http-remote' : 'https-with-query',
-          status: after.status, promptCount: prompt.promptCount ?? null, promptHelper: prompt.status });
-        await shot(options, address.startsWith('http:') ? 'plain-http-refused' : 'query-refused');
+        j.notes.attempts.push({ kind,
+          status: after.status, promptCount: prompt.promptCount ?? null, promptHelper: prompt.status, promptRefused: refused?.status ?? null });
+        await shot(options, kind + '-refused');
         soft(after.status === EN.invalidEngine, 'Unsupported address did not show the documented message', { address, status: after.status });
         soft(prompt.status === 'counted' && prompt.promptCount === 0, 'An unsupported address triggered a browser access prompt', prompt);
         soft(after.savedEngine === before.savedEngine && after.sessionKey, 'The saved connection changed after a refused address', after);
@@ -575,9 +558,6 @@ const journeys = [
   {
     id: 'clipper-shortcut-collects-clean-article-with-source-facts',
     goal: 'With no selection, Alt+Shift+K captures the article as Markdown without navigation and recommendations, with absolute links, author and publish date, and Collect stores exactly that in the default inbox category.',
-    basis: ['- **A page:** the main article text as Markdown, links as absolute addresses, without navigation and recommendations.',
-      'It also keeps the source address, author and publish date when the page provides them.',
-      'On success, the popup says for example "Collected: research. Not yet admitted as knowledge or a skill." **Review in chat** starts the review right away.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const fixture = article('article', { title: `Clipper article ${marker}`, paragraphs: [
@@ -615,8 +595,6 @@ const journeys = [
   {
     id: 'clipper-context-menu-saves-only-the-selection',
     goal: 'A collector selects one paragraph, right-clicks and chooses “Save selection to SubKit”; only the selected text, with its link as an absolute address, is collected.',
-    basis: ['It is quicker to right-click and select **Save page to SubKit** or **Save selection to SubKit**, or to press **Alt+Shift+K**. Change the shortcut at `chrome://extensions/shortcuts`.',
-      '- **A selection:** only the selected text. From the toolbar or the shortcut, the Web Clipper uses your selection if there is one, otherwise the whole article.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const fixture = article('selection', { title: `Clipper selection ${marker}`, paragraphs: [
@@ -643,8 +621,6 @@ const journeys = [
   {
     id: 'clipper-new-category-validated-then-reused',
     goal: 'A collector types an invalid new category name and gets the documented validation message with nothing saved, then saves under a valid new name and picks that category again for the next page.',
-    basis: ['4. Pick a **Category**, or select **New category**. Names use lowercase letters, digits and hyphens, up to 40 characters.',
-      '| "Choose a valid category before collecting." or "Enter a valid category." | Use lowercase letters, digits and hyphens, at most 40 characters. |'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const category = 'field-notes-' + marker;
@@ -691,8 +667,6 @@ const journeys = [
   {
     id: 'clipper-edited-clip-keeps-original-capture',
     goal: 'A collector edits title and Markdown under “Details and edit content” and collects; the item holds the edits while the engine keeps the original captured snapshot.',
-    basis: ['6. Optional: open **Details and edit content** to see author and date and to edit the Markdown.',
-      '- **Originals stay:** the engine keeps the original captured snapshot. Later edits do not overwrite it, and the item stays linked to the knowledge or skill made from it.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const fixture = article('edit', { title: `Clipper edit ${marker}`, paragraphs: ['Original captured sentence for the edit journey.'] });
@@ -723,7 +697,6 @@ const journeys = [
   {
     id: 'clipper-image-links-kept-without-upload',
     goal: 'A page with a large image is collected; the image stays a link with an absolute address and no image bytes are sent to the engine.',
-    basis: ['It also keeps the source address, author and publish date when the page provides them. Image links stay in the text; the Web Clipper uploads no image files and no screenshots.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const image = png(600, 600);
@@ -753,7 +726,6 @@ const journeys = [
   {
     id: 'clipper-redacts-credentials-before-saving',
     goal: 'A page shows an access token, a cloud key, a private key and a signed link; after collecting, none of the credential values is stored.',
-    basis: ['- **Credentials are redacted:** before saving, SubKit replaces recognizable credentials (API keys, tokens, private keys, signed-link signatures) with a marker. The values are never stored. Personal data is kept, so don\'t clip pages that show passwords or keys.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const alnum = (n, set) => Array.from({ length: n }, () => set[randomInt(set.length)]).join('');
@@ -794,7 +766,6 @@ const journeys = [
   {
     id: 'clipper-review-in-chat-opens-the-collected-item',
     goal: 'After collecting, “Review in chat” opens the engine chat for exactly the item that was collected.',
-    basis: ['On success, the popup says for example "Collected: research. Not yet admitted as knowledge or a skill." **Review in chat** starts the review right away.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const fixture = article('review', { title: `Clipper review ${marker}`, paragraphs: ['A finding to review in chat.'] });
@@ -832,7 +803,6 @@ const journeys = [
   {
     id: 'clipper-toolbar-popup-collects-with-a-note',
     goal: 'A collector opens the Web Clipper from its toolbar icon on an article, writes why it is interesting and collects; the item keeps the note.',
-    basis: ['1. In the toolbar, select the "SubKit Clipper" icon.', '3. Optional: fill in **Why is this interesting?**.', '7. Select **Collect**.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
       const fixture = article('toolbar', { title: `Clipper toolbar ${marker}`, paragraphs: ['A finding opened from the toolbar icon.'] });
@@ -877,7 +847,6 @@ const journeys = [
   {
     id: 'clipper-same-page-is-never-collected-twice',
     goal: 'A collector collects a page, captures the same page again while its item is still open and selects Collect; SubKit adds the capture to that item and the inbox still holds one item.',
-    basis: ['If you collect a page whose item is still open in the **Inbox**, SubKit adds the new capture to that item instead of creating another one.'],
     requiredOps: ['clipper collects', 'readback lists inbox'],
     async run(j) {
       const fixture = article('duplicate', { title: `Clipper duplicate ${marker}`, paragraphs: ['A page the collector saves twice by mistake.'] });
@@ -901,8 +870,6 @@ const journeys = [
   {
     id: 'clipper-unreachable-engine-keeps-draft-and-retries-once',
     goal: 'The engine is unreachable when the collector selects Collect; the popup keeps the draft with the documented retry message, and after the engine is back, Try again stores exactly one item.',
-    basis: ['If saving fails, your draft stays in the Web Clipper. Trying again never creates a second item.',
-      '| "Saving is not confirmed yet. Retry; your draft remains available." | The network or the engine failed. Select **Try again**. |'],
     requiredOps: ['clipper collects', 'readback lists inbox'],
     async run(j) {
       const fixture = article('offline', { title: `Clipper offline ${marker}`, paragraphs: ['A page collected while the engine is unreachable.'] });
@@ -942,13 +909,12 @@ const journeys = [
   {
     id: 'clipper-key-without-collect-right-is-refused-with-guidance',
     goal: 'A collector saves a key that can only view collected items; settings and popup name the missing intake:write right, Collect stores nothing, and the draft stays.',
-    basis: ['| "The API key lacks intake:read. …" or "… lacks intake:write. …" | Create a key with the **Web Clipper** preset under **API access**. Your draft stays. |'],
     requiredOps: ['clipper checks collection permission'],
     async run(j) {
-      const result = await submitConnection({ key: readOnlyKey, until: s => s.statusError && /lacks intake:write/.test(s.status) || s.status === EN.connectionVerified });
+      const result = await submitConnection({ key: readOnlyKey, until: s => s.status === EN.missingWrite || s.status === EN.connectionVerified });
       await shot(options, 'settings-read-only-key');
       j.notes.settingsStatus = shortText(result.state?.status);
-      soft(/lacks intake:write/.test(result.state?.status ?? ''), 'Settings do not name the missing intake:write right', { status: result.state?.status });
+      soft(result.state?.status === EN.missingWrite, 'Settings do not name the missing intake:write right', { status: result.state?.status });
       const fixture = article('read-only', { title: `Clipper read-only ${marker}`, paragraphs: ['A page the read-only key cannot collect.'] });
       const page = await openFixture(fixture);
       const started = new Date().toISOString();
@@ -959,7 +925,7 @@ const journeys = [
       forbidCollect(started, 'a key without intake:write must not store a clip', 201);
       j.notes.popup = { status: shortText(state.status), saved: state.saved };
       check(!state.saved, 'A key without intake:write collected a clip');
-      soft(/lacks intake:write/.test(state.status), 'Popup does not name the missing intake:write right', j.notes.popup);
+      soft(state.status === EN.missingWrite, 'Popup does not name the missing intake:write right', j.notes.popup);
       const draftKept = await worker.evaluate(async url => Object.values(await chrome.storage.local.get(null))
         .some(value => value && typeof value === 'object' && value.captureUrl === url), fixture.url);
       check(draftKept, 'The draft is not kept');
@@ -969,7 +935,6 @@ const journeys = [
   {
     id: 'clipper-help-opens-the-guide-on-the-engine',
     goal: 'Help in the settings and in the popup opens the Web Clipper chapter on the connected engine for a collector signed in to that engine.',
-    basis: ['The Web Clipper shows messages in the selected language. **Help** in the popup and in the settings opens this chapter on your engine.'],
     async run(j) {
       const chapter = page => page.getByRole('heading', { name: 'Collect web pages with the Web Clipper' }).first()
         .waitFor({ timeout: 12000 }).then(() => true, () => false);
@@ -1021,7 +986,6 @@ const journeys = [
   {
     id: 'clipper-shows-the-selected-language',
     goal: 'The settings show the language that is selected; after choosing Deutsch, the settings status, the popup and the context menu use German.',
-    basis: ['The Web Clipper shows messages in the selected language. **Help** in the popup and in the settings opens this chapter on your engine.'],
     async run(j) {
       j.notes.freshProfile = report.freshOptions;
       if (report.freshOptions?.screenshot) j.screenshots.push(report.freshOptions.screenshot);
@@ -1050,9 +1014,6 @@ const journeys = [
   {
     id: 'clipper-key-is-session-only-across-browser-restart',
     goal: 'After a browser restart the settings keep the engine address and language but not the API key; the popup asks for the key, nothing is collected, and the key was never written to the profile on disk.',
-    basis: ['After a browser restart, paste the key again; "Privacy" explains why.',
-      '- **Your API key** sits only in the browser\'s session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people\'s clips in this workspace. Revoke it in the Cockpit when you no longer need it.',
-      '| "Set an engine address and API key first. …" or "Set an engine address before capturing." | Enter both in the settings (⚙) and save. After a browser restart, paste the key again. |'],
     restartsBrowser: true,
     async run(j) {
       const before = await optionsState();
@@ -1098,7 +1059,7 @@ async function closeExtraPages() {
   }
 }
 async function runJourney(spec) {
-  const j = { id: spec.id, goal: spec.goal, expected: basisLines(spec.basis), status: 'running', claims: [], forbid: [],
+  const j = { id: spec.id, goal: spec.goal, expected: basisLines(BASIS[spec.id]), status: 'running', claims: [], forbid: [],
     requiredOps: spec.requiredOps || [], deviations: [], notes: {}, screenshots: [], window: { started_at: new Date().toISOString() } };
   current = j;
   report.journeys.push(j);

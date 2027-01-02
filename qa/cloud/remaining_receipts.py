@@ -1,6 +1,20 @@
 """Project exact assertions from the signed workflow and provider probes."""
 
 
+def one_shot_verdict(row, kind):
+    """Judge one approved live run; anything that stopped before its outcome stays undecided."""
+    outcome = row.get("liveRun", {}).get("outcome", {}).get("kind")
+    if row.get("decisionStatus") != 200:
+        return "inconclusive"
+    if outcome == "failed":
+        return "failed"
+    if outcome != "succeeded" or row.get(kind, {}).get("observed") is None:
+        return "inconclusive"
+    if row.get("businessStatus") == "passed" and not row.get("visibleOutput"):
+        return "inconclusive"
+    return row.get("businessStatus", "inconclusive")
+
+
 def observed(suite, report):
     def receipt(id_, status, evidence):
         return dict(id=id_, status=status, observation=evidence)
@@ -54,13 +68,11 @@ def observed(suite, report):
         names = ("count-events-shipped", "count-events-configured", "count-empty_events-shipped",
                  "count-empty_events-configured") if kind == "count" else ("recent-shipped", "recent-configured")
         matched = [cases[name] for name in names if name in cases]
-        expected_count = 4 if kind == "count" else 2
-        approved = len(matched) == expected_count and all(
-            row.get("decisionStatus") == 200 and row.get("liveRun", {}).get("outcome", {}).get("kind") == "succeeded"
-            and row.get(kind, {}).get("observed") is not None for row in matched)
-        shipped = [row["businessStatus"] for row in matched if row["id"].endswith("-shipped") and "businessStatus" in row]
-        controls = [row["businessStatus"] for row in matched if row["id"].endswith("-configured") and "businessStatus" in row]
-        complete = approved and len(shipped) == len(controls) == expected_count // 2
-        result_rows.append(result(id_, matched, complete and set(shipped) == {"passed"},
-                                  complete and set(shipped) == {"failed"} and set(controls) == {"passed"}))
+        verdicts = {row["id"]: one_shot_verdict(row, kind) for row in matched}
+        shipped = [name for name in names if name.endswith("-shipped")]
+        failed = any(verdicts.get(name) == "failed"
+                     and verdicts.get(name.removesuffix("-shipped") + "-configured") == "passed" for name in shipped)
+        evidence = matched or {"harness_error": report.get("fixtureError") or report.get("directControlBlocker")
+                               or "the operation never started"}
+        result_rows.append(result(id_, evidence, all(verdicts.get(name) == "passed" for name in names), failed))
     return result_rows

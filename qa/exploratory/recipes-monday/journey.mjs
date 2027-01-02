@@ -5,6 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { errorText, explainUnreached, installRecipe, nextModelCall, withFixedVariables } from './recipe-harness.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 
@@ -13,6 +14,7 @@ assert.equal(new URL(base).hostname,'127.0.0.1');
 const shipped=JSON.parse(readFileSync(source,'utf8')).find(row=>row.slug==='monday');
 const report={release:process.env.QA_RELEASE_TAG,started:new Date().toISOString(),cases:[]};
 let key,current,browser,session,model,invocation;
+let stage='workspace-setup';
 async function api(path, { method = 'GET', status = 200, body, page, csrf } = {}) {
   const started = performance.now();
   const options = { method, headers: {
@@ -67,15 +69,18 @@ async function configureModel(tenant) {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
-    const toolName = invocation?.tool ?? 'call_connector';
-    const prior = body.messages.some(message => message.tool_calls?.some(call => call.function.name === toolName));
     const user = JSON.stringify(body.messages.findLast(message => message.role === 'user')?.content);
-    const allowed = body.tools?.some(tool => tool.function.name === toolName);
-    const call = invocation && user?.includes(invocation.marker) && !prior && allowed ? {
-      index: 0, id: 'call_' + invocation.marker, type: 'function',
-      function: { name: toolName, arguments: JSON.stringify(invocation.args) },
-    } : null;
-    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior });
+    const next = nextModelCall(body, invocation);
+    const call = next && { index: 0, id: next.id, type: 'function',
+      function: { name: next.name, arguments: JSON.stringify(next.args) } };
+    if (next) invocation.requested.push(next.name);
+    if (invocation && user?.includes(invocation.marker)) {
+      const names = (body.tools ?? []).map(tool => tool.function.name);
+      const answer = body.messages.at(-1);
+      invocation.modelEvents.push({ tools: names.length, offered: names.includes(invocation.tool),
+        run_workflow_offered: names.includes('run_workflow'), requested: next?.name ?? null,
+        ...(answer?.role === 'tool' ? { tool_result: JSON.stringify(answer.content).slice(0, 600) } : {}) });
+    }
     const meta = { id: 'monday-control-model', created: 1, model: body.model };
     const content = call ? null : 'Synthetic Monday operation finished.';
     const finish = call ? 'tool_calls' : 'stop';
@@ -180,28 +185,22 @@ function find(value,key) {
   if(Object.hasOwn(value,key)) return value[key];
   return Object.values(value).map(child=>find(child,key)).find(x=>x!==undefined);
 }
+const callsSince=async before=>(await readback()).journal.slice(before.journal.length).filter(call=>call.query!=='{ __typename }');
 async function measure(slug,input,variant,connector,actor) {
   const row={slug,variant,input,provider_calls:[]};
   current.attempts.push(row);
-  const served=variant==='positive' ? null : await api('/v1/connector-templates/monday/recipes/'+slug);
-  if(served) assert.deepEqual(served.workflow,shipped.recipes.find(r=>r.slug===slug).workflow);
-  const definition=served ? structuredClone(served.workflow) : {name:'Synthetic positive dispatch',
-    steps:[{id:'commit',kind:'request',connector_id:connector,method:'POST',path:'/positive',body:{actor}}]};
-  definition.slug='qa-monday-'+slug+'-'+variant+(actor?'-'+actor:'');
-  if(variant==='configured') {
-    const step=definition.steps[0];
-    assert.equal(step.url,'${connector.monday.base_url}');
-    delete step.url;
-    step.connector_id=connector;
-    if (slug!=='list-boards') {
-      step.graphql.variables=Object.fromEntries(Object.entries(step.graphql.variables).map(([key,value])=>[
-        key,input[/^\$\{input\.([^}]+)\}$/.exec(value)[1]],
-      ]));
-    }
-  }
-  row.definition=definition;
   const before=await readback();
   try {
+    row.stage='catalog';
+    const served=variant==='positive' ? null : await api('/v1/connector-templates/monday/recipes/'+slug);
+    if(served) assert.deepEqual(served.workflow,shipped.recipes.find(r=>r.slug===slug).workflow);
+    row.stage='bind';
+    const installed=served ? installRecipe(served,'monday',connector) : {name:'Synthetic positive dispatch',
+      steps:[{id:'commit',kind:'request',connector_id:connector,method:'POST',path:'/positive',body:{actor}}]};
+    const definition=variant==='configured' ? withFixedVariables(installed,input) : installed;
+    definition.slug='qa-monday-'+slug+'-'+variant+(actor?'-'+actor:'');
+    row.definition=definition;
+    row.stage='save';
     const actorSession=actor?session:{};
     if(actor) {
       const {principal,permissions}=await api('/v1/cockpit/bootstrap',actorSession);
@@ -212,9 +211,11 @@ async function measure(slug,input,variant,connector,actor) {
     const draft=await api('/v1/workflows/drafts',{...actorSession,method:'POST',status:201,body:{definition}});
     const path='/v1/workflows/'+draft.workflow_id;
     const previewPath=path+'/versions/'+draft.version_id+'/authority-preview?environment=dev';
+    row.stage='review';
     const reviewed=await api(previewPath,actorSession);
     if(actor) row.version={workflow_id:draft.workflow_id,version_id:draft.version_id,digest:reviewed.digest,environment:'dev'};
     row.review={digest:reviewed.digest,issues:reviewed.manifest?.issues};
+    row.stage='activate';
     const activation=await api(path+'/activate-draft',{...current.admin,method:'POST',body:{
       workflow_version_id:draft.version_id,expected_manifest_digest:reviewed.digest,execution_environment:'dev',expected_current_version_id:null,
     }});
@@ -223,16 +224,18 @@ async function measure(slug,input,variant,connector,actor) {
       assert.equal(activation.workflow_version_id,draft.version_id);
       assert.equal(activation.activated,true);
     }
+    row.stage='chat';
     const marker='board-'+randomUUID().slice(0,8);
-    invocation={marker,tool:'wf_'+definition.slug,args:input,modelEvents:[]};
+    invocation={marker,tool:'wf_'+definition.slug,args:input,requested:[],modelEvents:[]};
     const page=session.page;
     await page.goto(base+'/cockpit/chat/new');
     await page.getByTestId('chat-composer-input').fill('Run this synthetic board operation. Reference '+marker);
     await page.getByTestId('chat-composer-submit').click();
-    const approval=page.getByRole('button',{name:'Run once',exact:true}).first();
-    const hasApproval=await approval.waitFor({timeout:8000}).then(()=>true,()=>false);
+    const approval=page.getByRole('button',{name:/^(Allow once|Run once)$/}).first();
+    row.stage='approval';
+    const hasApproval=await approval.waitFor({timeout:15000}).then(()=>true,()=>false);
+    row.calls_before_approval=slug==='list-boards' ? [] : (await callsSince(before));
     if(hasApproval) {
-      assert.deepEqual(snapshot(),before.items);
       await page.screenshot({path:join(evidence,definition.slug+'-approval.png')});
       if(actor) {
         const fresh=await api(previewPath,actorSession);
@@ -253,6 +256,7 @@ async function measure(slug,input,variant,connector,actor) {
       row.approval_http=decision.status();
       if(actor) row.approved_at=new Date().toISOString();
     }
+    row.stage='run';
     for(let count=0;count<45;count++) {
       const list=await api('/v1/executions?workflow_id='+draft.workflow_id,actorSession);
       const terminal=(list.items??list).filter(v=>['succeeded','failed','timed_out'].includes(v.status));
@@ -274,27 +278,44 @@ async function measure(slug,input,variant,connector,actor) {
       await pause(300);
     }
     row.model_events=invocation.modelEvents;
-    if (!row.execution) row.cockpit_status=(await page.getByTestId('chat-workspace').innerText()).slice(-1200);
+    if (!row.execution || !hasApproval) row.cockpit_status=(await page.getByTestId('chat-workspace').innerText()).slice(-1200);
     assert.ok(row.execution,'Missing terminal run receipt');
     await page.screenshot({path:join(evidence,definition.slug+'-result.png')});
-  } catch(error) {row.error=String(error.message).split('\n')[0];}
+    if(!hasApproval && slug!=='list-boards') {
+      row.stage='approval';
+      row.calls_before_approval=await callsSince(before);
+      throw new Error('No approval card appeared for this write');
+    }
+  } catch(error) {row.error=errorText(error);}
   const after=await readback();
   row.provider_calls=after.journal.slice(before.journal.length).filter(call=>call.query!=='{ __typename }');
   row.provider_readback={before:before.items,after:after.items};
   return {row,before,after,step:row.execution?.steps?.[0]};
 }
-async function check(id,slug,input,expected,oracle,connector,admin) {
-  current={id,expected,attempts:[],http:[],admin};
-  report.cases.push(current);
+const planned={
+  'monday-route-handoff-to-active-board':'The output distinguishes the active dispatch board 101 from the similarly named archived board 102.',
+  'monday-create-handoff-work-item':'Exactly one Friday shipment appears in board 101, group handoff, with the returned ID.',
+  'monday-advance-only-selected-item-status':'Only item 401 changes to Ready; archived sibling and new handoff stay unchanged.',
+};
+if(!actorControl) report.cases=Object.entries(planned).map(([id,expected])=>({id,expected,status:'pending'}));
+async function check(id,slug,input,oracle,connector,admin) {
+  current=Object.assign(report.cases.find(row=>row.id===id),{attempts:[],http:[],admin});
+  stage=id;
   try {
     const stock=await measure(slug,input,'stock',connector);
     let result=oracle(stock);
     stock.row.business_result=result;
     current.status=result;
+    if(stock.row.calls_before_approval?.length) Object.assign(current,{stopped_at:'approval',error:'The write reached the provider before an approval'});
+    else if(result!=='passed' && stock.row.error) Object.assign(current,{stopped_at:stock.row.stage,error:stock.row.error});
     if(result!=='passed') {
       const configured=await measure(slug,input,'configured',connector);
       configured.row.business_result=oracle(configured);
     }
+  } catch(error) {
+    if(current.status==='pending') current.status='inconclusive';
+    const at=current.attempts.at(-1);
+    Object.assign(current,{stopped_at:at ? at.variant+':'+at.stage : 'fixture',error:errorText(error)});
   } finally {
     delete current.admin;
     current=undefined;
@@ -302,6 +323,7 @@ async function check(id,slug,input,expected,oracle,connector,admin) {
   }
 }
 function verdict(m,matched) {
+  if (m.row.calls_before_approval?.length) return 'failed';
   if (!m.row.execution || (m.row.approval_http!==200 && m.row.slug!=='list-boards')) return 'inconclusive';
   return m.row.execution.outcome?.kind==='succeeded' && matched ? 'passed' : 'failed';
 }
@@ -310,10 +332,13 @@ try {
   key=boot.api_key;
   key=(await api('/v1/identity/api-keys',{method:'POST',status:201,body:{owner_kind:'user',owner_id:boot.user_id,name:'Synthetic board operator'}})).plaintext_key;
   await api('/v1/settings/egress.mode',{method:'PUT',body:{value:'permissive'}});
+  stage='sign-in';
   session=await signIn();
+  stage='connector-setup';
   const connector=await api('/v1/connectors',{method:'POST',status:201,body:{name:'Synthetic Monday',slug:'monday',template_slug:'monday',driver:'graphql',auth_type:'bearer',environment:'dev',base_url:origin+'/v2'}});
   await api('/v1/connectors/'+connector.id+'/credentials',{method:'POST',status:201,body:{mode:'bearer',token}});
   const adminSession=session;
+  stage='model-and-member-setup';
   await configureModel(boot.tenant_id);
   const memberSession=session;
   if(actorControl) {
@@ -339,21 +364,25 @@ try {
       current=undefined;
     }
   } else {
-    await check('monday-route-handoff-to-active-board','list-boards',{},'The output distinguishes the active dispatch board 101 from the similarly named archived board 102.',m=>{
+    await check('monday-route-handoff-to-active-board','list-boards',{},m=>{
       const result=find(m.step?.output_preview,'boards');
       return verdict(m,isDeepStrictEqual(result,m.after.boards.map(({columns,...b})=>b))&&m.row.provider_calls.length===1);
     },connector.id,adminSession);
-    await check('monday-create-handoff-work-item','create-item',{board_id:101,group_id:'handoff',item_name:'Friday shipment'},'Exactly one Friday shipment appears in board 101, group handoff, with the returned ID.',m=>{
+    await check('monday-create-handoff-work-item','create-item',{board_id:101,group_id:'handoff',item_name:'Friday shipment'},m=>{
       const created=m.after.items.filter(i=>!m.before.items.some(b=>b.id===i.id));
       return verdict(m,created.length===1&&created[0].board==='101'&&created[0].group==='handoff'&&find(m.step?.output_preview,'create_item')?.id===created[0].id&&m.row.provider_calls.length===1);
     },connector.id,adminSession);
-    await check('monday-advance-only-selected-item-status','update-item-column',{board_id:101,item_id:401,column_id:'status',value:'{"label":"Ready"}'},'Only item 401 changes to Ready; archived sibling and new handoff stay unchanged.',m=>{
+    await check('monday-advance-only-selected-item-status','update-item-column',{board_id:101,item_id:401,column_id:'status',value:'{"label":"Ready"}'},m=>{
       const expected=m.before.items.map(i=>i.id==='401'?{...i,status:'Ready'}:i);
       return verdict(m,isDeepStrictEqual(m.after.items,expected)&&m.row.provider_calls.length===1&&find(m.step?.output_preview,'change_column_value')?.id==='401');
     },connector.id,adminSession);
   }
   if(report.cases.some(c=>c.status!=='passed' || (actorControl && c.positive!=='passed'))) process.exitCode=1;
-} catch(error) {report.error=String(error.message).split('\n')[0];process.exitCode=1;}
+} catch(error) {
+  Object.assign(report,{stage,error:errorText(error)});
+  explainUnreached(report.cases,report);
+  process.exitCode=1;
+}
 finally {
   report.finished=new Date().toISOString();
   writeFileSync(join(evidence,'business-receipt.json'),JSON.stringify(report,null,2)+'\n');

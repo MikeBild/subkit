@@ -63,6 +63,8 @@ PROFILE_FILES = ("profiles.json", "local-allowances.json")
 MIN_JOURNEY_SECONDS = 30
 # Personal use downloads Chrome for Testing on first use; the device readback waits this long at most.
 DEVICE_READBACK_SECONDS = 240
+RECONNECT_SECONDS = 75
+RECONNECT_RESERVE_SECONDS = 45
 # Same shape as the redactor in qa/evidence.py, keeping the timestamp.
 LOG_LINE = re.compile(r"^([0-9T:.Z+-]+)\s+(INFO|WARN|ERROR)\s+([a-z][a-z_.-]{0,64})(?:\s|$)")
 
@@ -1086,14 +1088,11 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 (work / "relaunch-ask.json").write_text(
                     json.dumps(ctx.app_ask_again, indent=1, ensure_ascii=False) + "\n")
             if journey.engine_outage and index == 1 and ctx.outage.get("stopped"):
-                ctx.outage["started"] = engine_control("start", ctx.outage)
+                resume_after_outage(ctx, journey, transcript, deadline, partial(
+                    run_steps, driver, process.pid, work / "phase-1-reconnected", journey.engine_outage,
+                    deadline, driver_env(journey)))
                 if not ctx.outage["started"]:
                     harness_error = harness_error or "the fixture Engine could not be started again"
-                elif transcript.get("status") == "completed":
-                    resumed = run_steps(driver, process.pid, work / "phase-1-reconnected", journey.engine_outage,
-                                        deadline, driver_env(journey))
-                    ctx.record("phase 1 reconnected", resumed, journey.engine_outage)
-                    ctx.captures.update(resumed.get("captures", {}))
             exited = process.poll() is not None
             ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
             if journey.id == "desktop-launch-at-login-from-menu-bar" and index == 0:
@@ -1332,6 +1331,24 @@ def run_steps(driver: Path, pid: int, directory: Path, steps: list, deadline: fl
         return {"status": "step_failed", "failed_step": {"op": "transcript"}}
 
 
+def resume_after_outage(ctx, journey, transcript: dict, deadline: float, observe) -> None:
+    """Start the Engine again and keep the app running until the capture arrived or the reconnect bound is over."""
+    ctx.outage["started"] = engine_control("start", ctx.outage)
+    if not ctx.outage["started"] or transcript.get("status") != "completed":
+        return
+    started = time.time()
+    waited = http_readback(ctx, None, deadline - RECONNECT_RESERVE_SECONDS, settle=RECONNECT_SECONDS)
+    ctx.outage["reconnect"] = {"delivered": carries_nonce(ctx, waited["items"]),
+                               "seconds": round(time.time() - started, 1)}
+    resumed = observe()
+    ctx.record("phase 1 reconnected", resumed, journey.engine_outage)
+    ctx.captures.update(resumed.get("captures", {}))
+
+
+def carries_nonce(ctx, items: list[dict] | None) -> bool:
+    return items is not None and any(ctx.nonce in json.dumps(row, ensure_ascii=False) for row in items)
+
+
 def http_readback(ctx, category: str | None, deadline: float, settle: float = 30) -> dict:
     """Read the Inbox over HTTP until the nonce appears, then once more so a late duplicate is counted."""
     key = os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
@@ -1339,7 +1356,7 @@ def http_readback(ctx, category: str | None, deadline: float, settle: float = 30
     items = None
     while True:
         items = tray_journeys.intake_items(ctx.signin_origin, key, category)
-        found = items is not None and any(ctx.nonce in json.dumps(row, ensure_ascii=False) for row in items)
+        found = carries_nonce(ctx, items)
         if found or time.time() >= until:
             break
         time.sleep(2)

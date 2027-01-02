@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { startAsana } from './fixture.mjs';
 import { pathToFileURL } from 'node:url';
+import { errorText, explainUnreached, installRecipe, unboundRefusalFailures, verdictFor } from '../recipes-monday/recipe-harness.mjs';
 
 const env = process.env;
 const base = env.QA_BASE;
@@ -70,14 +71,17 @@ const hash=object=>createHash('sha256').update(JSON.stringify(object)).digest('h
 const credentials=Object.fromEntries(['coordinator','collaborator'].map(name=>[name,randomBytes(20).toString('hex')]));
 secrets.push(...Object.values(credentials));
 let fixture;
-results.goals=[];
+results.goals=['select-workspace-project-and-task','assign-selected-task-to-correct-identity','collaborator-updates-comments-and-completes']
+  .map(id=>({id,status:'pending'}));
+const redacted=error=>errorText({message:secrets.filter(Boolean).reduce((msg,secret)=>msg.replaceAll(secret,'[redacted]'),String(error.message))});
 results.recipes=[];
 async function goal(id,run){
-  const row={id,status:'incomplete'};
-  results.goals.push(row);
+  const row=results.goals.find(entry=>entry.id===id);
+  stage='prerequisite';
   try{await run(row);row.status='passed';}
   catch(error){
-    row.diagnostic={summary:String(error.message).split('\n')[0],location:error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0]};
+    row.status=verdictFor(error,stage);
+    row.diagnostic={stage,summary:redacted(error),location:error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0]};
     process.exitCode=1;
   }
 }
@@ -96,6 +100,7 @@ try{
     base_url:fixture.origin,template_slug:'asana',
   }});
   async function selectProfile(actor){
+    stage='select-profile';
     await api('/v1/connectors/'+connector.id+'/credentials',201,{key,method:'POST',body:{mode:'bearer',token:credentials[actor]}});
   }
   await selectProfile('coordinator');
@@ -110,8 +115,9 @@ try{
     results.recipes.push({slug:item.slug,version:recipe.version,hash:hash(recipe.workflow),
       inputs:recipe.workflow.input_schema??null,request:step});
   }
+  stage='browser-and-members';
   const {chromium}=await import(env.QA_PLAYWRIGHT_MODULE?pathToFileURL(env.QA_PLAYWRIGHT_MODULE).href:'playwright');
-  browser=await chromium.launch({executablePath:'/usr/bin/chromium'});
+  browser=await chromium.launch({executablePath:env.CHROMIUM_BIN??'/usr/bin/chromium'});
   owner=await signIn(key,boot.user_id);
   const collaborators=await api('/v1/identity/users',201,{key,method:'POST',body:{
     email:'asana-collaborator@example.test',display_name:'Synthetic collaborator',role:'member',invite:{},
@@ -123,32 +129,30 @@ try{
   const submitted=new Map();
   let sequence=0;
   results.executions=[];
-  async function execute(slug,input,actor={key,page:owner},mode='bound-control'){
-    const row={slug,input,mode,actor:actor===collaborating?'collaborator':'coordinator'};
+  async function execute(slug,input,actor={key,page:owner}){
+    const row={slug,input,actor:actor===collaborating?'collaborator':'coordinator'};
     results.executions.push(row);
     const recipe=recipes.get(slug);
-    const fixedWrite=mode==='bound-control'&&recipe.workflow.steps.some(step=>step.method!=='GET');
+    const fixedWrite=recipe.workflow.steps.some(step=>step.method!=='GET');
     const suffix=fixedWrite?'-'+hash(input).slice(0,10):'';
-    const slot=mode+':'+slug+suffix;
+    const slot=slug+suffix;
     let prepared=submitted.get(slot);
     if(!prepared){
-      const definition=structuredClone(recipe.workflow);
-      definition.slug='qa-asana-'+mode+'-'+slug+suffix;
-      if(mode==='bound-control'){
-        for(const step of definition.steps){
-          assert.ok(step.url.startsWith('${connector.asana.base_url}'));
-          const path=step.url.slice('${connector.asana.base_url}'.length);
-          delete step.url;
-          step.connector_id=connector.id;
-          step.path=fixedWrite?path.replace('${input.task}',input.task):path;
-          if(fixedWrite)step.body={data:slug==='add-comment'?{text:input.text}:input.data};
-        }
-        row.controlSteps=definition.steps;
+      stage='bind';
+      const definition=installRecipe(recipe,'asana',connector.id);
+      definition.slug='qa-asana-bound-'+slug+suffix;
+      if(fixedWrite) for(const step of definition.steps){
+        step.path=step.path.replace('${input.task}',input.task);
+        step.body={data:slug==='add-comment'?{text:input.text}:input.data};
       }
+      row.submittedSteps=definition.steps;
+      stage='save';
       const draft=await api('/v1/workflows/drafts',201,{key,method:'POST',body:{definition}});
       const path='/v1/workflows/'+draft.workflow_id;
+      stage='review';
       const preview=await api(path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',200,{key});
       row.review={eligible:preview.eligible_for_repeated_runs,issues:preview.manifest.issues};
+      stage='activate';
       const writes=definition.steps.some(step=>step.method!=='GET');
       let authority;
       if(writes){
@@ -173,6 +177,7 @@ try{
     row.workflow=prepared.draft.workflow_id;
     row.submittedHash=prepared.submittedHash;
     const before=fixture.journal.length;
+    stage='run';
     const started=await api('/v1/executions',200,{key:actor.key,method:'POST',body:{
       source:'saved',workflow_id:row.workflow,input,idempotency_key:'asana-'+(++sequence),
       ...(prepared.authority&&{execution_authority_id:prepared.authority}),
@@ -180,7 +185,7 @@ try{
     row.id=started.execution_id;
     for(let i=0;i<35;i++){
       const detail=await api('/v1/executions/'+row.id,200,{key:actor.key});
-      if(['succeeded','failed','aborted'].includes(detail.status)){
+      if(['succeeded','failed','timed_out','aborted'].includes(detail.status)){
         row.status=detail.status;
         row.steps=(await api('/v1/executions/'+row.id+'/steps',200,{key:actor.key})).items
           .map(({step_key,status,output_preview,error})=>({step_key,status,output_preview,error}));
@@ -189,7 +194,8 @@ try{
       await pause(300);
     }
     row.calls=fixture.journal.slice(before);
-    if(mode==='stock')return row;
+    if(!row.status)throw new Error(slug+' reached no terminal state');
+    stage='readback';
     assert.equal(row.status,'succeeded',slug);
     assert.equal(row.calls.length,1,slug);
     assert.deepEqual(row.steps[0].output_preview?.data,row.calls[0].data,slug+' engine/provider readback');
@@ -198,15 +204,23 @@ try{
   const collaborating={key:collaboratorKey,page:collaborator};
   async function direct(path,actor){
     const response=await fetch(fixture.origin+path,{headers:{authorization:'Bearer '+credentials[actor]}});
-    assert.equal(response.status,200);
+    if(response.status!==200)throw new Error('The fixture answered '+response.status+' on '+path);
     return (await response.json()).data;
   }
-  for(const slug of ['list-workspaces','me']){
-    const observed=await execute(slug,{},undefined,'stock');
-    assert.equal(observed.calls.length,1);
-    assert.equal(observed.calls[0].status,401);
-    assert.equal(observed.calls[0].actor,null);
-    assert.equal(observed.calls[0].authorizationPresent,false);
+  async function startUnbound(slug){
+    const definition={...structuredClone(recipes.get(slug).workflow),slug:'qa-asana-unbound-'+slug};
+    stage='unbound-control';
+    const draft=await api('/v1/workflows/drafts',201,{key,method:'POST',body:{definition}});
+    const path='/v1/workflows/'+draft.workflow_id;
+    const preview=await api(path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',200,{key});
+    const activation=await activate(owner,draft,key);
+    assert.equal(activation.status,200);
+    const before=fixture.journal.length;
+    const response=await fetch(base+'/v1/executions',{method:'POST',signal:AbortSignal.timeout(20000),
+      headers:{authorization:'Bearer '+key,'content-type':'application/json'},
+      body:JSON.stringify({source:'saved',workflow_id:draft.workflow_id,input:{},idempotency_key:'asana-unbound-'+slug})});
+    const start={http:response.status,code:(await response.json().catch(()=>null))?.code};
+    return {slug,issues:preview.manifest.issues,start,providerCalls:fixture.journal.length-before};
   }
   let taskId,controlBefore;
   await goal('select-workspace-project-and-task',async row=>{
@@ -224,6 +238,13 @@ try{
     assert.deepEqual(row.selected,await direct('/tasks/402','coordinator'));
     controlBefore=await direct('/tasks/401','coordinator');
     row.excluded=controlBefore;
+    row.unbound=[];
+    for(const slug of ['list-workspaces','me']){
+      const observed=await startUnbound(slug);
+      row.unbound.push(observed);
+      stage='readback';
+      assert.deepEqual(unboundRefusalFailures(observed),[],slug+' without a connector was not refused');
+    }
   });
   await goal('assign-selected-task-to-correct-identity',async row=>{
     assert.equal(taskId,'402');
@@ -264,8 +285,9 @@ try{
   results.status=process.exitCode?'incomplete':'passed';
 }catch(error){
   results.status='incomplete';
-  results.diagnostic={stage,summary:secrets.filter(Boolean).reduce((msg,secret)=>msg.replaceAll(secret,'[redacted]'),String(error.message)).split('\n')[0],
+  results.diagnostic={stage,summary:redacted(error),
     location:error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0]};
+  explainUnreached(results.goals,{stage,error:results.diagnostic.summary});
   process.exitCode=1;
 }finally{
   results.provider=fixture?.journal;

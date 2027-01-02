@@ -1598,7 +1598,7 @@ RULES_GUIDE = "apps/engine/src/http/reference/when-subkit-asks.en.md"
 def check_rules_table_in_desktop(ctx):
     log = ctx.profile / "local/default/logs/engine.log"
     reads = [r for r in completed_requests(log.read_text(errors="replace").splitlines() if log.is_file() else [])
-             if r["method"] == "GET" and r["path"] == "/v1/workspace/approval-rules"]
+             if r["method"] == "GET" and str(r["path"]).endswith("/v1/workspace/approval-rules")]
     return [ok("the bundled Engine answered the Rules table's read of the workspace rules",
                any(r["status"] == 200 for r in reads), {"log": str(log), "reads": reads[:5]})]
 
@@ -1613,7 +1613,7 @@ journey(
              "Last 7 days, and the bundled Engine answers its read of the workspace rules.",
     basis=[(RULES_GUIDE, 17, "As an administrator, open **Settings → Team & costs → Rules**."),
            (RULES_GUIDE, 17, "one table lists the workspace default, every driver, every connector and its single actions")],
-    timeout=150,
+    timeout=120,
     phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
              text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
              field_(["Your name"], "Rules Table QA"), press("Next"),
@@ -2047,6 +2047,8 @@ for case_id, plan, title, line, promise in (
 import tray_journeys  # noqa: E402
 
 QUICK_NOTE = "Quick note …"
+SUPPORT_COPY = "apps/cockpit/src/lib/i18n/support.ts"
+SUPPORT_FIELD = "Describe briefly what isn’t working."
 SIGNED_IN = [attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
              press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
              text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")]
@@ -2094,15 +2096,15 @@ journey(
              {"op": "tray_open", "as": "menu_offline"}, shot("menu-offline.png", screen=True), {"op": "tray_close"}]],
     continuation=[*REGISTERED, {"op": "sleep", "seconds": 3}, {"op": "tray_open", "as": "menu_online"},
                   {"op": "tray_close"}],
-    engine_outage=[attach(), {"op": "sleep", "seconds": 20}, {"op": "tray_open", "as": "menu_reconnected"},
+    engine_outage=[attach(), {"op": "sleep", "seconds": 2}, {"op": "tray_open", "as": "menu_reconnected"},
                    shot("menu-reconnected.png", screen=True), {"op": "tray_close"}],
     check=check_tray_capture_offline)
 
 
 def check_tray_report(ctx):
     return [signed_in(ctx),
-            ok("the menu bar entry opened the feedback dialog", captured(ctx, "report_dialog") is True,
-               captured(ctx, "report_dialog")),
+            ok("the menu bar entry opened the support card in the chat", captured(ctx, "support_card") is True,
+               captured(ctx, "support_card")),
             *tray_journeys.feedback_filed_once((ctx.readback or {}).get("items"), ctx.nonce)]
 
 
@@ -2110,20 +2112,23 @@ journey(
     id="chat-first-13-desktop-tray-report-problem",
     title="Report a problem from the menu bar files one desktop report",
     persona="Desktop user signed in to a workspace",
-    action="Sign in, select Report a problem… in the menu bar, describe the problem and select Send.",
-    expected="The menu bar entry opens the feedback dialog; the report is filed once in the feedback Inbox and "
-             "carries client_kind desktop.",
-    basis=[(GUIDE, 98, "| **Report a problem…** |"), (COPY, 36, "Report a problem…"), (COPY, 47, "What happened?"),
-           (COPY, 80, "Send"), (COPY, 89, "Thanks, your report arrived.")],
+    action="Sign in, select Report a problem… in the menu bar, describe the problem on the card in the chat and "
+           "select Send.",
+    expected="The menu bar entry opens a support request in the chat; the card says Sent, the report is filed once in "
+             "the feedback Inbox and carries client_kind desktop.",
+    basis=[(GUIDE, 98, "| **Report a problem…** | Opens a support request in the chat. |"),
+           (COPY, 36, "Report a problem…"), (SUPPORT_COPY, 4, SUPPORT_FIELD),
+           (SUPPORT_COPY, 9, '"support.phase.sent": "Sent"'), (SUPPORT_COPY, 22, '"support.send": "Send"')],
     signin_fixture=True, http_readback=True, timeout=300,
     phases=[SIGNED_IN,
             [attach(), {"op": "sleep", "seconds": 5},
              {"op": "tray_press", "any": ["Report a problem…"], "contains": False, "assert": True},
-             text("What happened?", timeout=12, assert_=True, label="feedback dialog"),
-             {"op": "probe_text", "any": ["What happened?"], "as": "report_dialog"}, shot("report-dialog.png"),
-             field_(["What happened?"], "QA tray report {nonce}: the menu bar badge stays empty."),
+             text(SUPPORT_FIELD, timeout=12, assert_=True, label="support card in the chat"),
+             {"op": "probe_text", "any": [SUPPORT_FIELD], "as": "support_card"}, shot("support-card.png"),
+             field_([SUPPORT_FIELD], "QA tray report {nonce}: the menu bar badge stays empty."),
              press("Send", roles=["AXButton"]),
-             text("Thanks, your report arrived.", timeout=25, assert_=True), shot("report-sent.png")]],
+             {**text("Sent", timeout=25, assert_=True, contains=False, label="report sent"), "ocr": False},
+             absent("Saved offline", "Not sent"), shot("report-sent.png")]],
     continuation=REGISTERED,
     check=check_tray_report)
 
