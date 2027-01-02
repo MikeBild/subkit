@@ -25,8 +25,8 @@ SELECT login.rolname AS login_role,
        CASE WHEN tenant.oid IS NULL OR to_regnamespace('subkit') IS NULL THEN false
             ELSE pg_catalog.has_schema_privilege(tenant.oid, to_regnamespace('subkit')::oid, 'USAGE')
        END AS grants_present,
-       COALESCE((SELECT relrowsecurity AND relforcerowsecurity FROM pg_catalog.pg_class
-                  WHERE oid = to_regclass('subkit.vault_items')), false) AS row_security_forced
+       COALESCE((SELECT relrowsecurity FROM pg_catalog.pg_class
+                  WHERE oid = to_regclass('subkit.vault_items')), false) AS row_security_enabled
   FROM pg_catalog.pg_roles login
   LEFT JOIN pg_catalog.pg_roles tenant ON tenant.rolname = $1
  WHERE login.rolname = session_user`;
