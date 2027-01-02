@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "795c67ce544e2f16fbe11ee6ec6b40f09f14b131",
+  "source": "88926d098442f59013a44fa6dc58da4018cc4c34",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3111,13 +3111,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**Finished work is saved.** A broken character in a result no longer turns a completed step into a failed one.",
         "**Better notes and long chats.** Notes search finds short names such as HR or IT, and long conversations keep the IDs they need."
       ]
+    },
+    {
+      "version": "v14.22.0",
+      "notes": [
+        "set the signing secret of a workflow's webhook in the Cockpit (#1779)"
+      ],
+      "highlights": [
+        "Values that SubKit Desktop fills in from your vault stay hidden from the AI when it reads the page again later, for example after a declined payment. A sign-in or payment that ends on an error page is reported as uncertain instead of done.",
+        "“Allow once” now also works for workflow steps that write to a SQL database, GraphQL, S3 or SFTP, and runs exactly the change you saw.",
+        "Stop a workflow run, and pause or resume a task, right from the chat or from a connected AI client.",
+        "A workflow with a schedule shows that the schedule starts after the first confirmation, and links to the open confirmation.",
+        "Add a note right from the Inbox, add a knowledge source from a web address with the CLI, and set the signing secret of a workflow’s webhook in the Cockpit or with the CLI.",
+        "Approved read steps now work when the address of a connector contains a path such as `/v1`, for example in the Airtable, Notion and Stripe recipes. Workflows with such a step ask for a new approval once.",
+        "Regular database backups include every table again. Row level security is no longer forced on the login that owns the tables, so a plain `pg_dump` works without extra options. For self-hosters: a login that owns the tables and is not a superuser is no longer restricted by row level security; the filters in the engine keep workspaces apart there."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "set the signing secret of a workflow's webhook in the Cockpit (#1779)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -3643,6 +3656,12 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Add a note right from the Inbox, add a knowledge source from a web address with the CLI, and set the signing secret of a workflow’s webhook in the Cockpit or with the CLI.",
       "Approved read steps now work when the address of a connector contains a path such as `/v1`, for example in the Airtable, Notion and Stripe recipes. Workflows with such a step ask for a new approval once.",
       "Regular database backups include every table again. Row level security is no longer forced on the login that owns the tables, so a plain `pg_dump` works without extra options. For self-hosters: a login that owns the tables and is not a superuser is no longer restricted by row level security; the filters in the engine keep workspaces apart there."
+    ],
+    "14.22.1": [
+      "Sending a problem report no longer hangs on “Sending …” while SubKit looks for similar Inbox entries. If the comparison takes too long, the report is saved without it.",
+      "On medium-sized windows, Details no longer opens by itself on top of the chat while the conversation list is open.",
+      "Errors under AI & models, in access grants and in notification settings say in your language what happened and what to do next.",
+      "Updated packages and base images, including Hono, the AI SDK, Ubuntu, SeaweedFS and Traefik."
     ]
   }
 };
