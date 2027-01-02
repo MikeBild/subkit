@@ -27,7 +27,7 @@ Turn 2 specified desktop journeys into automated journeys that the nightly runne
 - When: Choose “Report a problem” in the tray, describe the problem and send.
 - Read back through: Desktop and independent HTTP readback
 - Then:
-  - The tray entry opens the feedback dialog
+  - The tray entry opens a support request in the chat
   - The report carries client_kind desktop and is filed once
 
 ## Rules

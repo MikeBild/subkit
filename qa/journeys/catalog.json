@@ -23611,7 +23611,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1162
+        "line": 1290
       },
       "status": "automated",
       "criteria": [
@@ -23631,7 +23631,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1082
+        "line": 1212
       },
       "status": "automated",
       "criteria": [
@@ -23651,7 +23651,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1060
+        "line": 1191
       },
       "status": "automated",
       "criteria": [
@@ -23671,7 +23671,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 985
+        "line": 1108
       },
       "status": "automated",
       "criteria": [
@@ -23691,7 +23691,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1200
+        "line": 1341
       },
       "status": "automated",
       "criteria": [
@@ -23711,7 +23711,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 818
+        "line": 863
       },
       "status": "automated",
       "criteria": [
@@ -23731,7 +23731,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 879
+        "line": 925
       },
       "status": "automated",
       "criteria": [
@@ -23751,7 +23751,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 428
+        "line": 470
       },
       "status": "automated",
       "criteria": [
@@ -23771,7 +23771,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 501
+        "line": 545
       },
       "status": "automated",
       "criteria": [
@@ -23791,7 +23791,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 374
       },
       "status": "automated",
       "criteria": [
@@ -23811,7 +23811,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 476
+        "line": 522
       },
       "status": "automated",
       "criteria": [
@@ -23832,7 +23832,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 332
+        "line": 399
       },
       "status": "automated",
       "criteria": [
@@ -23852,7 +23852,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 332
+        "line": 411
       },
       "status": "automated",
       "criteria": [
@@ -23872,7 +23872,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 331
+        "line": 385
       },
       "status": "automated",
       "criteria": [
@@ -23892,7 +23892,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 448
       },
       "status": "automated",
       "criteria": [
@@ -23913,7 +23913,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 486
       },
       "status": "automated",
       "criteria": [
@@ -23934,7 +23934,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 390
+        "line": 430
       },
       "status": "automated",
       "criteria": [
@@ -23955,7 +23955,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 497
       },
       "status": "automated",
       "criteria": [
@@ -23996,7 +23996,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 570
+        "line": 591
       },
       "status": "automated",
       "criteria": [
@@ -24023,7 +24023,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 225
+        "line": 253
       },
       "status": "automated",
       "criteria": [
@@ -24043,7 +24043,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1128
+        "line": 1231
       },
       "status": "automated",
       "criteria": [
@@ -24403,7 +24403,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 685
       },
       "status": "automated",
       "criteria": [
@@ -24424,7 +24424,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 663
       },
       "status": "automated",
       "criteria": [
@@ -24445,7 +24445,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 696
+        "line": 736
       },
       "status": "automated",
       "criteria": [
@@ -24465,7 +24465,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 593
+        "line": 636
       },
       "status": "automated",
       "criteria": [
@@ -24485,7 +24485,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 691
+        "line": 716
       },
       "status": "automated",
       "criteria": [
@@ -24506,7 +24506,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 665
+        "line": 706
       },
       "status": "automated",
       "criteria": [
@@ -24526,7 +24526,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 674
       },
       "status": "automated",
       "criteria": [
@@ -24566,7 +24566,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 923
+        "line": 970
       },
       "status": "automated",
       "criteria": [
@@ -24587,7 +24587,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 793
+        "line": 840
       },
       "status": "automated",
       "criteria": [
@@ -24607,7 +24607,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 945
+        "line": 1067
       },
       "status": "automated",
       "criteria": [
@@ -24627,7 +24627,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 965
+        "line": 1086
       },
       "status": "automated",
       "criteria": [
@@ -24647,7 +24647,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1429
+        "line": 1572
       },
       "status": "automated",
       "criteria": [
@@ -24687,7 +24687,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 728
+        "line": 774
       },
       "status": "automated",
       "criteria": [
@@ -24707,7 +24707,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1141
+        "line": 1270
       },
       "status": "automated",
       "criteria": [
@@ -24727,7 +24727,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1328
+        "line": 1482
       },
       "status": "automated",
       "criteria": [
@@ -24747,7 +24747,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 749
+        "line": 794
       },
       "status": "automated",
       "criteria": [
@@ -24767,7 +24767,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 903
+        "line": 950
       },
       "status": "automated",
       "criteria": [
@@ -24787,7 +24787,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 863
+        "line": 907
       },
       "status": "automated",
       "criteria": [
@@ -24807,7 +24807,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1121
+        "line": 1248
       },
       "status": "automated",
       "criteria": [
@@ -24827,7 +24827,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1023
+        "line": 1152
       },
       "status": "automated",
       "criteria": [
@@ -24847,7 +24847,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 839
+        "line": 883
       },
       "status": "automated",
       "criteria": [
@@ -24867,7 +24867,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 772
+        "line": 816
       },
       "status": "automated",
       "criteria": [
@@ -24887,7 +24887,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 575
+        "line": 614
       },
       "status": "automated",
       "criteria": [
@@ -24907,7 +24907,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1501
+        "line": 1683
       },
       "status": "automated",
       "criteria": [
@@ -24927,7 +24927,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 528
+        "line": 578
       },
       "status": "automated",
       "criteria": [
@@ -24954,7 +24954,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1179
+        "line": 1310
       },
       "status": "automated",
       "criteria": [
@@ -25064,7 +25064,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1031
+        "line": 1134
       },
       "status": "automated",
       "criteria": [
@@ -39093,13 +39093,13 @@
       "goal": "Report a problem from the tray",
       "given": "Signed desktop build.",
       "action": "Choose “Report a problem” in the tray, describe the problem and send.",
-      "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
+      "expected": "A support request opens as a card in the chat with desktop diagnostics; the card says Sent and the report is filed in the Inbox.",
       "readback": "Feedback and intake item over the HTTP API.",
       "channel": "Desktop and independent HTTP readback",
       "status": "automated",
       "tier": "full",
       "criteria": [
-        "The tray entry opens the feedback dialog",
+        "The tray entry opens a support request in the chat",
         "The report carries client_kind desktop and is filed once"
       ],
       "suite": "desktop-nightly",
@@ -39827,7 +39827,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2142
+        "line": 2150
       },
       "suite": "desktop-nightly"
     },
@@ -39891,7 +39891,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2180
+        "line": 2188
       },
       "suite": "desktop-nightly"
     },
@@ -39912,7 +39912,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2195
+        "line": 2203
       },
       "suite": "desktop-nightly"
     },
@@ -39933,7 +39933,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2246
+        "line": 2254
       },
       "suite": "desktop-nightly"
     },
@@ -39954,7 +39954,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2260
+        "line": 2268
       },
       "suite": "desktop-nightly"
     },
@@ -39975,7 +39975,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2274
+        "line": 2282
       },
       "suite": "desktop-nightly"
     }
