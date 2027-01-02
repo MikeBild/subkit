@@ -126,7 +126,7 @@ const ITEM_FIELDS = ['id', 'title', 'body', 'note', 'state', 'category', 'versio
 async function emptyBodyEdit(ports) {
   const run = randomUUID();
   const original = `Original synthetic body ${run}`;
-  const revised = `Revised text · München ${run}`;
+  const revised = `Revised text · São Tomé 東京 ${run}`;
   const created = await ports.call('/v1/intake/items', {as: 'member', method: 'POST', body: {
     title: `QA14523 editable note ${run.slice(0, 8)}`, body: original, captured_at: new Date().toISOString(), client_request_id: randomUUID(),
   }});
