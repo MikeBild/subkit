@@ -48,3 +48,7 @@ local launcher of their own and also run sibling journeys; they stay as they are
 - Live proof: `bun qa/runner/cli.ts run --target main --only <id>`.
 
 One part.
+
+## Result on main
+
+All four journeys `passed`; the Engine log shows exactly the requests the harness claims.
