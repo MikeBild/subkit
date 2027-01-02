@@ -227,6 +227,7 @@ export function Collection<T>({
   loading = false,
   skeleton = DEFAULT_SKELETON,
   empty,
+  emptyAction,
   footerExtra,
   loadMore,
   onDone,
@@ -243,6 +244,7 @@ export function Collection<T>({
   loading?: boolean;
   skeleton?: CollectionSkeletonShape;
   empty?: ReactNode;
+  emptyAction?: ReactNode;
   footerExtra?: string | undefined;
   loadMore?: CollectionLoadMore | undefined;
   onDone?: ((item: T) => void) | undefined;
@@ -275,9 +277,7 @@ export function Collection<T>({
       e: () => {
         if (activeItem && onDone) onDone(activeItem);
       },
-      enter: () => {
-        if (activeItem) entry(activeItem).onOpen?.();
-      },
+      ...(activeItem ? { enter: () => entry(activeItem).onOpen?.() } : {}),
     },
     { enabled: keyboard },
   );
@@ -501,7 +501,9 @@ export function Collection<T>({
                 >
                   {c.reset}
                 </Button>
-              ) : null
+              ) : (
+                emptyAction
+              )
             }
           />
         ))

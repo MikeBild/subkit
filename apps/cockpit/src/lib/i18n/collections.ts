@@ -75,6 +75,8 @@ export const collectionsEn = {
   "agc.form": "Edit",
   "ibx.title": "Inbox",
   "ibx.archive": "Archive",
+  "ibx.add": "Add entry",
+  "ibx.addNote": "Add a note",
   "ibx.review.title": "Review",
   "ibx.review.nothingOpen": "Nothing is open here any more.",
   "ibx.review.notPermitted": "Your role may not read what this entry asks you to review.",
@@ -183,6 +185,8 @@ export const collectionsDe: Record<keyof typeof collectionsEn, string> = {
   "agc.form": "Bearbeiten",
   "ibx.title": "Eingang",
   "ibx.archive": "Archiv",
+  "ibx.add": "Eintrag hinzufügen",
+  "ibx.addNote": "Notiz hinzufügen",
   "ibx.review.title": "Prüfen",
   "ibx.review.nothingOpen": "Hier ist nichts mehr offen.",
   "ibx.review.notPermitted":

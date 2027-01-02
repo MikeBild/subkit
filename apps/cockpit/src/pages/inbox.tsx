@@ -48,6 +48,7 @@ import {
   sortByUrgency,
   tomorrowMorning,
 } from "@/features/inbox";
+import { IntakeNoteDialog, useIntakeCategories } from "@/features/knowledge";
 import {
   type AttentionAction,
   type AttentionItem,
@@ -110,6 +111,9 @@ function Inbox({
     enabled: canClips,
     queryFn: () => listIntakeClips(),
   });
+  const canWrite = canClips && permissions.includes("intake:write");
+  const categories = useIntakeCategories();
+  const [adding, setAdding] = useState(false);
   const [archive, setArchive] = useState(false);
   const [answering, setAnswering] = useState<{ conversationId: string; title: string } | null>(
     null,
@@ -271,15 +275,22 @@ function Inbox({
         count={loading ? undefined : items.length}
         primary={
           canClips || attention.enabled ? (
-            <Button
-              data-testid="inbox-archive-toggle"
-              type="button"
-              variant="outline"
-              aria-pressed={archive}
-              onClick={() => setArchive((current) => !current)}
-            >
-              {archive ? t("ibx.title") : t("ibx.archive")}
-            </Button>
+            <>
+              <Button
+                data-testid="inbox-archive-toggle"
+                type="button"
+                variant="outline"
+                aria-pressed={archive}
+                onClick={() => setArchive((current) => !current)}
+              >
+                {archive ? t("ibx.title") : t("ibx.archive")}
+              </Button>
+              {canWrite && !archive ? (
+                <Button data-testid="inbox-add" type="button" onClick={() => setAdding(true)}>
+                  {t("ibx.add")}
+                </Button>
+              ) : null}
+            </>
           ) : null
         }
       >
@@ -322,9 +333,31 @@ function Inbox({
               },
             ]}
             footerExtra={t("ibx.archiveNote")}
+            emptyAction={
+              canWrite && !archive ? (
+                <Button
+                  data-testid="inbox-add-note"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAdding(true)}
+                >
+                  {t("ibx.addNote")}
+                </Button>
+              ) : null
+            }
           />
         )}
       </CollectionPage>
+      {canWrite ? (
+        <IntakeNoteDialog
+          categories={categories.values}
+          initialCategory={categories.fallback}
+          open={adding}
+          onOpenChange={setAdding}
+          onCreated={() => setAdding(false)}
+        />
+      ) : null}
       <RecordSheet
         open={answering !== null}
         onOpenChange={(open) => !open && setAnswering(null)}
