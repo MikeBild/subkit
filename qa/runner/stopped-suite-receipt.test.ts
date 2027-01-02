@@ -194,6 +194,30 @@ test("bug #1799: task-budget names the stop of a case it never reached", () => {
   });
 });
 
+test("bug #1799: task-budget names the launcher stage that stopped it before its journey", () => {
+  const launcherStop = (files: Files) =>
+    inFolder(files, (dir) => {
+      const path = join(dir, "observations.json");
+      const run = spawnSync("python3", [join(ROOT, "qa/task-budget/receipt.py"), path, TAG], {
+        encoding: "utf8",
+      });
+      expect(run.stderr).toBe("");
+      return JSON.parse(run.stdout).cases as Case[];
+    });
+  const launcher = { last_stage: "compose-dependencies", command_exit: 1 };
+  const error = "dependency failed to start: container object-store exited (1)";
+  expectStopNamed(
+    launcherStop({ "launcher.json": launcher }),
+    "Stopped at compose-dependencies",
+    "The launcher ended without an error message",
+  );
+  expectStopNamed(
+    launcherStop({ "launcher.json": launcher, "launcher-stderr.txt": `starting\n${error}\n` }),
+    "Stopped at compose-dependencies",
+    error,
+  );
+});
+
 test("a stopped suite never publishes credentials", () => {
   const cases = receipt("keyboard-cockpit", {
     "observations.json": {
