@@ -11,7 +11,14 @@ const ROOT = resolve(import.meta.dir, "../..");
 const VERSION = "14.21.0";
 const TAG = `v${VERSION}`;
 const COMPOSE_ERROR = "dependency failed to start: container object-store exited (1)";
-const ENGINE_ERROR = "The database refused the connection";
+const ENGINE_ERROR = "connect ECONNREFUSED 127.0.0.1:5432";
+// An Engine that cannot boot logs the reason as its fatal event and then still shuts down.
+const ENGINE_LOG = [
+  { level: "fatal", action: "boot.failed", msg: "engine failed to boot", error: ENGINE_ERROR },
+  { level: "error", action: "shutdown.error", msg: "error during shutdown" },
+]
+  .map((event) => JSON.stringify(event))
+  .join("\n");
 
 const STAND_INS: Readonly<Record<string, string>> = {
   docker: `#!/bin/bash
@@ -33,7 +40,7 @@ const PIN = `export QA_PIN_TAG=${TAG} QA_PIN_RELEASE_JSON={} QA_PIN_ENGINE_IMAGE
 
 const ASSETS: Readonly<Record<string, string>> = {
   "docker-compose.yml": "services: {}\n",
-  engine_linux_x64: `#!/bin/bash\n[[ "$PATH" == *:ready-engine ]] && exec sleep 60\necho '${JSON.stringify({ level: "fatal", msg: ENGINE_ERROR })}'\nexit 1\n`,
+  engine_linux_x64: `#!/bin/bash\n[[ "$PATH" == *:ready-engine ]] && exec sleep 60\necho '${ENGINE_LOG}'\nexit 1\n`,
   "subkit-linux-x64": `#!/bin/bash\necho ${VERSION}\n`,
 };
 
