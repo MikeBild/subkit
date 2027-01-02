@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the signed-in tray journeys (QA-11). They never launch SubKit."""
 import json
+import re
 import sys
 import threading
 import unittest
@@ -11,6 +12,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import expectations  # noqa: E402
 import journeys  # noqa: E402
 import run  # noqa: E402
 import tray_journeys as tray  # noqa: E402
@@ -125,6 +127,90 @@ class ReadbackTest(unittest.TestCase):
 
     def test_unreachable_engine_returns_none(self):
         self.assertIsNone(tray.intake_items("http://127.0.0.1:1", "sk_test"))
+
+
+class ReconnectTest(unittest.TestCase):
+    """bug #1621: the app reconnects with a growing delay, so it must keep running until the note arrived."""
+
+    def resume(self, arrives_after, start=True):
+        clock = {"now": 1000.0}
+        calls = []
+        journey = journeys.by_id()[CAPTURE]
+
+        class Ctx:
+            signin_origin = "http://localhost:1"
+            nonce = NONCE
+            outage = {"stopped": True}
+            captures = {}
+
+            def record(self, name, transcript, steps):
+                calls.append(name)
+
+        def sleep(seconds):
+            clock["now"] += seconds
+
+        def items(*_):
+            arrived = arrives_after is not None and clock["now"] - 1000 >= arrives_after
+            return [item(NONCE, NONCE)] if arrived else []
+
+        def observe():
+            calls.append("observe")
+            return {"status": "completed", "captures": {"menu_reconnected": []}}
+
+        ctx = Ctx()
+        with patch.object(run, "engine_control", return_value=start), \
+                patch.object(run.time, "time", lambda: clock["now"]), patch.object(run.time, "sleep", sleep), \
+                patch.object(run.tray_journeys, "intake_items", items):
+            run.resume_after_outage(ctx, journey, {"status": "completed"}, 1000 + journey.timeout, observe)
+        return ctx, calls, clock["now"] - 1000
+
+    def test_the_wait_covers_the_longest_reconnect_delay_of_the_app(self):
+        source = (HERE.parents[2] / "packages/shared/src/backoff.ts").read_text()
+        longest = int(re.search(r"BACKOFF_MAX_MS = ([0-9_]+)", source)[1].replace("_", "")) / 1000
+        self.assertGreater(run.RECONNECT_SECONDS, longest)
+
+    def test_a_note_delivered_after_a_long_delay_is_seen_before_the_app_is_read_and_ended(self):
+        ctx, calls, waited = self.resume(arrives_after=58)
+        self.assertTrue(ctx.outage["reconnect"]["delivered"])
+        self.assertGreaterEqual(waited, 58)
+        self.assertEqual(calls, ["observe", "phase 1 reconnected"])
+        self.assertIn("menu_reconnected", ctx.captures)
+
+    def test_a_note_that_never_arrives_ends_the_wait_and_still_fails(self):
+        ctx, calls, waited = self.resume(arrives_after=None)
+        self.assertFalse(ctx.outage["reconnect"]["delivered"])
+        self.assertLess(waited, run.RECONNECT_SECONDS + 5)
+        self.assertEqual(calls, ["observe", "phase 1 reconnected"])
+        self.assertFalse(tray.delivered_once([], NONCE)["passed"])
+
+    def test_an_engine_that_does_not_start_is_not_waited_for(self):
+        ctx, calls, waited = self.resume(arrives_after=0, start=False)
+        self.assertFalse(ctx.outage["started"])
+        self.assertEqual((calls, waited), ([], 0))
+
+
+class SupportCardTest(unittest.TestCase):
+    """bug #1822: signed in and online, the menu bar entry opens the support card in the chat."""
+
+    def setUp(self):
+        self.journey = journeys.by_id()[REPORT]
+        self.steps = self.journey.phases[1]
+
+    def test_the_quoted_promises_exist_in_the_product(self):
+        result = expectations.check(HERE.parents[2])
+        self.assertNotIn(REPORT, result["skip"])
+        self.assertEqual(result["lines"][REPORT], [[path, line] for path, line, _ in self.journey.basis])
+
+    def test_sent_cannot_match_the_sent_along_label_of_the_draft(self):
+        sent = next(s for s in self.steps if s.get("any") == ["Sent"])
+        self.assertTrue(sent["assert"])
+        self.assertFalse(sent["contains"])
+        self.assertFalse(sent["ocr"])
+
+    def test_a_report_kept_offline_or_refused_is_not_sent(self):
+        refused = next(s for s in self.steps if s["op"] == "absent_text")
+        self.assertTrue(refused["assert"])
+        self.assertEqual(refused["any"], ["Saved offline", "Not sent"])
 
 
 class JourneyShapeTest(unittest.TestCase):

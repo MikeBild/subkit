@@ -25,8 +25,8 @@ per-run nonce (`{nonce}`) into the note or report so the HTTP readback finds exa
 
 | Journey | Desktop channel (native Accessibility) | Independent channel |
 | --- | --- | --- |
-| `chat-first-11-tray-capture-offline-queued` | Phase 1 starts with the fixture Engine stopped; Quick note … in the menu bar (asserted enabled), type the note, Into the inbox, read the menu bar; the Engine is started again and the same process is observed while it reconnects | `GET /v1/intake/items` + each item reopened: exactly one item carries the nonce |
-| `chat-first-13-desktop-tray-report-problem` | Report a problem… in the menu bar (asserted), the feedback dialog (“What happened?”) opens, describe, Send, “Thanks, your report arrived.” | `GET /v1/intake/items?category=feedback` + reopen: exactly one feedback item carries the nonce and its diagnostics read `- Client: desktop` |
+| `chat-first-11-tray-capture-offline-queued` | Phase 1 starts with the fixture Engine stopped; Quick note … in the menu bar (asserted enabled), type the note, Into the inbox, read the menu bar; the Engine is started again and the same process keeps running until the note is in the Inbox or 75 s are over (the app waits up to 60 s between two attempts) | `GET /v1/intake/items` + each item reopened: exactly one item carries the nonce |
+| `chat-first-13-desktop-tray-report-problem` | Report a problem… in the menu bar (asserted), the support card (“Describe briefly what isn’t working.”) opens in the chat, describe, Send, the card says “Sent” | `GET /v1/intake/items?category=feedback` + reopen: exactly one feedback item carries the nonce and its diagnostics read `- Client: desktop` |
 
 “The tray shows the waiting capture” is decided by comparing the menu bar titles before (signed in,
 online) and after the offline capture: a new entry must name a note/capture and that it waits

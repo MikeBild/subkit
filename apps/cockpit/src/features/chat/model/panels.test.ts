@@ -20,6 +20,21 @@ describe("chat panels", () => {
     });
   });
 
+  test("remembered details stay closed where they would cover the chat", () => {
+    expect(initialChatPanels({ width: 1024, list: "open", details: "open" })).toEqual({
+      listOpen: true,
+      detailsOpen: false,
+    });
+    expect(initialChatPanels({ width: 1024, list: "closed", details: "open" })).toEqual({
+      listOpen: false,
+      detailsOpen: true,
+    });
+    expect(initialChatPanels({ width: 1280, list: "open", details: "open" })).toEqual({
+      listOpen: true,
+      detailsOpen: true,
+    });
+  });
+
   test("only open and closed are remembered", () => {
     expect(storedPanel("open")).toBe("open");
     expect(storedPanel("closed")).toBe("closed");
