@@ -18,6 +18,7 @@ from pathlib import Path
 
 HARNESS = [
     "qa/exploratory/clipper-nightly/suite.mjs",
+    "qa/exploratory/clipper-nightly/documented.mjs",
     "qa/exploratory/clipper-nightly/run.sh",
     "qa/exploratory/clipper-nightly/native_ui.py",
     "qa/exploratory/clipper-nightly/check-journeys.py",

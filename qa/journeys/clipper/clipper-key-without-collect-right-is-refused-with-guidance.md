@@ -11,6 +11,6 @@ Web Clipper journey. Generated from `qa/journeys/catalog.json`; edit the catalog
 
 **Then (acceptance criteria):**
 
-1. The message “The API key lacks intake:read. …" or "… lacks intake:write. …” is shown (Create a key with the **Web Clipper** preset under **API access**. Your draft stays).
+1. The message “Your account cannot collect clips. Ask for the intake:write permission. Your draft is still saved.” is shown (Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved).
 
 Harness: [`qa/exploratory/clipper-nightly/suite.mjs`](../../../qa/exploratory/clipper-nightly/suite.mjs)

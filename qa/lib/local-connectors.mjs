@@ -110,6 +110,16 @@ export function mcpDiscoveryRequests(hits, path) {
     posts.length === methods.length && methods.every((rpc, i) => posts[i].rpc === rpc);
 }
 
+/** The same inspection, optionally opened by one `server/discover` that the server does not support. */
+export function mcpDiscoveryWithFallback(hits, path) {
+  const rows = receiverTrace(hits);
+  if (rows[0]?.rpc !== 'server/discover') return mcpDiscoveryRequests(rows, path);
+  const [first, ...rest] = rows;
+  return first.method === 'POST' && first.path === path && !first.query &&
+    rest[0]?.rpc === 'initialize' && rest[1]?.rpc === 'notifications/initialized' &&
+    mcpDiscoveryRequests(rest, path);
+}
+
 /** The access key id of an AWS SigV4 `Authorization` header (`… Credential=<id>/<date>/…`), else null. */
 export const sigv4AccessKey = header => {
   const value = String(header ?? '');

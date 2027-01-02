@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { createServer } from 'node:http';
 import { setTimeout as pause } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { approvalCard, startApprovalModel } from '../../lib/recipe-approval.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 const { QA_BASE: base, QA_HISTORY_OUTPUT: evidence, QA_POSTGRES_SOURCE: source,
@@ -244,7 +244,7 @@ try {
     const expected = psql('SELECT id FROM events ORDER BY created_at DESC LIMIT 3').split('\n').map(Number);
     const result = await run('recent-rows', { ...table, limit: 3 });
     row.actual = { expected, output: result.output };
-    check('latest IDs', () => assert.deepEqual(result.output?.map(r => r.id), expected));
+    check('latest IDs', () => assert.deepEqual(result.output?.map(r => (r.row ?? r).id), expected));
     const configured = await run('recent-rows', { ...table, limit: 3 },
       { query: 'SELECT * FROM public.events ORDER BY created_at DESC LIMIT $1', params: ['${input.limit}'] });
     row.configured = { expected, observed: configured.output?.map(r => r.id) ?? null };
@@ -258,59 +258,21 @@ try {
   report.finished = new Date().toISOString();
   writeFileSync(join(evidence, 'business-receipt.json'), JSON.stringify(report, null, 2) + '\n');
   await browser?.close();
-  if (model) await new Promise(resolve => model.close(resolve));
+  await model?.close();
 }
 
 async function directControls(tenant) {
   const controls = [];
   report.directControls = controls;
-  let invocation;
-  const modelCredential = randomUUID();
-  model = createServer(async (req, res) => {
-    if (req.method !== 'POST' || req.url !== '/v1/chat/completions' ||
-      req.headers.authorization !== 'Bearer ' + modelCredential) {
-      res.writeHead(404).end();
-      return;
-    }
-    let raw = '';
-    for await (const chunk of req) raw += chunk;
-    const body = JSON.parse(raw);
-    const toolName = invocation?.tool ?? 'call_connector';
-    const prior = body.messages.some(message => message.tool_calls?.some(call => call.function.name === toolName));
-    const user = JSON.stringify(body.messages.findLast(message => message.role === 'user')?.content);
-    const allowed = body.tools?.some(tool => tool.function.name === toolName);
-    const call = invocation && user?.includes(invocation.marker) && !prior && allowed ? {
-      index: 0, id: 'call_' + invocation.marker, type: 'function',
-      function: { name: toolName, arguments: JSON.stringify(invocation.args) },
-    } : null;
-    if (invocation && user?.includes(invocation.marker)) invocation.modelEvents.push({ offered: allowed, requested: Boolean(call), prior });
-    const meta = { id: 'postgres-control-model', created: 1, model: body.model };
-    const content = call ? null : 'Synthetic PostgreSQL control finished.';
-    const finish = call ? 'tool_calls' : 'stop';
-    const usage = { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 };
-    if (!body.stream) {
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...meta, usage,
-        object: 'chat.completion', choices: [{ index: 0, finish_reason: finish,
-          message: { role: 'assistant', content, ...(call && { tool_calls: [call] }) } }] }));
-      return;
-    }
-    res.writeHead(200, { 'content-type': 'text/event-stream' });
-    const frame = (choices, extra) => res.write('data: ' + JSON.stringify({ ...meta,
-      object: 'chat.completion.chunk', choices, ...extra }) + '\n\n');
-    frame([{ index: 0, delta: { role: 'assistant', ...(call ? { tool_calls: [call] } : { content }) }, finish_reason: null }]);
-    frame([{ index: 0, delta: {}, finish_reason: finish }]);
-    frame([], { usage });
-    res.end('data: [DONE]\n\n');
-  });
-  await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
+  model = await startApprovalModel('Synthetic PostgreSQL control finished.');
   const set = (path, value, workspace = false) => api('/v1/settings/' + path + (workspace ? '?tenant=' + tenant : ''),
     { method: 'PUT', body: { value } });
-  await set('llm.providers.openai.base_url', 'http://127.0.0.1:' + model.address().port + '/v1');
-  await set('llm.providers.openai.api_key', modelCredential);
+  await set('llm.providers.openai.base_url', model.baseUrl);
+  await set('llm.providers.openai.api_key', model.credential);
   await set('llm.provider', 'openai');
   await set('llm.model', 'gpt-4.1-mini', true);
   await set('llm.provider', 'openai', true);
-  await set('llm.api_key', modelCredential, true);
+  await set('llm.api_key', model.credential, true);
   const revision = (await api('/v1/settings')).active_revision;
   for (let i = 0; i < 35; i++) {
     if (readFileSync('engine.private.log', 'utf8').split('\n').some(line => {
@@ -337,8 +299,9 @@ async function directControls(tenant) {
     const marker = 'ledger-' + randomUUID().slice(0, 8);
     const row = { id, sql, parameters, expected, before, modelEvents: [] };
     controls.push(row);
-    invocation = { marker, tool: workflow ? 'wf_' + workflow.draftSlug : 'call_connector',
+    const invocation = { marker, tool: workflow ? 'wf_' + workflow.draftSlug : 'call_connector',
       args: workflow ? workflow.input : { connector_id: connector.id, sql, parameters, allow_writes: true }, modelEvents: row.modelEvents };
+    model.use(invocation);
     row.tool = invocation.tool;
     const page = session.page;
     const started = performance.now();
@@ -346,8 +309,7 @@ async function directControls(tenant) {
       await page.goto(base + '/cockpit/chat/new');
       await page.getByTestId('chat-composer-input').fill('Run the reviewed synthetic merchant operation using Owned merchant datastore. Reference ' + marker);
       await page.getByTestId('chat-composer-submit').click();
-      const allow = page.getByRole('button', { name: workflow ? 'Run once' : 'Allow once', exact: true }).first();
-      await allow.waitFor({ timeout: 14000 });
+      const allow = await approvalCard(page, invocation);
       row.approvalText = workflow ? (await page.getByTestId('chat-workspace').innerText()).slice(-2400)
         : await page.getByTestId(/^chat-(message-[0-9]+-)?approval$/).filter({ visible: true }).first().innerText();
       assert.deepEqual(snapshot(), before);
@@ -443,10 +405,12 @@ async function directControls(tenant) {
       assert.deepEqual(actual, expected);
       if (workflow && /^(count|recent|export)/.test(id)) {
         await page.goto(base + '/cockpit/runs/' + row.liveRun.id);
+        const stepsToggle = page.getByTestId('run-detail-steps-toggle');
+        await stepsToggle.waitFor();
+        if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
         await page.getByTestId('run-detail-step-0').click();
-        const technical = page.getByTestId('run-step-technical');
-        await technical.getByText('Technical details', { exact: true }).first().click();
-        const output = technical.getByTestId('run-step-output');
+        await page.getByTestId('run-step-technical-toggle').click();
+        const output = page.getByTestId('run-step-output');
         await output.waitFor({ timeout: 5000 });
         const rendered = await output.innerText();
         if (id.startsWith('export')) {
@@ -496,7 +460,7 @@ async function directControls(tenant) {
       } : {}).catch(() => null);
       await approved('recent-' + (configured ? 'configured' : 'shipped'), null, null, baseline, current.attempts.at(-1));
       const row = controls.at(-1);
-      row.recent = { oracle, observed: row.liveRun?.output?.map(item => item.id ?? item.column_name) };
+      row.recent = { oracle, observed: row.liveRun?.output?.map?.(item => (item.row ?? item).id ?? item.column_name) };
       row.businessStatus = JSON.stringify(row.recent.observed) === JSON.stringify(oracle) ? 'passed' : 'failed';
     }
     if (!process.env.QA_PG_RECENT_ONLY) {

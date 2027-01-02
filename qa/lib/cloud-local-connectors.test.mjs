@@ -110,7 +110,7 @@ test('the hosted sign-in carries tenant context and CSRF and records only non-se
         assert.equal(headers.get('cookie'), pending);
         if (method === 'GET') return Response.json({ email: 'cloud-member@example.test', csrf_token: 'registration-csrf' });
         assert.equal(headers.get('x-subkit-onboarding-csrf'), 'registration-csrf');
-        assert.equal(JSON.parse(options.body).llm_provider, 'mock');
+        assert.deepEqual(JSON.parse(options.body), { display_name: 'QA Cloud Member', workspace_name: 'QA Hosted Workspace', timezone: 'UTC' });
         return Response.json({ redirect_to: '/cockpit' }, { headers: { 'set-cookie': session + '; HttpOnly' } });
       case '/v1/cockpit/bootstrap':
         assert.equal(headers.get('cookie'), session);

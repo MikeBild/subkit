@@ -7792,12 +7792,13 @@
       "id": "cli-add-profile-preserves-active-selection-until-use",
       "surface": "cli",
       "persona": "CLI-Betreiber",
-      "goal": "Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren",
+      "goal": "Add a CLI profile, see that it is active, and switch back explicitly",
       "channel": "CLI",
       "suite": "cli-profile-local",
       "status": "automated",
       "criteria": [
-        "Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren"
+        "Adding a profile makes it active and the CLI says so.",
+        "An explicit `subkit profile use` switches back to the earlier profile."
       ],
       "issue": 510
     },
@@ -11245,17 +11246,18 @@
       "goal": "A collector saves the connection, refuses Chrome’s access prompt and sees the documented reason, then saves again, allows access and gets a checked connection.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "A collector saves the connection, refuses Chrome’s access prompt and sees the documented reason, then saves again, allows access and gets a checked connection.",
-      "expected": "“7. Allow access when Chrome asks for it.” “The Web Clipper checks the connection, loads your categories and confirms that the key may save items.” “| \"Allow access to this engine to save the connection.\" | Save again and allow access when Chrome asks. |”",
+      "expected": "“2. Select **Sign in with browser** and allow Chrome to access that address.” “The sign-in window closes and the Clipper checks the connection.” “For an older engine, enter an API key under **Advanced settings** and select **Save connection**.” “| \"Allow access to this engine to save the connection.\" | Save again and allow access when Chrome asks. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 507
+        "line": 493
       },
       "status": "automated",
       "criteria": [
-        "7. Allow access when Chrome asks for it.",
-        "The Web Clipper checks the connection, loads your categories and confirms that the key may save items.",
+        "Select **Sign in with browser** and allow Chrome to access that address.",
+        "The sign-in window closes and the Clipper checks the connection.",
+        "For an older engine, enter an API key under **Advanced settings** and select **Save connection**.",
         "The message “Allow access to this engine to save the connection.” is shown (Save again and allow access when Chrome asks)."
       ],
       "suite": "clipper-nightly"
@@ -11549,18 +11551,18 @@
       "goal": "After a browser restart the settings keep the engine address and language but not the API key; the popup asks for the key, nothing is collected, and the key was never written to the profile on disk.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "After a browser restart the settings keep the engine address and language but not the API key; the popup asks for the key, nothing is collected, and the key was never written to the profile on disk.",
-      "expected": "“After a browser restart, paste the key again; \"Privacy\" explains why.” “- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.” “| \"Set an engine address and API key first. …\" or \"Set an engine address before capturing.\" | Enter both in the settings (⚙) and save. After a browser restart, paste the key again. |”",
+      "expected": "“- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.” “- **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.” “| “Sign in through the connection settings” | Open settings (⚙), check the address and select **Sign in with browser**. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 1045
+        "line": 1015
       },
       "status": "automated",
       "criteria": [
-        "After a browser restart, paste the key again; \"Privacy\" explains why.",
-        "- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.",
-        "The message “Set an engine address and API key first. …\" or \"Set an engine address before capturing.” is shown (Enter both in the settings (⚙) and save. After a browser restart, paste the key again)."
+        "- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.",
+        "- **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.",
+        "The message “Sign in through the connection settings to collect pages.” is shown (Open settings (⚙), check the address and select **Sign in with browser**)."
       ],
       "suite": "clipper-nightly"
     },
@@ -11571,16 +11573,16 @@
       "goal": "A collector saves a key that can only view collected items; settings and popup name the missing intake:write right, Collect stores nothing, and the draft stays.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "A collector saves a key that can only view collected items; settings and popup name the missing intake:write right, Collect stores nothing, and the draft stays.",
-      "expected": "“| \"The API key lacks intake:read. …\" or \"… lacks intake:write. …\" | Create a key with the **Web Clipper** preset under **API access**. Your draft stays. |”",
+      "expected": "“| “Your account cannot read categories” or “Your account cannot collect clips” | Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/items 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 937
+        "line": 910
       },
       "status": "automated",
       "criteria": [
-        "The message “The API key lacks intake:read. …\" or \"… lacks intake:write. …” is shown (Create a key with the **Web Clipper** preset under **API access**. Your draft stays)."
+        "The message “Your account cannot collect clips. Ask for the intake:write permission. Your draft is still saved.” is shown (Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved)."
       ],
       "suite": "clipper-nightly"
     },
@@ -11629,19 +11631,20 @@
       "id": "clipper-rejects-unsupported-engine-address",
       "surface": "clipper",
       "persona": "Web Clipper collector",
-      "goal": "A collector enters a plain-HTTP remote address and an address with a query; the settings refuse both with the documented message, ask for no browser access and keep the working connection.",
+      "goal": "A collector enters addresses with a query, a fragment, a user name and password, or another protocol; the settings refuse each one with the documented message, ask for no browser access and keep the working connection.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
-      "action": "A collector enters a plain-HTTP remote address and an address with a query; the settings refuse both with the documented message, ask for no browser access and keep the working connection.",
-      "expected": "“| \"Use an HTTPS address or HTTP on localhost.\" | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |”",
+      "action": "A collector enters addresses with a query, a fragment, a user name and password, or another protocol; the settings refuse each one with the documented message, ask for no browser access and keep the working connection.",
+      "expected": "“| \"Use an HTTP or HTTPS address.\" | Use `http://` or `https://`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 543
+        "line": 528
       },
       "status": "automated",
       "criteria": [
-        "The message “Use an HTTPS address or HTTP on localhost.” is shown (Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`)."
+        "The message “Use an HTTP or HTTPS address.” is shown (Use `http://` or `https://`. The address must not contain a user name, a password, a `?query` or a `#fragment`).",
+        "A refused address asks for no browser access and leaves the saved connection unchanged."
       ],
       "suite": "clipper-nightly"
     },

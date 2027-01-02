@@ -29,6 +29,8 @@ function stockMeasurements(cases) {
         recipe: row.recipe ?? null,
         execution_outcome: row.execution_outcome?.kind ?? null,
         provider_statuses: Array.isArray(row.requests) ? row.requests.map((request) => request.status ?? null) : [],
+        ...(row.error ? { error: row.error } : {}),
+        ...(row.message ? { message: row.message } : {}),
       })),
   );
 }
@@ -46,7 +48,31 @@ function stockResult(rows) {
   return complete ? "passed" : "inconclusive";
 }
 
-function stockCase(rows) {
+// A held write settles only through a live run of the same unchanged recipe after a one-time approval.
+function settleHeldWrites(rows, oneTimeRuns) {
+  return rows.map((row) => {
+    if (row.execution_outcome !== "held" || row.provider_statuses.length > 0) return row;
+    const once = oneTimeRuns.find((run) => run.recipe === row.recipe);
+    if (!once) return row;
+    const verified = once.status === "passed" && once.execution_outcome?.kind === "succeeded" && substantive(once.readback);
+    return {
+      ...row,
+      execution_outcome: verified ? "succeeded" : once.status === "failed" ? "failed" : "held",
+      provider_statuses: (once.requests ?? []).map((request) => request.status ?? null),
+      first_outcome: "held",
+      one_time_approval: {
+        status: once.status,
+        decision_status: once.decision_status ?? null,
+        execution_id: once.execution_id ?? null,
+        readback: once.readback ?? null,
+        ...(once.diagnostic ? { diagnostic: once.diagnostic } : {}),
+      },
+    };
+  });
+}
+
+function stockCase(measured, oneTimeRuns) {
+  const rows = settleHeldWrites(measured, oneTimeRuns);
   let status = stockResult(rows);
   if (status === "passed") {
     const expected = ["list-bases", "list-tables", "create-record", "get-record", "update-record", "list-records-formula", "delete-record"];
@@ -130,15 +156,16 @@ export function receiptFromObservations(observations) {
   const configuredCases = observations.cases.map((caseRecord) => {
     assert.ok(Array.isArray(caseRecord.measurements), `${caseRecord.id} measurements missing`);
     if (!["passed", "passed_with_explicit_configuration"].includes(caseRecord.status)) {
+      const status = caseRecord.status === "failed" && caseRecord.product_discrepancy ? "failed" : "inconclusive";
       return {
         id: SOURCE_TO_CATALOG.get(caseRecord.id),
         title: caseRecord.expected,
-        status: "inconclusive",
+        status,
         steps: [shippedStep(caseRecord), {
           id: "independent-fixture-readback",
           expected: caseRecord.expected,
           actual: caseRecord.diagnostic || "The independent provider readback did not complete.",
-          status: "inconclusive",
+          status,
           evidence: "observations.json",
         }],
       };
@@ -154,7 +181,7 @@ export function receiptFromObservations(observations) {
     schema_version: 1,
     release: observations.release,
     suite: "airtable-inventory",
-    cases: [...configuredCases, stockCase(stockMeasurements(observations.cases))],
+    cases: [...configuredCases, stockCase(stockMeasurements(observations.cases), observations.one_time_runs ?? [])],
   };
   assert.deepEqual(new Set(result.cases.map((row) => row.id)), AIRTABLE_INVENTORY_CASE_IDS);
   return result;

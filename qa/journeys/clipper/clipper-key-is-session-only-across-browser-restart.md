@@ -11,8 +11,8 @@ Web Clipper journey. Generated from `qa/journeys/catalog.json`; edit the catalog
 
 **Then (acceptance criteria):**
 
-1. After a browser restart, paste the key again; "Privacy" explains why.
-2. - **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.
-3. The message “Set an engine address and API key first. …" or "Set an engine address before capturing.” is shown (Enter both in the settings (⚙) and save. After a browser restart, paste the key again).
+1. - **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.
+2. - **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.
+3. The message “Sign in through the connection settings to collect pages.” is shown (Open settings (⚙), check the address and select **Sign in with browser**).
 
 Harness: [`qa/exploratory/clipper-nightly/suite.mjs`](../../../qa/exploratory/clipper-nightly/suite.mjs)

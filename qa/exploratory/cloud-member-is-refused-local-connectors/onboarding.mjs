@@ -48,8 +48,7 @@ export async function onboardMember(journey) {
     throw new Error('The pending registration does not identify the fixture member.');
   const completed = await journey.api(onboarding, { method: 'POST',
     headers: { ...pending, 'x-subkit-onboarding-csrf': registration.csrf_token }, body: {
-      display_name: 'QA Cloud Member', workspace_name: 'QA Hosted Workspace', timezone: 'UTC',
-      llm_provider: 'mock', llm_api_key: 'synthetic-model-key' } });
+      display_name: 'QA Cloud Member', workspace_name: 'QA Hosted Workspace', timezone: 'UTC' } });
   if (completed.status !== 200) throw new Error('Onboarding returned HTTP ' + completed.status + ' ' + (completed.result?.code ?? ''));
   const session = { cookie: cookieFrom(completed.response, 'subkit_session'), origin: base };
   const bootstrap = await journey.ok('/v1/cockpit/bootstrap', { headers: session });

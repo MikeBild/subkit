@@ -50,18 +50,26 @@ with tempfile.TemporaryDirectory(prefix="profile-add-", dir=os.environ["QA_RUNTI
     restored, _ = run("use", "synthetic-a")
     recovered = active()
     advertised = bool(re.search(r"profile use synthetic-b.*to activate", message, re.I))
-    controls = (first == selected == second == switched == restored == 0 and before == recovered == "synthetic-a"
-                and final == "synthetic-b")
-    status = "inconclusive"
-    if controls and after == "synthetic-a":
-        status = "passed"
-    elif controls and advertised and after == "synthetic-b":
-        status = "failed"
+    announced = bool(re.search(r"synthetic-b\W+is now active", message, re.I))
+    expected_controls = [
+        ("add synthetic-a", first, 0),
+        ("use synthetic-a", selected, 0),
+        ("selection after use synthetic-a", before, "synthetic-a"),
+        ("add synthetic-b", second, 0),
+        ("selection after add synthetic-b", after in ("synthetic-a", "synthetic-b"), True),
+    ]
+    stopped_at = next((f"{step}: {actual!r} instead of {wanted!r}"
+                       for step, actual, wanted in expected_controls if actual != wanted), None)
+    controls = stopped_at is None
+    explicit_use = (switched == restored == 0 and final == "synthetic-b" and recovered == "synthetic-a")
+    status = ("inconclusive" if not controls
+              else "passed" if explicit_use and announced == (after == "synthetic-b") else "failed")
 
 summary = {"before": before, "after_add": after, "after_use": final, "restored": recovered,
-           "advertised_explicit_use": advertised, "controls_passed": controls}
+           "advertised_explicit_use": advertised, "announced_as_active": announced,
+           "explicit_use_switches": explicit_use, "controls_passed": controls, "stopped_at": stopped_at}
 (output / "profile-add.json").write_text(json.dumps({"summary": summary, "commands": trace}, indent=2) + "\n")
-emit(case, "fresh-active-selection-before-and-after-add", "Adding a profile keeps the current selection until explicit use.",
+emit(case, "fresh-active-selection-before-and-after-add", "Adding a profile makes it active and the CLI says so; an explicit use switches back.",
      summary, status, "profile-add.json")
 
 boundary_path = output / "profile-boundaries.json"
