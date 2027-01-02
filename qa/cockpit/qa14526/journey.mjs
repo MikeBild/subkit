@@ -136,8 +136,17 @@ async function staleLogoJourney() {
     if (o.cliStatuses.length >= 3) break;
     await delay(250);
   }
-  step('logo: fresh Cockpit of the member');
+  step('logo: installed Cockpit of the member');
   const page = await cockpit(member);
+  // The workspace logo lives in the installed Cockpit; the browser rail holds the workspace switcher instead.
+  const installation = await page.evaluate(async () => {
+    const { csrf_token } = await (await fetch('/v1/cockpit/bootstrap')).json();
+    const res = await fetch('/v1/cockpit/installations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-subkit-csrf': csrf_token }, body: '{}' });
+    return { status: res.status, url: (await res.json()).start_url };
+  });
+  fail(installation.status === 200, 'installing the Cockpit answered HTTP ' + installation.status);
+  await page.goto(base + installation.url);
+  await page.getByTestId('cockpit-wordmark-name').filter({ visible: true }).first().waitFor();
   const logo = page.getByTestId('cockpit-wordmark-icon').locator('img').filter({ visible: true }).first();
   const visible = await logo.waitFor().then(() => true, () => false);
   o.cockpit = { visible: false, revision: null, sha256: null };
@@ -171,8 +180,8 @@ async function activatedSettingJourney() {
   const toggle = page.locator('[data-setting-path="' + setting + '"]').getByRole('switch');
   const shown = async () => (await toggle.getAttribute('aria-checked')) === 'true';
   await page.getByTestId('nav-settings').filter({ visible: true }).first().click();
-  await page.getByTestId('settings-area-nav-expert').click();
-  await page.getByTestId('settings-section-link-llm').click();
+  await page.getByTestId('settings-area-nav-expert').filter({ visible: true }).first().click();
+  await page.getByTestId('settings-section-link-llm').filter({ visible: true }).first().click();
   await toggle.waitFor();
   o.before = { ...await engine(), shown: await shown() };
   step('setting: change, save and activate it');

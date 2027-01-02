@@ -34,7 +34,8 @@ edge; reads are bound to the revision; `--revision <n>` is optional) and `settin
 
 1. Stale logo: the owner publishes a logo, the CLI exports it, the owner publishes another one. The CLI asks for the
    obsolete revision with the same destination, then for the current one. Read back: file hashes, an invited member's own
-   HTTP downloads, the status of each CLI request in the Engine log, the logo in the member's fresh Cockpit session.
+   HTTP downloads, the status of each CLI request in the Engine log, the logo in the member's installed Cockpit
+   (`BrandingWordmark` in `apps/cockpit/src/app/shell.tsx`; the browser rail holds the workspace switcher instead).
 2. Activated setting: the administrator turns the switch on in the Cockpit and saves. A second administrator reads
    `llm.context_1m` and the runtime revisions over HTTP before and after; the reloaded Cockpit must show the switch on.
 

@@ -18,7 +18,7 @@ blocked verdict per selected journey and exits 77.
 1. Stale logo: the owner publishes a logo, the signed CLI exports it, and the owner publishes another logo. The CLI then
    exports the obsolete and the current revision to the same file. Read back: the file's hash after each export, an
    invited member's own HTTP downloads, the status of every CLI request in the Engine log, and the logo in that member's
-   fresh Cockpit session.
+   installed Cockpit (the browser rail shows the workspace switcher instead of the logo).
 2. Activated setting: the administrator opens **Settings** › **All settings**, turns on `llm.context_1m` and saves; the
    Cockpit saves and activates a revision. A second administrator reads the value and the active revision over HTTP
    before the change, after the activation and after the Cockpit was reloaded.

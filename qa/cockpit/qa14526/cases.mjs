@@ -35,7 +35,7 @@ export function cliLogoRequests(log, since) {
 /** Journey 1. Images are {sha256, png, width, height}; a missing file is null. `originalHttp`, `obsoleteHttp` and
  *  `currentHttp` are an invited member's own downloads; `originalCli`, `obsoleteCli` and `currentCli` the CLI exports to
  *  one destination; `before`, `afterObsolete` and `currentLocal` that destination after each export; `cliStatuses` what
- *  the Engine log says the CLI received; `cockpit` the logo in the member's fresh Cockpit session. */
+ *  the Engine log says the CLI received; `cockpit` the logo in the member's installed Cockpit. */
 export function judgeStaleLogo(o) {
   const faults = [];
   if (o.originalHttp?.status !== 200 || o.originalCli?.exit !== 0 || !o.before || o.before.sha256 !== o.originalHttp.sha256)
@@ -56,7 +56,7 @@ export function judgeStaleLogo(o) {
   if (!o.cockpit?.visible || o.cockpit.revision !== o.revisions?.current || o.cockpit.sha256 !== o.currentHttp?.sha256)
     faults.push('the member\'s Cockpit displays ' + text(o.cockpit) + ' instead of the logo of revision ' + o.revisions?.current);
   return verdict(0, faults, 'Revision ' + o.revisions?.obsolete + ' answered 404 to the CLI and to the member after revision '
-    + o.revisions?.current + ' was published, and the exported file kept its hash. The current export, the member\'s HTTP download and the logo in the member\'s Cockpit are the same '
+    + o.revisions?.current + ' was published, and the exported file kept its hash. The current export, the member\'s HTTP download and the logo in the member\'s installed Cockpit are the same '
     + o.currentHttp?.width + 'x' + o.currentHttp?.height + ' PNG.');
 }
 
