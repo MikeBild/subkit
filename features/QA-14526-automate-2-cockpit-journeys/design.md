@@ -23,7 +23,7 @@ so it cannot run against `main`; it stays as it is.
 - Selection: `selectedCases` (`qa/runner/core/plan.ts`) puts `--only <id>` into the reservation that `local.sh` reads.
 - Logos: `qa/exploratory/branding/{light,dark}.jpg`, two different JPEG files.
 - CLI requests in the Engine log: the CLI sends trace ids that start with `cli-` (`apps/subkit/src/engine-client.ts`).
-- Cockpit: **Settings** › **All settings** › `llm`; one Save sends `PATCH /v1/settings` and then
+- Cockpit: **Settings** › **Advanced settings** › **AI models**; one Save sends `PATCH /v1/settings` and then
   `POST /v1/settings/revisions/{revision}/activate` (`apps/cockpit/src/features/settings/api/settings-save.ts`).
 
 ## Journeys and the independent readback
