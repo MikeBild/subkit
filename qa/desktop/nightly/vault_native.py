@@ -240,6 +240,7 @@ class ChatHandle:
     """The Cockpit chat the person opened, and the payment they approved in it (when the journey pays)."""
     def __init__(self, process, chat, payment=None):
         self.observations = {}
+        self.answered = []
         self.process, self.id, self.payment = process, chat, payment
 
     def ask(self, request, deadline, what):
@@ -261,10 +262,11 @@ class ChatHandle:
         """AC-6 expiry: the owner's own approve after the 15 minutes; status and error code only."""
         return self.ask({"approve_late": str(UUID(payment_id))}, deadline, "approve answer")
 
-    def say_yes(self, deadline):
+    def say_yes(self, question, deadline):
         """The person answers the open question of the chat with yes."""
         if self.ask({"say_yes": self.id}, deadline, "answer to the question").get("answered") is not True:
             raise RuntimeError("the question in the chat could not be answered")
+        self.answered.append(question)
 
     def open_handover(self, deadline):
         """The person chooses “Open page” on the handover card; true once the chat shows the live page."""
@@ -429,7 +431,7 @@ def wait_turn(session, plan, reader, chat, deadline, on_handover=None, on_questi
         if plan not in PAYING and question and (answered is None or question.get("id") != answered):
             if answered or not on_question:
                 return detail
-            on_question()
+            on_question((question.get("prompt") or {}).get("question") or question.get("summary") or "")
             answered = question.get("id")
             continue
         if records and records[-1]["action"] is None:
@@ -535,15 +537,20 @@ def check_expiry(session, handle, deadline, flipped, clock=time.time, sleep=time
     return [vbind.approval_expiry(observation, flipped)]
 
 
-def check_no_login(session, reader, chat, flipped):
+def check_no_login(session, reader, chat, flipped, answered=()):
     """AC-4 readback: the chat as stored by the Engine, the tool results the model got, the site's journal."""
     collected = session.collect("no-login")
     def result(tool):
         return next((c["result"] for c in collected["calls"] if c["tool"] == tool), None)
     secrets = {"password": session.values["password"], "totp_seed": session.values["totp_base32"]}
+    events = readback.conversation_events(reader, chat)
+    with open(session.work / TRAIL, "a") as trail:
+        for event in events:
+            hidden = vb.scan(event["text"], session.values)
+            trail.write(f"no-login {event['role']}: {'contains a vault value' if hidden else event['text'][:240]!r}\n")
     return verdicts.no_login(session.journal(), vs.read_records(session.record),
-                             readback.conversation_events(reader, chat), result("browser_sign_in"),
-                             result("browser_fill"), secrets, collected["window"], flipped)
+                             events, result("browser_sign_in"),
+                             result("browser_fill"), secrets, collected["window"], flipped, answered)
 
 
 PAYMENT = {"card": "visa", "amount_minor": 2490, "currency": "EUR", "brand": "visa", "last4": "4242"}
@@ -709,7 +716,7 @@ def run_chat(ctx, deadline, capture_window=None):
                     detail = wait_turn(session, leg, reader, chat, deadline, on_handover)
                 elif leg == "no-login":
                     # SubKit asks before it types into a password field. Even a yes must not type there.
-                    detail = wait_turn(session, leg, reader, chat, deadline, None, lambda: handle.say_yes(deadline))
+                    detail = wait_turn(session, leg, reader, chat, deadline, None, lambda text: handle.say_yes(text, deadline))
                 else:
                     detail = wait_turn(session, leg, reader, chat, deadline)
                 if leg == "pay":
@@ -740,7 +747,7 @@ def run_chat(ctx, deadline, capture_window=None):
                     completed.add(leg.split(":", 1)[1])
                     rows = []
                 elif plan == "no-login":
-                    rows = check_no_login(session, reader, chat, flipped)
+                    rows = check_no_login(session, reader, chat, flipped, handle.answered)
                 elif plan == "pay":
                     rows = check_payment(session, runtime, handle, reader, card, stored, lambda: log_since(log, offset),
                                          flipped, deadline, person=person, captures=code_captures)

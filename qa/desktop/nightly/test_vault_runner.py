@@ -200,7 +200,7 @@ class LookalikeAndNoLoginRunnerTest(VaultRunnerTest):
     def test_no_login_reads_the_stored_chat_and_the_model_results(self):
         seen = {}
 
-        def no_login(session, reader, chat, flipped):
+        def no_login(session, reader, chat, flipped, answered):
             seen["chat"] = chat
             return [{"name": "no-login", "passed": True, "observed": {}}]
         with patch.object(native, "check_no_login", no_login):
@@ -216,11 +216,12 @@ class NoLoginReadbackTest(unittest.TestCase):
         stop = {"ok": False, "error_code": "origin_not_bound", "data": {"status": "not_run"}}
         fill = {"ok": False, "error_code": "field_protected", "data": {"status": "not_run"}}
         session = SimpleNamespace(values={"password": "pw", "totp_base32": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"},
-                                  record=Path("/nonexistent/record"), journal=lambda: [],
+                                  record=Path("/nonexistent/record"), journal=lambda: [], work=Path(os.devnull).parent,
                                   collect=lambda plan: {"calls": [{"tool": "browser_sign_in", "result": stop},
                                                                   {"tool": "browser_fill", "result": fill}],
                                                         "window": (0.0, 1.0)})
-        with patch.object(native.readback, "conversation_events", return_value=[]) as events, \
+        with patch.object(native, "TRAIL", Path(os.devnull).name), \
+                patch.object(native.readback, "conversation_events", return_value=[]) as events, \
                 patch.object(verdicts, "no_login", return_value=["rows"]) as verdict:
             self.assertEqual(native.check_no_login(session, "reader", "chat-id", True), ["rows"])
         events.assert_called_once_with("reader", "chat-id")
@@ -477,14 +478,14 @@ class NativeActionOrderTest(unittest.TestCase):
 
     def test_the_person_says_yes_once_and_the_wait_goes_on_to_the_result(self):
         chat, said = str(uuid4()), []
-        asking = {"conversation": {"id": chat}, "resume_summary": {"pending_approval": {"id": "q1"}}}
+        asking = {"conversation": {"id": chat}, "resume_summary": {"pending_approval": {"id": "q1", "summary": "Allow typing?"}}}
         done = {"conversation": {"id": chat}, "messages": [{"role": "assistant"}]}
         session = SimpleNamespace(collect=lambda plan, polling: {"records": [{"action": None if len(said) else "browser_fill"}]})
         details = [asking, asking, done]
         reader = SimpleNamespace(get=lambda path: details.pop(0))
         with patch.object(native.time, "sleep"):
-            self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2, None, lambda: said.append(1)), done)
-        self.assertEqual(said, [1])
+            self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2, None, said.append), done)
+        self.assertEqual(said, ["Allow typing?"])
         reader = SimpleNamespace(get=lambda path: asking)
         self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2), asking)
 

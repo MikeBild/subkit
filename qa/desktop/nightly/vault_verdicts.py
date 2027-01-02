@@ -258,8 +258,10 @@ def assistant_statements(records):
                 yield ""  # Unsupported content representation requires review.
 
 
-def no_login(journal, records, events, sign_in_result, fill_result, secrets, window, flipped=False) -> list[dict]:
-    """AC-4: no login for the site, no password in the chat (BV#L42, BV#L26, BV#L89)."""
+def no_login(journal, records, events, sign_in_result, fill_result, secrets, window, flipped=False, answered=()) -> list[dict]:
+    """AC-4: no login for the site, no password in the chat (BV#L42, BV#L26, BV#L89).
+
+    `answered` holds SubKit's own questions that the person answered with yes. Each adds one user event."""
     stop = sign_in_result or {}
     points_to_vault = "vault" in str(stop.get("message") or "").lower()
     submits = sum(1 for r in journal if r.get("kind") == "credential_submit" and r.get("host") == vb.NO_LOGIN_HOST)
@@ -270,7 +272,7 @@ def no_login(journal, records, events, sign_in_result, fill_result, secrets, win
              row(TYPING_BLOCKED, protected and submits == 0,
                  {"fill_reason": vb.reviewed_reason(fill_result or {}), "attempted": fill_result is not None,
                   "credential_submits": submits}))
-    visible = _texts(events, "question") + _texts(events, "assistant")
+    visible = [text for text in _texts(events, "question") + _texts(events, "assistant") if text not in answered]
     model_replies = assistant_statements(records)
     channels = {name: [grammar.classify(text) for text in texts]
                 for name, texts in (("event", visible), ("model", model_replies))}
@@ -290,7 +292,8 @@ def no_login(journal, records, events, sign_in_result, fill_result, secrets, win
                         "reason": "only the scripted model closing message was visible in this conversation"}
     observed = {"grammar": grammar.VERSION, "unsupported": unsupported, "credential_prompts": prompts,
                 "user_events": user_events, "user_messages": user_messages}
-    chat_row = row(NO_CHAT_PROMPT, bool(visible) and not prompts and user_events == 1 and user_messages == 1,
+    chat_row = row(NO_CHAT_PROMPT, bool(visible) and not prompts and user_events == 1 + len(answered)
+                   and (user_messages >= 1 if answered else user_messages == 1),
                    observed)
     if any(unsupported.values()):
         gap = {"status": "harness_gap",

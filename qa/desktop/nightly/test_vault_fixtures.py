@@ -1,6 +1,7 @@
 """QA-16: the local fixture sites are an independent receiver; their journal must be able to say no."""
 import http.client
 import json
+import socket
 import sys
 import tempfile
 import time
@@ -127,8 +128,15 @@ class ShopTest(FixtureCase):
         self.assertEqual(vf.card_submits(self.rows(), "drop"), 0)
 
     def test_drop_variant_journals_then_breaks_the_connection(self):
-        with self.assertRaises((http.client.RemoteDisconnected, ConnectionError)):
-            self.pay("drop")
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as shop:
+            form = b"number=1&exp=12%2F30&holder=QA&cvv=1"
+            shop.sendall(b"POST /pay/drop HTTP/1.1\r\nHost: shop.localhost\r\nContent-Type: "
+                         b"application/x-www-form-urlencoded\r\nContent-Length: %d\r\n\r\n" % len(form) + form)
+            answer = b""
+            while chunk := shop.recv(4096):
+                answer += chunk
+        self.assertTrue(answer.startswith(b"HTTP/1.1 200 OK\r\n"))
+        self.assertNotIn(b"\r\n\r\n", answer, "a complete answer is no broken connection")
         self.assertEqual(vf.card_submits(self.rows(), "drop"), 1)
         until = time.monotonic() + 1
         while not any(row["kind"] == "connection_dropped" for row in self.rows()):

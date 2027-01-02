@@ -360,6 +360,9 @@ class FixtureSites:
         if method == "POST" and path.startswith("/pay/") and variant in VARIANTS:
             self.card_submit("shop.localhost", variant, form)
             if variant == "drop":
+                # Chromium sends a form again when a connection ends before any answer. Half a header stops that.
+                request.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n")
+                request.wfile.flush()
                 request.close_connection = True
                 request.connection.shutdown(socket.SHUT_RDWR)
                 self.write({"kind": "connection_dropped", "host": "shop.localhost", "variant": "drop"})
