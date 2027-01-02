@@ -53,3 +53,7 @@ edge; reads are bound to the revision; `--revision <n>` is optional) and `settin
 - The setting is never written over HTTP, so a passing readback can only come from the Cockpit's save.
 
 One part.
+
+## Result on main
+
+Both journeys `passed`; every HTTP call the harness claims is in the Engine log.

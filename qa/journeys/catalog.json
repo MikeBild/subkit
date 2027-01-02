@@ -12873,7 +12873,7 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Export the initial branding logo, publish a new revision, retry the obsolete revision against the existing destination, and compare the recovered current file with an independent HTTP download.",
       "expected": "An explicitly obsolete logo revision yields HTTP 404, preserving the existing destination. The current revision returns the same normalized PNG in an independent authenticated HTTP read and CLI export.",
-      "readback": "The stale CLI and separate member HTTP reads received 404. The existing file kept its original hash. A current-revision download produced a new PNG with the same hash as the independent HTTP response. Cockpit displayed the current revision.",
+      "readback": "Launcher run on main@9d504587b416 (launcher-qa14526-cockpit): after revision 2 was published, the CLI and an invited member both got 404 for revision 1, and the exported file kept its hash. The current CLI export, the member's HTTP download and the logo in the member's installed Cockpit were the same 256x512 PNG.",
       "channel": "Signed Linux CLI, independent member HTTP download and Cockpit logo display",
       "source": {
         "path": "qa/cockpit/qa14526/journey.mjs",
@@ -12980,7 +12980,7 @@
       "given": "Synthetic workspace on signed release binary with embedded Cockpit, Chromium, isolated services.",
       "action": "Change the setting, activate its settings revision and reload Cockpit.",
       "expected": "After the changed revision is activated, the Engine reports the value true for llm.context_1m. After a reload, the Cockpit shows the same value.",
-      "readback": "The backend readback changed from false to true and the UI retained the new value after reload.",
+      "readback": "Launcher run on main@9d504587b416 (launcher-qa14526-cockpit): the Cockpit saved and activated revision 3. A second administrator read llm.context_1m over HTTP as false before and true after the activation, with revision 3 active; the reloaded Cockpit showed the switch on.",
       "channel": "Released Cockpit browser UI and public HTTP readback",
       "status": "automated",
       "criteria": [
