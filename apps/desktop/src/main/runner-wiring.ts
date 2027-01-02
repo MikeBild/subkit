@@ -78,6 +78,7 @@ export class RunnerWiring {
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private busy = false;
+  private again = false;
   private revoked = new Set<string>();
 
   constructor(private readonly options: RunnerWiringOptions) {}
@@ -123,7 +124,10 @@ export class RunnerWiring {
   }
 
   private async run(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy) {
+      this.again = true;
+      return;
+    }
     this.busy = true;
     try {
       await this.ensure();
@@ -133,6 +137,9 @@ export class RunnerWiring {
     } finally {
       this.busy = false;
     }
+    if (!this.again) return;
+    this.again = false;
+    await this.run();
   }
 
   private async ensure(): Promise<void> {

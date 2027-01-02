@@ -131,6 +131,21 @@ describe("runner host and the allowance asks", () => {
     await runner.shutdown();
   });
 
+  test("a starting or restarted runner gets the current sites, not those of its creation", () => {
+    const site = (origin: string) => [{ kind: "site", origin }] as never;
+    const runner = host(new KeepAwake(fakePower()), undefined, {
+      config: { browser: { cli_path: "cli", sites: site("https://old.test") } } as never,
+    });
+    runner.start();
+    const child = children.at(-1) as FakeChild;
+    runner.sitesChanged(site("https://new.test"));
+    child.emit("message", { type: "ready" });
+    expect(child.sent.at(-1)).toMatchObject({
+      type: "start",
+      config: { browser: { cli_path: "cli", sites: site("https://new.test") } },
+    });
+  });
+
   test("the runner's ask for an app reaches the app and the answer goes back", async () => {
     const asked: { bundle_id: string; name: string | null }[] = [];
     const runner = host(new KeepAwake(fakePower()), async (app) => {
