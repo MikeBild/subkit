@@ -26,7 +26,7 @@ export function SourcesPage() {
   const navigate = useNavigate();
   const session = useSession();
   const canWrite = session.permissions.includes("knowledge:write");
-  const { query, views, model, sections } = useSourceList();
+  const { query, matches, searching, views, model, sections } = useSourceList();
   const menu = usePageMenu({
     pkg: "knowledge",
     categories: "knowledge_source",
@@ -41,10 +41,10 @@ export function SourcesPage() {
   };
   const failure = usePageFailure(
     listPageFailure({
-      failed: query.isError,
-      loaded: query.data !== undefined,
-      onRetry: () => void query.refetch(),
-      error: query.error,
+      failed: query.isError || matches.isError,
+      loaded: query.data !== undefined && !matches.isError,
+      onRetry: () => void (matches.isError ? matches : query).refetch(),
+      error: query.error ?? matches.error,
       collectionId: "kn",
     }),
   );
@@ -59,6 +59,7 @@ export function SourcesPage() {
             testId="kn-sources-summary"
             kind="knowledge_source"
             loaded={query.data}
+            searchesAll
             pending={!query.data}
             parts={[
               plural(t, "kn.sources.count", model.result.shown.length, {
@@ -87,7 +88,11 @@ export function SourcesPage() {
         />
       )}
       {!query.data || views.length > 0 ? (
-        <SourcesList model={model} onOpen={open} loading={!query.data} />
+        <SourcesList
+          model={model}
+          onOpen={open}
+          loading={!query.data || (searching && model.result.shown.length === 0)}
+        />
       ) : null}
       {canWrite && (
         <AddSourceDialog

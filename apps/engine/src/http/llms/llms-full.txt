@@ -8032,6 +8032,7 @@ Import a directory of markdown files as one knowledge source (upsert by slug; OK
 
 List knowledge sources
 
+- `--search` (string) — Only sources whose name, slug, description, category or address contains this
 - `--limit` (string, default: 20) — Max rows
 - `--json` (default: false) — JSON output
 

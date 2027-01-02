@@ -122,13 +122,19 @@ interface LoadedList {
   truncated?: boolean;
 }
 
-export function ListPartialNotice({ loaded }: { loaded?: LoadedList | undefined }) {
+export function ListPartialNotice({
+  loaded,
+  searchesAll = false,
+}: {
+  loaded?: LoadedList | undefined;
+  searchesAll?: boolean | undefined;
+}) {
   const { t, locale } = useI18n();
   if (!loaded?.truncated) return null;
   const count = new Intl.NumberFormat(LOCALE_TAGS[locale]);
   return (
     <p className="mb-3 text-sm text-warning-ink" role="status" data-testid="kn-list-partial">
-      {t("kn.partial", {
+      {t(searchesAll ? "kn.partial.searchAll" : "kn.partial", {
         n: count.format(loaded.items.length),
         total: count.format(loaded.total),
       })}
@@ -724,12 +730,14 @@ export function ListSummary({
   parts,
   testId,
   loaded,
+  searchesAll,
   pending = false,
 }: {
   kind?: CatalogKind;
   parts: ReactNode[];
   testId?: string;
   loaded?: LoadedList | undefined;
+  searchesAll?: boolean;
   pending?: boolean;
 }) {
   const { t } = useI18n();
@@ -763,7 +771,7 @@ export function ListSummary({
           </Fragment>
         ))}
       </p>
-      <ListPartialNotice loaded={loaded} />
+      <ListPartialNotice loaded={loaded} searchesAll={searchesAll} />
     </>
   );
 }
