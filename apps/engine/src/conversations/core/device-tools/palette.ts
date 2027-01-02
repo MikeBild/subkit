@@ -14,10 +14,7 @@ export interface DeviceFacts {
 }
 
 export type DeviceGap =
-  | "device_offline"
-  | "personal_off"
-  | "browser_not_ready"
-  | "computer_permissions";
+  "device_offline" | "personal_off" | "browser_not_ready" | "computer_permissions";
 
 export function deviceGaps(devices: readonly DeviceFacts[]): DeviceGap[] {
   if (devices.length === 0) return [];

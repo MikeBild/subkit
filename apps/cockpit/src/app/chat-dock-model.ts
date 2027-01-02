@@ -2,12 +2,7 @@ import type { ChatReferenceSeed } from "./links";
 import { chatNewHref } from "./links";
 
 export type PageSubjectType =
-  | "workflow"
-  | "connector"
-  | "skill"
-  | "knowledge_source"
-  | "task"
-  | "file";
+  "workflow" | "connector" | "skill" | "knowledge_source" | "task" | "file";
 
 export interface PageSubject {
   type: PageSubjectType;

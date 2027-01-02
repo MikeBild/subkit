@@ -39,11 +39,7 @@ export type { XlsxFormat, XlsxParseOutput, XlsxTableResult, XlsxWorkbookSheet } 
 export { parseXlsxSheets } from "./xlsx.ts";
 
 type BinaryParseResult =
-  | PdfParseOutput
-  | DocxParseOutput
-  | XlsxParseOutput
-  | PptxParseOutput
-  | ArchiveParseOutput;
+  PdfParseOutput | DocxParseOutput | XlsxParseOutput | PptxParseOutput | ArchiveParseOutput;
 
 type BinaryParseResultFor<F extends BinaryFormat> = F extends "pdf"
   ? PdfParseOutput

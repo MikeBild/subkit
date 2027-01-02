@@ -15,9 +15,7 @@ export function renderSuspiciousCodepoints(s: string): string {
 }
 
 export type RegularFileRead =
-  | { kind: "file"; bytes: Buffer }
-  | { kind: "missing" }
-  | { kind: "not_file" };
+  { kind: "file"; bytes: Buffer } | { kind: "missing" } | { kind: "not_file" };
 
 const MISSING_CODES = new Set(["ENOENT", "ENOTDIR"]);
 const NOT_FILE_CODES = new Set(["EISDIR", "ELOOP"]);
@@ -38,9 +36,7 @@ function openForRead(
 }
 
 export type RegularFileStat =
-  | { kind: "file"; size: number }
-  | { kind: "missing" }
-  | { kind: "not_file" };
+  { kind: "file"; size: number } | { kind: "missing" } | { kind: "not_file" };
 
 export function statRegularFile(path: string): RegularFileStat {
   const opened = openForRead(path, true);

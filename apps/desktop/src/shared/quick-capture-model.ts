@@ -2,13 +2,7 @@ export const NOTE_MAX_CHARS = 20_000;
 export const NOTE_TITLE_MAX = 60;
 
 export type CapturePhase =
-  | "editing"
-  | "sending"
-  | "sent"
-  | "queued"
-  | "failed"
-  | "unsaved"
-  | "signedOut";
+  "editing" | "sending" | "sent" | "queued" | "failed" | "unsaved" | "signedOut";
 
 export interface CaptureState {
   phase: CapturePhase;

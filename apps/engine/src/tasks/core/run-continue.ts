@@ -4,8 +4,7 @@ import { taskRunHeldForPerson } from "./run-state.ts";
 export type TaskRunContinuationRefusal = "not_owner" | "not_held" | "paused";
 
 export type TaskRunContinuationAdmission =
-  | { ok: true }
-  | { ok: false; reason: TaskRunContinuationRefusal };
+  { ok: true } | { ok: false; reason: TaskRunContinuationRefusal };
 
 interface HeldRun {
   state: TaskRunState;

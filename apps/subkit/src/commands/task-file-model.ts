@@ -20,8 +20,7 @@ export type TaskScheduleFields = Pick<
 >;
 
 export type TaskScheduleResult =
-  | { ok: true; schedule: Required<TaskScheduleFields> }
-  | { ok: false; issues: TaskFileIssue[] };
+  { ok: true; schedule: Required<TaskScheduleFields> } | { ok: false; issues: TaskFileIssue[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY = /^[a-z0-9]+(-[a-z0-9]+)*$/;

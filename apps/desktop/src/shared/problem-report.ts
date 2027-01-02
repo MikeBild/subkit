@@ -17,12 +17,7 @@ export const ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
 export const DIAGNOSTICS_FILENAME = "subkit-desktop-diagnostics.json";
 
 export type ReportFailure =
-  | "no_server"
-  | "unavailable"
-  | "rate_limited"
-  | "refused"
-  | "offline"
-  | "failed";
+  "no_server" | "unavailable" | "rate_limited" | "refused" | "offline" | "failed";
 
 export type ReportPhase = "editing" | "sending" | "sent" | "failed";
 

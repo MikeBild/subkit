@@ -134,8 +134,7 @@ export async function confirmFinalRunCard(
 }
 
 export type TypedFinalRun =
-  | { kind: "confirmed"; receipt: WorkflowReviewReceipt }
-  | { kind: "asked"; elicitation_id: string };
+  { kind: "confirmed"; receipt: WorkflowReviewReceipt } | { kind: "asked"; elicitation_id: string };
 
 async function askWhichCard(
   p: { tenant_id: string; conversation_id: string; locale: "de" | "en" },

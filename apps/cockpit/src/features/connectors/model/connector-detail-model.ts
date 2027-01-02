@@ -158,8 +158,7 @@ const SIGNIN_CODE_PARAM = "signin_code";
 const PROVIDER_CODE = /^[a-z0-9_.-]{1,64}$/i;
 
 export type SignInReturn =
-  | { kind: "signed_in" }
-  | { kind: "signin_failed"; failure: string; code: string | null };
+  { kind: "signed_in" } | { kind: "signin_failed"; failure: string; code: string | null };
 
 export function signInReturn(search: string): SignInReturn | null {
   const params = new URLSearchParams(search);

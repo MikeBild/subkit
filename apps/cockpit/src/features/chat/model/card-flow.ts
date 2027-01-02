@@ -67,8 +67,7 @@ export interface ActRequest {
 }
 
 export type CardFailure =
-  | { readonly kind: "network" }
-  | { readonly kind: "refused"; readonly code: string };
+  { readonly kind: "network" } | { readonly kind: "refused"; readonly code: string };
 
 export interface CardEntry {
   readonly card: ServerCard;

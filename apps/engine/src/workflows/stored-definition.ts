@@ -17,8 +17,7 @@ function stepIdAt(dag: unknown, path: ReadonlyArray<PropertyKey>): string | null
 }
 
 type StoredDefinition =
-  | { invalid: false; definition: WorkflowDef }
-  | { invalid: true; issues: VersionIssue[] };
+  { invalid: false; definition: WorkflowDef } | { invalid: true; issues: VersionIssue[] };
 
 export function retiredLoopIssues(dag: unknown): VersionIssue[] {
   const steps = (dag as { steps?: unknown } | null)?.steps;

@@ -34,8 +34,7 @@ type MockFailure =
   | "response_never_arrives";
 
 export type ConverseMockStep =
-  | { tool: string; args: Record<string, unknown> }
-  | { text: string; finish?: "length" };
+  { tool: string; args: Record<string, unknown> } | { text: string; finish?: "length" };
 
 class MockProvider {
   calls: MockCall[] = [];

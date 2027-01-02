@@ -88,10 +88,7 @@ export function checkRecordsCreated(
 export const OWNED_RESOURCE_STATES = ["owned", "deleting", "deleted", "delete_unknown"] as const;
 export type OwnedResourceState = (typeof OWNED_RESOURCE_STATES)[number];
 export type OwnedResourceEvent =
-  | "delete_reserved"
-  | "delete_confirmed"
-  | "delete_unconfirmed"
-  | "delete_refused";
+  "delete_reserved" | "delete_confirmed" | "delete_unconfirmed" | "delete_refused";
 
 const TRANSITIONS: Record<
   OwnedResourceState,

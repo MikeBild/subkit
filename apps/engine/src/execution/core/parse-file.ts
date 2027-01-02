@@ -16,8 +16,7 @@ export interface ParseFileFailure {
 }
 
 export type ParseFileDecision<T> =
-  | { ok: true; value: T }
-  | { ok: false; failure: ParseFileFailure };
+  { ok: true; value: T } | { ok: false; failure: ParseFileFailure };
 
 export type ParsedFile =
   | { format: "csv"; rows: unknown[]; row_count: number; truncated: boolean }

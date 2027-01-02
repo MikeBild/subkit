@@ -203,8 +203,7 @@ export interface DecisionPorts {
 }
 
 export type DecisionInput =
-  | { kind: "approve"; id: string; cvv: string }
-  | { kind: "reject"; id: string };
+  { kind: "approve"; id: string; cvv: string } | { kind: "reject"; id: string };
 
 export interface DecisionOutcome {
   pending: PendingResume | null;

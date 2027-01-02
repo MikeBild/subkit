@@ -4,8 +4,7 @@ import { conversationElicitations, deviceCommands } from "../db/schema/index.ts"
 import { emitResourceChange } from "../pubsub/resource-changes.ts";
 
 export type DeviceSessionOwner =
-  | { readonly conversation_id: string }
-  | { readonly task_run_id: string };
+  { readonly conversation_id: string } | { readonly task_run_id: string };
 
 async function stillAsking(exec: Executor, tenant_id: string, conversation_id: string) {
   const [pending] = await exec

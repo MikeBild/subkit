@@ -68,6 +68,8 @@ async function dialogOpensOnMount(
     window: dom.window,
     document: dom.window.document,
     navigator: dom.window.navigator,
+    EventTarget: dom.window.EventTarget,
+    Element: dom.window.Element,
     HTMLElement: dom.window.HTMLElement,
     HTMLInputElement: dom.window.HTMLInputElement,
     Node: dom.window.Node,

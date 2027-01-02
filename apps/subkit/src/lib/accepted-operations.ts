@@ -1,6 +1,5 @@
 export type AcceptedOperations =
-  | { ok: true; indices: number[] | undefined }
-  | { ok: false; message: string };
+  { ok: true; indices: number[] | undefined } | { ok: false; message: string };
 
 export function parseAcceptedOperations(raw: string | undefined): AcceptedOperations {
   if (raw === undefined) return { ok: true, indices: undefined };

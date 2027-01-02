@@ -119,8 +119,7 @@ export function settingAreaOf(path: string): EngineAreaId {
 }
 
 export type SettingsLevel =
-  | { kind: "area"; area: SettingAreaId }
-  | { kind: "all"; view: SettingsView };
+  { kind: "area"; area: SettingAreaId } | { kind: "all"; view: SettingsView };
 
 export const FIRST_SETTINGS_LEVEL: SettingsLevel = { kind: "area", area: "profile" };
 

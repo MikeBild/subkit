@@ -822,9 +822,7 @@ export async function getSkillHistoryEntry(
 }
 
 export type RestoreSkillRejection =
-  | "audit_entry_not_found"
-  | "audit_entry_not_a_skill_update"
-  | "audit_entry_without_snapshot";
+  "audit_entry_not_found" | "audit_entry_not_a_skill_update" | "audit_entry_without_snapshot";
 
 export type RestoreSkillOutcome =
   | { readonly ok: true; readonly skill: Skill | null }

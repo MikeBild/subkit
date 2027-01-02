@@ -57,8 +57,7 @@ export function localCommandOf(driver: LocalDriverKind, path: string | null) {
 }
 
 type Sent =
-  | { ok: true; output: unknown; evidence: DeviceEvidence }
-  | { ok: false; step: StepResult };
+  { ok: true; output: unknown; evidence: DeviceEvidence } | { ok: false; step: StepResult };
 
 interface Session {
   d: RequestDispatch;

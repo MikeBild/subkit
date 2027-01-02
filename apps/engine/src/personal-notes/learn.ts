@@ -93,12 +93,7 @@ export async function learnPersonalNotes(
 }
 
 export type NotKeptReason =
-  | "not_own_words"
-  | "secret"
-  | "limit"
-  | "already_known"
-  | "invalid_expiry"
-  | "nothing_found";
+  "not_own_words" | "secret" | "limit" | "already_known" | "invalid_expiry" | "nothing_found";
 
 const NOT_KEPT: Record<RejectedProposal["reason"], NotKeptReason> = {
   invalid_address: "nothing_found",

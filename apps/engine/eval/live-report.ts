@@ -164,10 +164,7 @@ export interface DraftOnlyTargets {
 }
 
 export type ScenarioTargets =
-  | AuthoringTargets
-  | ClarificationTargets
-  | ConnectorTargets
-  | DraftOnlyTargets;
+  AuthoringTargets | ClarificationTargets | ConnectorTargets | DraftOnlyTargets;
 
 export interface LiveScenarioScore {
   scenario: string;

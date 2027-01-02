@@ -219,10 +219,7 @@ export function windowCost(envelope: unknown): WindowCost | null {
 }
 
 export type WorkflowNameLookup =
-  | { kind: "named"; name: string }
-  | { kind: "gone" }
-  | { kind: "unreadable" }
-  | { kind: "pending" };
+  { kind: "named"; name: string } | { kind: "gone" } | { kind: "unreadable" } | { kind: "pending" };
 
 export function workflowNameLookup(
   data: { name?: string | null; slug?: string | null } | undefined,

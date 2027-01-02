@@ -111,9 +111,7 @@ export interface Problem {
 }
 
 export type Outcome =
-  | { kind: "idle" }
-  | { kind: "ok"; version: string | null }
-  | { kind: "problem"; problem: Problem };
+  { kind: "idle" } | { kind: "ok"; version: string | null } | { kind: "problem"; problem: Problem };
 
 export type SlotModel = { kind: "checking" } | { kind: "outcome"; outcome: Outcome };
 

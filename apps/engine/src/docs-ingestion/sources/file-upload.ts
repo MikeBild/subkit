@@ -8,14 +8,7 @@ import { type BinaryFormat, PDF_PAGE_SEPARATOR, parseBinaryFile } from "../parse
 import type { RawChunk } from "../types.ts";
 
 type FileUploadFormat =
-  | "json"
-  | "yaml"
-  | "csv"
-  | "xml"
-  | "markdown"
-  | "html"
-  | "plaintext"
-  | BinaryFormat;
+  "json" | "yaml" | "csv" | "xml" | "markdown" | "html" | "plaintext" | BinaryFormat;
 
 export class UnsupportedFileUploadError extends Error {
   constructor(format: string) {

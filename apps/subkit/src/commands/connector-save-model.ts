@@ -13,9 +13,7 @@ export function connectorCheckPlan(
 export type ConnectorCheckStage = "validate" | "probe";
 
 export type ConnectorCheckOutcome =
-  | { created: false }
-  | { updated: false }
-  | { created: true; id: string; slug: string };
+  { created: false } | { updated: false } | { created: true; id: string; slug: string };
 
 type ProbeOutcome = {
   ok: boolean;

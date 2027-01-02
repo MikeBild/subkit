@@ -98,9 +98,7 @@ export function assertExecutionPrivacySupported(
 }
 
 export type WorkflowDispatchRefusal =
-  | "caller_kind_mismatch"
-  | "caller_product_mismatch"
-  | "sensitive_execution_unsupported";
+  "caller_kind_mismatch" | "caller_product_mismatch" | "sensitive_execution_unsupported";
 
 interface WorkflowDispatchBoundary {
   product_id?: string | null;

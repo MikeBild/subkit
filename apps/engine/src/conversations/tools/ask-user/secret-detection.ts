@@ -2,11 +2,7 @@ import { findSecretSpans, SENSITIVE_KEY_PATTERN } from "../../../logging/scrub-s
 import type { FormFieldDefinition } from "./form.ts";
 
 export type SecretElicitationReason =
-  | "password_field"
-  | "sensitive_flag"
-  | "secret_field_name"
-  | "secret_question"
-  | "secret_literal";
+  "password_field" | "sensitive_flag" | "secret_field_name" | "secret_question" | "secret_literal";
 
 export interface SecretElicitationHit {
   reason: SecretElicitationReason;

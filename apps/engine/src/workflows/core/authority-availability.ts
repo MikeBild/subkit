@@ -1,13 +1,7 @@
 import type { AuthorityRefusalCode } from "@shared/authority-refusal.ts";
 
 export type AuthorityAvailability =
-  | "live"
-  | "expired"
-  | "exhausted"
-  | "revoked"
-  | "boundary_changed"
-  | "version_changed"
-  | "none";
+  "live" | "expired" | "exhausted" | "revoked" | "boundary_changed" | "version_changed" | "none";
 
 export interface AuthorityAvailabilityRow {
   readonly revoked_at: Date | null;

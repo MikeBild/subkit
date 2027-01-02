@@ -91,8 +91,7 @@ interface SaveGauntletFacts {
 }
 
 type SaveGauntletOutcome =
-  | { blocked: ToolResult; facts: null }
-  | { blocked: null; facts: SaveGauntletFacts };
+  { blocked: ToolResult; facts: null } | { blocked: null; facts: SaveGauntletFacts };
 
 export async function previewsForbiddenByUser(ctx: ToolContext): Promise<boolean> {
   const suppression = await turnExecutionSuppression({

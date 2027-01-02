@@ -45,9 +45,7 @@ import {
 const UPLOAD_SLOT_TTL_SECONDS = 3600;
 
 export type UploadSlot =
-  | { kind: "not_found" }
-  | { kind: "conflict"; message: string }
-  | { kind: "open"; row: FileRow };
+  { kind: "not_found" } | { kind: "conflict"; message: string } | { kind: "open"; row: FileRow };
 
 export async function findUploadSlot(
   db: Db,

@@ -115,9 +115,7 @@ export function ruleNameLabel(rule: NotificationRuleLike, t: Translate): string 
 }
 
 type RuleTarget =
-  | { kind: "inbox" }
-  | { kind: "channel"; channel: NotificationChannelLike }
-  | { kind: "pending" };
+  { kind: "inbox" } | { kind: "channel"; channel: NotificationChannelLike } | { kind: "pending" };
 
 export function ruleTarget(
   rule: NotificationRuleLike,

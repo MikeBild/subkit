@@ -11,10 +11,7 @@ import {
 } from "./persistence/local-command.ts";
 
 export type LocalCommandConfirmErrorCode =
-  | "not_found"
-  | "not_stdio"
-  | "command_changed"
-  | "self_confirmation";
+  "not_found" | "not_stdio" | "command_changed" | "self_confirmation";
 
 export class LocalCommandConfirmError extends Error {
   constructor(
