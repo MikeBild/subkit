@@ -742,9 +742,12 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       }
       _ = key("delete", modifiers: [])
     }
-    if !text.isEmpty { typeText(text) }
+    let first = String(text.prefix(1))
+    if !text.isEmpty { typeText(first) }
+    let landed = text.isEmpty || waitFor(2) { (stringValue(input) ?? "") == first }
+    if landed { typeText(String(text.dropFirst())) }
     var method = "typed"
-    var ok = waitFor(4) { (stringValue(input) ?? "") == text }
+    var ok = landed && waitFor(4) { (stringValue(input) ?? "") == text }
     if !ok && !text.isEmpty {
       // Typing did not land (for example a field that was enabled late): set the value through AX,
       // which Chromium delivers as an input event.

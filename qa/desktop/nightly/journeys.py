@@ -1760,7 +1760,7 @@ journey(
              shot("note-sent.png", screen=True),
              {"op": "tray_press", "any": ["Inbox"], "contains": True},
              text("{capture_text}", timeout=tray_capture.WITHIN_SECONDS, assert_=True, label="capture in the Inbox"),
-             shot("inbox-capture.png"), press("{capture_text}", contains=True, click=True),
+             shot("inbox-capture.png"), press("{capture_text}", roles=["AXButton"]),
              # The item opens on Content; “Review in chat” lives only in the Review tab panel (inbox.tsx), so the
              # journey selects that tab the way a person does (pointer click: Radix activates on pointer down).
              {**press(tray_capture.REVIEW_TAB, timeout=15, roles=["AXRadioButton", "AXTab"], contains=True,
