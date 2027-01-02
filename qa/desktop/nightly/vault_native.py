@@ -121,14 +121,14 @@ class CertificateSetupError(RuntimeError):
     """A failed trust step of the fixture certificate, with the output of its command."""
 
 
-def certificate_command(step, command, private, **options):
+def certificate_command(step, command, private=None, **options):
     try:
         return subprocess.run(command, check=True, capture_output=True, timeout=40, **options).stdout
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         ended = (f"exited {error.returncode}" if isinstance(error, subprocess.CalledProcessError)
                  else f"timed out after {error.timeout} s")
         text = b" ".join(part for part in (error.stderr, error.stdout) if part).decode("utf-8", "replace")
-        text = " ".join(text.replace(str(private), "<private>").split())[:300]
+        text = " ".join((text.replace(str(private), "<private>") if private else text).split())[:300]
         raise CertificateSetupError(f"{step} {ended}: {text or 'no output'}") from None
 
 
@@ -175,6 +175,13 @@ def keep_trust_settings():
             "/Library/Keychains/System.keychain", str(denied)], directory)
 
 
+@cache
+def resolve_fixture_hosts():
+    """macOS 15 resolves no name below localhost, and the Desktop browser asks macOS for every address."""
+    certificate_command("adding the fixture hosts", ["sudo", "-n", "/usr/bin/tee", "-a", "/etc/hosts"],
+                        input=("\n127.0.0.1 " + " ".join(vb.FIXTURE_HOSTS) + "\n").encode())
+
+
 @contextmanager
 def paired_session(work, runtime, plan):
     with tempfile.TemporaryDirectory(dir=runtime, prefix="vault-fixture-") as directory:
@@ -182,6 +189,8 @@ def paired_session(work, runtime, plan):
         cert, key = private / "sites.pem", private / "sites-key.pem"
         ca = private / "ca"
         ca.mkdir(mode=0o700)
+        if hosted_mac():
+            resolve_fixture_hosts()
         tool = local_connectors.mkcert_binary(private)
         env = {**os.environ, "CAROOT": str(ca), "TRUST_STORES": "system"}
         def mkcert(*args):
@@ -364,11 +373,14 @@ def script_stop(record):
     def ended(result):
         if not isinstance(result, dict):
             return "no result"
+        data = result.get("data") if isinstance(result.get("data"), dict) else {}
+        if result.get("ok") is True:
+            return "ok without a page" if "origin" in data and data["origin"] is None else "ok"
         for key in ("error_code", "reason", "outcome", "status"):
-            value = result.get(key)
-            if isinstance(value, str) and re.fullmatch(r"[a-z_]{1,60}", value):
-                return value
-        return "ok" if result.get("ok") is True else "no code"
+            for value in (result.get(key), data.get(key)):
+                if isinstance(value, str) and re.fullmatch(r"[a-z_]{1,60}", value):
+                    return value
+        return "no code"
     calls = ", ".join(f"{call['tool']}: {ended(call['result'])}" for call in vm.tool_calls(record.get("body") or {}))
     return f"scripted model stopped: {record['stop']} for {record.get('wanted')} after {calls or 'no call'}"
 

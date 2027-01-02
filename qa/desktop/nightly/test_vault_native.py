@@ -239,11 +239,15 @@ class CertificateSetupTest(unittest.TestCase):
     def session(self, failures=(), environment=HOSTED, body=None):
         steps = []
         vault_native.keep_trust_settings.cache_clear()
+        vault_native.resolve_fixture_hosts.cache_clear()
+        self.hosts = []
 
         def command(args, **options):
             step = (args[1] if args[0] == "mkcert" else "deny" if "deny" in args else
                     "certificate" if "req" in args else args[-1])
             steps.append(step)
+            if "input" in options:
+                self.hosts.append(options["input"].decode().split())
             if step in failures:
                 raise failures[step]
             return subprocess.CompletedProcess(args, 0, b"", b"")
@@ -268,10 +272,11 @@ class CertificateSetupTest(unittest.TestCase):
 
     def test_hosted_mac_keeps_one_denied_entry_and_renews_the_authorization_before_each_trust_change(self):
         self.session()
-        self.assertEqual(self.steps, ["-cert-file", "certificate", "authd", "deny", "authd", "-install", "session",
-                                      "authd", "-uninstall"])
+        self.assertEqual(self.steps, ["/etc/hosts", "-cert-file", "certificate", "authd", "deny", "authd", "-install",
+                                      "session", "authd", "-uninstall"])
+        self.assertEqual(self.hosts, [["127.0.0.1", *vault_native.vb.FIXTURE_HOSTS]])
 
-    def test_any_other_mac_keeps_its_trust_prompt(self):
+    def test_any_other_mac_keeps_its_trust_prompt_and_its_hosts_file(self):
         self.session(environment=self.LOCAL)
         self.assertEqual(self.steps, ["-cert-file", "-install", "session", "-uninstall"])
 
@@ -311,6 +316,9 @@ class ScriptStopTest(unittest.TestCase):
         self.assertEqual(stopped(), start + "no call")
         self.assertEqual(stopped({"ok": True}, {"ok": False, "error_code": "site_insecure"}),
                          start + "browser_open: ok, browser_open: site_insecure")
+        self.assertEqual(stopped({"ok": False, "data": {"status": "failed", "error_code": "browser_action"}},
+                                 {"ok": True, "data": {"origin": None, "page": {"content": ""}}}),
+                         start + "browser_open: browser_action, browser_open: ok without a page")
         self.assertEqual(stopped({"error_code": "Secret value 123"}), start + "browser_open: no code")
 
 
