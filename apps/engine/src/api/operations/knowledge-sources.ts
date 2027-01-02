@@ -149,8 +149,11 @@ export const listKnowledgeSourcesOperation = defineOperation<
     gate: "enforced",
     permission: { resourceType: "knowledge" },
     toInput: (raw) => {
-      const category = (raw as { category?: string } | undefined)?.category;
-      return { filter: {}, ...(category !== undefined ? { tool_category: category } : {}) };
+      const { category, q } = (raw ?? {}) as { category?: string; q?: string };
+      return {
+        filter: q ? { q } : {},
+        ...(category !== undefined ? { tool_category: category } : {}),
+      };
     },
     toResult: (outcome, input) => listToolResult(outcome, input.tool_category),
   },

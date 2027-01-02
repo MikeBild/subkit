@@ -26,7 +26,8 @@ export const listKnowledgeSourcesTool: ConversationTool = {
   category: "tenant_read",
   permission: { action: "knowledge:read", resourceType: "knowledge" },
   async execute(ctx, args: z.infer<typeof ListKnowledgeSourcesToolInput>) {
-    return listToolResult({ items: await ctx.engineClient.knowledgeSources.list() }, args.category);
+    const items = await ctx.engineClient.knowledgeSources.list(args.q ? { q: args.q } : {});
+    return listToolResult({ items }, args.category);
   },
 };
 
