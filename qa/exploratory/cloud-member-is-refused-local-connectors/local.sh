@@ -20,6 +20,11 @@ sha256sum "$QA_JOURNEY_DIR"/{compose.yml,engine-config.json,onboarding.mjs} "$is
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 [[ $(jq -er .engine_image "$QA_RESULTS/release.json") == "$QA_PIN_ENGINE_IMAGE" ]]
+export QA_ENGINE_CONFIG_DIR="$QA_RUNTIME/engine-config"
+mkdir "$QA_ENGINE_CONFIG_DIR"
+cp "$QA_JOURNEY_DIR/engine-config.json" "$QA_ENGINE_CONFIG_DIR/subkit.config.json"
+chmod 0777 "$QA_ENGINE_CONFIG_DIR"
+chmod 0644 "$QA_ENGINE_CONFIG_DIR/subkit.config.json"
 QA_LAUNCHER_COMPOSE+=(-f "$QA_JOURNEY_DIR/compose.yml")
 qa_launcher_start_docker_engine
 node_env=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine printenv NODE_ENV)

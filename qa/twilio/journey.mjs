@@ -1,3 +1,4 @@
+import {approveDraft,onEarlyStop,product,ProductDiscrepancy} from '../lib/recipe-approval.mjs';
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson, RecipeCliError} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
@@ -41,7 +42,19 @@ function cli(args) {
   });
   return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
-async function goal(id,expected,fn) {
+const goals={
+  'twilio-support-read-specific-delivery':'Find the intended delivery by exact SID, status and destination with same-day distractors.',
+  'twilio-finance-reconcile-balance-currency':'Reconcile the exact balance and currency against an independent decimal ledger.',
+  'twilio-send-one-unicode-reminder':'Accept one reminder with the exact encoded recipient and Unicode body, then reopen its execution.',
+};
+onEarlyStop(goals,(error)=>redact(error.stack??error).slice(0,1400),(rows,diagnostic)=>{
+  report.harness_error=diagnostic;
+  const known=new Set(report.cases.filter(({status})=>status).map(({id})=>id));
+  report.cases=[...report.cases.filter(({status})=>status),...rows.filter(({id})=>!known.has(id))];
+  save();
+});
+async function goal(id,fn) {
+  const expected=goals[id];
   const caseRecord={id,expected,measurements:[]};
   report.cases.push(caseRecord);
   try {
@@ -55,6 +68,7 @@ async function goal(id,expected,fn) {
   } catch (error) {
     if (error instanceof RecipeCliError) caseRecord.cli_failure=error.message;
     caseRecord.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').replaceAll(receiver.origin,'[provider]').replaceAll(new URL('.',import.meta.url).href,'[replay]/').replaceAll('growth@example.test','[growth member]').replaceAll('owner@example.test','[owner]').slice(0,1400);
+    if (error instanceof ProductDiscrepancy) caseRecord.product_discrepancy=error.message;
     caseRecord.status=caseRecord.product_discrepancy?'failed':'needs_review';
     process.exitCode=1;
   } finally {
@@ -137,7 +151,7 @@ async function screenshot(name) {
   await reviewer.screenshot({path:'evidence/'+name+'.png',animations:'disabled',
     mask:[reviewer.locator('input[name=api_key], [data-sensitive=true]'),reviewer.getByText(/@example\.test/).filter({visible:true})]});
 }
-async function workflow(slug, variant, edit) {
+async function workflow(slug, variant, edit, maxRuns = 1) {
   const recipe=await api('GET','/v1/connector-templates/twilio/recipes/'+slug);
   originals[slug]=recipe;
   const definition=fixtureWorkflow(recipe,savedConnector);
@@ -150,33 +164,22 @@ async function workflow(slug, variant, edit) {
   const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',undefined,200,boot.api_key);
   report.previews??=[];
   report.previews.push({slug,variant,eligible:preview.eligible_for_repeated_runs,issues:preview.manifest?.issues});
-  await reviewer.goto(base.origin+'/cockpit/workflows/'+draft.workflow_id+'#workflow-automation');
-  const affordance=reviewer.getByTestId('workflow-automation').getByRole('button',{name:/approve/i}).first();
-  await affordance.click();
-  const sheet=reviewer.getByTestId('authority-grant-dialog');
-  await sheet.waitFor();
   const grant=preview.eligible_for_repeated_runs===true;
-  const button = reviewer.getByTestId(grant?'authority-grant-confirm':'authority-activate-only');
-  await button.filter({visible:true}).first().waitFor();
-  const endpoint=grant?'/execution-authorities':'/activate-draft';
-  const visibleText=await sheet.innerText();
-  await screenshot(slug+'-'+variant+'-approval');
-  const [approval]=await Promise.all([
-    reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint),
-    button.filter({visible:true}).first().click(),
-  ]);
-  const payload=await approval.json();
-  report.http.push({surface:'cockpit',path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
+  const approval=await approveDraft(reviewer,{base:base.origin,draft,preview,grant,maxRuns,
+    sent:()=>traffic().filter((event)=>event.surface==='engine').length,
+    capture:()=>screenshot(slug+'-'+variant+'-approval')});
+  report.http.push({surface:approval.surface,path:approval.endpoint,method:'POST',status:approval.status,code:approval.payload?.code??null});
   report.approvals??=[];
-  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',dialog:visibleText.slice(0,1500)});
-  assert.ok(approval.ok(),JSON.stringify(payload).slice(0,500));
+  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',surface:approval.surface,dialog_state:approval.dialogState,dialog:approval.dialog});
   assert.equal((await api('GET',path)).current_version_id,draft.version_id);
-  return {...draft,definition,authority:grant?payload.id:null,slug,variant};
+  return {...draft,definition,authority:grant?approval.payload.id:null,slug,variant};
 }
 async function run(workflow,input,measurements) {
   const offset=traffic().length;
   const requestStep=workflow.definition.steps.find(step=>step.kind==='request');
   const grantedWrite = workflow.authority && requestStep.method !== 'GET';
+  if (workflow.variant!=='shipped'&&requestStep.method!=='GET') assert.ok(workflow.authority,
+    'the configured write got no grant: '+JSON.stringify(report.previews.at(-1)).slice(0,500));
   const invoked=grantedWrite ? {value:await api('POST','/v1/executions',{
     source:'saved',workflow_id:workflow.workflow_id,input,execution_authority_id:workflow.authority,
   })} : cli(['workflows','run',workflow.workflow_id,'--input',JSON.stringify(input)]);
@@ -208,7 +211,7 @@ function bind(step, staticPath) {
   step.boundary={variables,max_body_bytes:step.body?4096:0,max_calls:1};
 }
 function response(actual) {
-  assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,900));
+  product(()=>assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,900)));
   return actual.step_output;
 }
 async function compare(slug,input,measurements,staticPath) {
@@ -221,62 +224,58 @@ const ledger={support:{sid:wanted,status:'delivered',to},finance:{balance:'37.42
   reminder:{from,to,body:reminder}};
 report.expectedLedger=ledger;
 try{
-  await goal('twilio-support-read-specific-delivery','Find the intended delivery by exact SID, status and destination with same-day distractors.',async(m)=>{
+  await goal('twilio-support-read-specific-delivery',async(m)=>{
     const messages=response(await compare('list-messages',input,m,root+'/Messages.json')).messages;
     const calls=response(await compare('list-calls',input,m,root+'/Calls.json')).calls;
-    assert.deepEqual(messages.map(row=>row.sid),[unrelated,wanted]);
-    assert.equal(calls[0].sid,callSid);
-    assert.equal(calls[0].to,other);
+    product(()=>{
+      assert.deepEqual(messages?.map(row=>row.sid),[unrelated,wanted]);
+      assert.equal(calls?.[0]?.sid,callSid);
+      assert.equal(calls[0].to,other);
+    });
     const found=messages.find(row=>row.sid===wanted);
     const read=response(await compare('get-message',{...input,sid:found.sid},m,root+'/Messages/'+wanted+'.json'));
-    assert.deepEqual(read,await provider('GET',root+'/Messages/'+wanted+'.json'));
-    assert.deepEqual({sid:read.sid,status:read.status,to:read.to},ledger.support);
+    const observed=await provider('GET',root+'/Messages/'+wanted+'.json');
+    product(()=>{
+      assert.deepEqual(read,observed);
+      assert.deepEqual({sid:read.sid,status:read.status,to:read.to},ledger.support);
+    });
     return {message_count:messages.length,call_count:calls.length,selected:ledger.support};
   });
-  await goal('twilio-finance-reconcile-balance-currency','Reconcile the exact balance and currency against an independent decimal ledger.',async(m)=>{
+  await goal('twilio-finance-reconcile-balance-currency',async(m)=>{
     const actual=response(await compare('account-balance',input,m,root+'/Balance.json'));
     const observed=await provider('GET',root+'/Balance.json');
-    assert.deepEqual(actual,observed);
-    assert.deepEqual({balance:actual.balance,currency:actual.currency},ledger.finance);
+    product(()=>{
+      assert.deepEqual(actual,observed);
+      assert.deepEqual({balance:actual.balance,currency:actual.currency},ledger.finance);
+    });
     return observed;
   });
-  await goal('twilio-send-one-unicode-reminder','Accept one reminder with the exact encoded recipient and Unicode body, then reopen its execution.',async(m,record)=>{
+  await goal('twilio-send-one-unicode-reminder',async(m)=>{
     const request={...input,From:from,To:to,Body:reminder};
     const destination=root+'/Messages.json';
-    const raw=await compare('send-sms',request,m,destination);
-    const unmodifiedRawCopy=structuredClone(raw);
-    let result=raw;
-    if(raw.execution_outcome?.kind!=='succeeded' && !raw.requests.some(row=>row.status===201)){
-      assert.ok(raw.requests.some(row=>row.status===400),'Unchanged form step did not reach receiver with a recognized fixture refusal');
-      await reviewer.goto(base.origin+'/cockpit/runs/'+raw.execution_id);
-      await reviewer.getByTestId('run-detail-body').waitFor();
-      await screenshot('reminder-raw-form-failed');
-      result=await run(await workflow('send-sms','encoded-form',(step,definition)=>{
-        bind(step,destination);
-        step.body='${scope.form.data}';
-        definition.steps.unshift({kind:'transform',id:'form',language:'javascript',
-          expression:'return ["From","To","Body"].map(k => k+"="+encodeURIComponent(input.input[k])).join("&");'});
-      }),request,m);
-    }
+    const result=await compare('send-sms',request,m,destination);
+    const shipped=m.find(row=>row.variant==='shipped');
+    if(result!==shipped) product(()=>{
+      assert.equal(shipped.execution_outcome?.kind,'held');
+      assert.deepEqual(shipped.requests,[]);
+    });
     const sent=response(result);
-    const retained=await provider('GET',root+'/Messages/'+sent.sid+'.json');
-    assert.deepEqual({to:retained.to,from:retained.from,body:retained.body},ledger.reminder);
-    assert.deepEqual(sent,retained);
-    assert.equal(traffic().filter(({method,status})=>method==='POST'&&status===201).length,1);
+    product(()=>assert.deepEqual(result.requests.map(({method,path,status,form})=>({method,path,status,form})),
+      [{method:'POST',path:destination,status:201,form:[['From',from],['To',to],['Body',reminder]]}]));
+    const retained=await provider('GET',root+'/Messages/'+result.requests[0].sid+'.json');
+    product(()=>{
+      assert.deepEqual({to:retained.to,from:retained.from,body:retained.body},ledger.reminder);
+      assert.deepEqual(sent,retained);
+      assert.equal(traffic().filter(({method,path})=>method==='POST'&&path===destination).length,1);
+    });
     await reviewer.goto(base.origin+'/cockpit/runs/'+result.execution_id);
     const detail=reviewer.getByTestId('run-detail-body');
     await detail.waitFor();
-    await reviewer.getByTestId('run-detail-step-chain').waitFor();
-    assert.match(await detail.innerText(),/succeeded|completed|successful/i);
+    await reviewer.getByTestId('run-detail-steps').waitFor();
+    const reopened=await detail.innerText();
+    assert.match(reopened,/succeeded|completed|successful/i);
     await screenshot('reminder-reopened');
-    if(result.variant==='encoded-form'){
-      const rejected=unmodifiedRawCopy.requests.find(row=>row.status===400);
-      const fields=Object.fromEntries(rejected.form??[]);
-      if(fields.To!==to&&fields.Body!==reminder){
-        record.product_discrepancy='The released form template interpolates reserved form characters without encoding. The bound unchanged body corrupts recipient and message fields; the encoding-only control sends once.';
-      }
-    }
-    return {restored:retained,control:result.variant,unmodified_form_response:unmodifiedRawCopy.requests};
+    return {restored:retained,variant:result.variant};
   });
 } finally {
   report.finished_at=new Date().toISOString();

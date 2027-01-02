@@ -131,6 +131,42 @@ function watchLiveStreams(cdp, engineOrigin) {
   };
 }
 
+/** The status each request had on the wire, in request order per method and URL. Playwright reports
+ * a revalidated cache entry as 200 while the Engine answered and logged 304. */
+function watchWireStatus(cdp) {
+  const byRequest = new Map();
+  const byTarget = new Map();
+  const of = requestId => {
+    if (!byRequest.has(requestId)) byRequest.set(requestId, { sent: [], statuses: [] });
+    return byRequest.get(requestId);
+  };
+  const settle = ({ sent, statuses }) => statuses.forEach((status, index) => { if (sent[index]) sent[index].status = status; });
+  const listeners = {
+    'Network.requestWillBeSent': ({ requestId, request }) => {
+      const hop = { status: null };
+      const target = request.method + ' ' + request.url;
+      byTarget.set(target, [...(byTarget.get(target) ?? []), hop]);
+      const entry = of(requestId);
+      entry.sent.push(hop);
+      settle(entry);
+    },
+    'Network.responseReceivedExtraInfo': ({ requestId, statusCode }) => {
+      const entry = of(requestId);
+      entry.statuses.push(statusCode);
+      settle(entry);
+    },
+  };
+  for (const [event, listener] of Object.entries(listeners)) cdp.on(event, listener);
+  return rows => {
+    for (const [event, listener] of Object.entries(listeners)) cdp.off(event, listener);
+    for (const [target, hops] of byTarget) {
+      const own = rows.filter(row => row.target === target);
+      if (own.length !== hops.length) continue;
+      own.forEach((row, index) => { if (row.logged && hops[index].status === 304) row.logged.status = 304; });
+    }
+  };
+}
+
 /** Record each browser request, including requests which never receive headers. Only
  * responses from the Engine also belong in its HTTP log verification. With a CDP session the
  * Engine's live stream rows also carry their media type and delivered event count. */
@@ -138,13 +174,14 @@ export function recordCockpitNetwork(context, base, http, cdp = null) {
   const requests = new Map();
   const engineOrigin = new URL(base).origin;
   const liveStreams = cdp ? watchLiveStreams(cdp, engineOrigin) : null;
+  const applyWireStatus = cdp ? watchWireStatus(cdp) : null;
   const isLiveStream = row => row.origin === engineOrigin && row.method === 'GET' && row.path === LIVE_STREAM_PATH;
   const start = request => {
     const url = new URL(request.url());
     const row = { method: request.method(), origin: url.origin, path: url.pathname, status: null, outcome: 'pending' };
     let finish;
     const promise = new Promise(resolve => { finish = resolve; });
-    requests.set(request, { row, promise, finish });
+    requests.set(request, { row, promise, finish, target: request.method() + ' ' + request.url() });
   };
   const onResponse = response => {
     const entry = requests.get(response.request());
@@ -152,8 +189,10 @@ export function recordCockpitNetwork(context, base, http, cdp = null) {
     const row = entry.row;
     row.status = response.status();
     if (isLiveStream(row)) row.content_type = response.headers()['content-type'] ?? null;
-    if (row.origin === base && row.path !== '/health')
-      http.push({ at: now(), surface: 'Cockpit', method: row.method, path: row.path, status: row.status });
+    if (row.origin === base && row.path !== '/health') {
+      entry.logged = { at: now(), surface: 'Cockpit', method: row.method, path: row.path, status: row.status };
+      http.push(entry.logged);
+    }
   };
   const end = (request, outcome) => {
     const entry = requests.get(request);
@@ -177,6 +216,7 @@ export function recordCockpitNetwork(context, base, http, cdp = null) {
         new Promise(resolve => { timer = setTimeout(resolve, 5000); }),
       ]);
       const rows = Array.from(requests.values(), entry => entry.row);
+      applyWireStatus?.([...requests.values()]);
       if (liveStreams) {
         // Pair each stream row with its CDP connection; rows that cannot be paired carry no count.
         const counts = await liveStreams();
@@ -212,11 +252,12 @@ export async function observeCockpitWarning({ base, key, address, http, screensh
       const field = page.locator('input[name="api_key"]');
       await field.fill(key);
       await field.locator('xpath=ancestor::form').getByRole('button', { name: /sign in/i }).click();
-      const connectors = page.getByTestId('nav-connectors').filter({ visible: true }).first();
+      const settings = page.getByTestId('nav-settings').filter({ visible: true }).first();
       const skip = page.getByTestId('setup-skip');
-      await connectors.or(skip).first().waitFor();
+      await settings.or(skip).first().waitFor();
       if (await skip.isVisible()) await skip.click();
-      await connectors.click();
+      await settings.click();
+      await page.getByTestId('settings-area-nav-connectors').click();
       await page.getByTestId('connectors-create').click();
       await page.getByTestId('create-connector-manual').click();
       await page.locator('#create-connector-address').fill(address);

@@ -18,7 +18,9 @@ def receipt(suite, report, tag):
         raise ValueError("Observation release does not match the signed release")
     if suite == "audit-incident":
         rows = [case(AUDIT_INCIDENT_ID, "mcp-independent-run-readback",
-                     report.get("observations"), report.get("result") == "passed", True)]
+                     {"interruption": report["interruption"], "observations": report.get("observations")}
+                     if report.get("interruption") else report.get("observations"),
+                     report.get("result") == "passed", True)]
     elif suite == "setup-pair-policy":
         observed = report["observed"]
         choice = observed.get("initialCockpit", {})

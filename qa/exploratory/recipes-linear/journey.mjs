@@ -1,7 +1,10 @@
 import {transitionIssue} from './transition.mjs';
 import {installedWorkflow, legacyUrl} from './binding.mjs';
+import {goals, missingGoals, mutations, stopped} from './verdict.mjs';
+import {allowOnce, assertApprovedRun, product, ProductDiscrepancy, startApprovalModel} from '../../lib/recipe-approval.mjs';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -11,7 +14,7 @@ const receiver = process.env.QA_FIXTURE_BASE;
 const key = process.env.SUBKIT_API_KEY;
 const evidence = process.env.QA_RUNTIME + '/evidence';
 const report = { schema_version: 1, release: process.env.QA_RELEASE_TAG, family: 'Linear planning and issue lifecycle', started_at: new Date().toISOString(), cases: [] };
-let connector, originalConnector;
+let connector, originalConnector, model, modelReady;
 
 async function http(path, { method = 'GET', body, status = 200, page, csrf } = {}) {
   const options = { method, headers: {
@@ -85,6 +88,52 @@ function records(node, predicate) {
   return [...found.values()];
 }
 
+async function configureModel() {
+  const container = process.env.QA_ENGINE_CONTAINER;
+  assert.ok(container && process.env.QA_DOCKER_HOST_GATEWAY, 'the launcher did not name the engine container and its host address');
+  model = await startApprovalModel('Synthetic Linear control finished.',
+    {listen:process.env.QA_DOCKER_HOST_GATEWAY, host:'host.docker.internal'});
+  const tenant = (await http('/v1/identity/whoami')).tenant_id;
+  const set = (name, value, workspace = false) => http('/v1/settings/' + name + (workspace ? '?tenant=' + tenant : ''),
+    {method:'PUT', body:{value}});
+  await set('llm.providers.openai.base_url', model.baseUrl);
+  await set('llm.providers.openai.api_key', model.credential);
+  await set('llm.provider', 'openai');
+  await set('llm.model', 'gpt-4.1-mini', true);
+  await set('llm.provider', 'openai', true);
+  await set('llm.api_key', model.credential, true);
+  const revision = (await http('/v1/settings')).active_revision;
+  for (let i = 0; i < 20; i++) {
+    const log = execFileSync('docker', ['logs', container], {encoding:'utf8', maxBuffer:64 * 1024 * 1024, stdio:['ignore', 'pipe', 'ignore']});
+    if (log.split('\n').some(line => {
+      try { const event = JSON.parse(line); return event.action === 'revision.applied' && event.revision === revision; }
+      catch { return false; }
+    })) return;
+    await delay(500);
+  }
+  throw new Error('the model settings were not applied');
+}
+
+async function runOnce(entry, definition, input) {
+  const proof = entry.one_time_approval = {model_events:[]};
+  const result = await allowOnce(session.page, {base, model, row:proof,
+    workflow:{workflow_id:entry.workflow.id},
+    invocation:{marker:'linear-' + randomUUID().slice(0, 8), tool:'wf_' + definition.slug, args:input, modelEvents:proof.model_events},
+    prompt:'Run the saved synthetic Linear workflow ' + definition.slug + ' once.',
+    read:path => http(path), writes:async () => mutations((await state()).journal),
+    capture:async () => {
+      proof.capture = definition.slug + '-allow-once.png';
+      await session.page.screenshot({path:evidence + '/' + proof.capture, mask:[session.page.locator('input'), session.page.getByText(/qa\.example/i)]});
+    }});
+  entry.attempts.push({invocation_key:'allow-once', id:proof.execution_id, status:result.run.status,
+    output:result.run.output ?? result.steps.at(-1)?.output_preview, steps:stepRows(result.steps)});
+  assertApprovedRun(result, entry.workflow.version_id);
+}
+
+const stepRows = steps => steps.map(row => ({id:row.step_key, status:row.status, error:row.error,
+  output_shape:row.output_preview == null ? null : Object.keys(row.output_preview),
+  ...(row.status === 'succeeded' && {readback:row.output_preview})}));
+
 async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=['initial'], beforeInvocation, slot='released'}={}) {
   const entry={slug,slot,input,attempts:[]};
   goal.recipes.push(entry);
@@ -115,7 +164,8 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
     const body={workflow_version_id:draft.version_id,expected_manifest_digest:preview.digest,execution_environment:'dev'};
     stage='approve';
     let authority;
-    if(writes){
+    const once=writes&&preview.eligible_for_repeated_runs!==true;
+    if(writes&&!once){
       authority=await http(path+'/execution-authorities',{...session,method:'POST',status:201,body:{
         ...body,valid_from:preview.suggested_bounds.valid_from,valid_until:preview.suggested_bounds.valid_until,
         max_runs:invocationKeys.length,activation:{expected_current_version_id:null},
@@ -124,9 +174,17 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
     } else {
       await http(path+'/activate-draft',{...session,method:'POST',body:{...body,expected_current_version_id:null}});
     }
-    assert.equal((await state()).journal.length,before.journal.length);
+    const activated=(await state()).journal;
+    product(()=>assert.equal(mutations(activated).length,mutations(before.journal).length,'the approval itself called the provider'));
+    assert.equal(activated.length,before.journal.length);
+    if(once){
+      stage='model-setup';
+      await (modelReady??=configureModel());
+      stage='allow-once';
+      await runOnce(entry,definition,input);
+    }
     stage='invoke';
-    for (const [index, invocationKey] of invocationKeys.entries()) {
+    if(!once) for (const [index, invocationKey] of invocationKeys.entries()) {
       await beforeInvocation?.(index);
       const run=await http('/v1/executions',{method:'POST',body:{
         source:'saved',workflow_id:draft.workflow_id,input,idempotency_key:definition.slug+'-'+invocationKey,
@@ -136,13 +194,17 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
       entry.attempts.push(item);
       const executionPath='/v1/executions/'+run.execution_id;
       const steps=await http(executionPath+'/steps');
-      item.steps= (Array.isArray(steps)?steps:steps.items??[]).map(row=>({id:row.step_key,status:row.status,error:row.error,output_shape:row.output_preview==null?null:Object.keys(row.output_preview),
-        ...(row.status==='succeeded'&&{readback:row.output_preview})}));
+      item.steps=stepRows(Array.isArray(steps)?steps:steps.items??[]);
     }
     entry.result=entry.attempts.every(run=>run.status==='succeeded')?'executed':'execution-failed';
+    if(writes&&entry.result==='execution-failed') {
+      const failed=entry.attempts.flatMap(run=>run.steps).find(step=>step.error);
+      throw new ProductDiscrepancy('the approved run failed: '+JSON.stringify(failed?.error??null).slice(0,600));
+    }
   } catch(error) {
     entry.result='blocked';
     entry.diagnostic={stage,...error.proof,message:String(error.message).split('\n')[0]};
+    if(error instanceof ProductDiscrepancy) entry.discrepancy=entry.diagnostic;
   } finally {
     const after=await state();
     entry.provider_calls=after.journal.slice(before.journal.length);
@@ -153,12 +215,12 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
 
 function output(entry){return entry.attempts[0]?.output;}
 function good(entry){assert.equal(entry.result,'executed',entry.slug+' did not execute');}
-async function goal(id,expected,work){
+async function goal(id,work){
   if (process.env.QA_GOAL && process.env.QA_GOAL!==id) return;
-  const row={id,expected,recipes:[]};
+  const row={id,expected:goals[id],recipes:[]};
   report.cases.push(row);
   try { await work(row); row.status ??='passed'; }
-  catch(error){row.status='not-met'; row.actual_error=String(error.message).split('\n').slice(0,8).join('\n');}
+  catch(error){Object.assign(row,stopped(error));}
 }
 
 const target={id:'issue-target',team:'team-ops',identifier:'OPS-10'};
@@ -223,8 +285,7 @@ try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN??'/usr/bin/chromium',args:['--no-sandbox']});
   session=await signIn(browser);
 
-  await goal('plan-selected-team-cycle-and-open-queue',
-    'Select Operations from the available teams, read its cycle dates and open issue queue, and exclude completed and other team records.',async row=>{
+  await goal('plan-selected-team-cycle-and-open-queue',async row=>{
       const before=await state();
       const teams=await runRecipe(row,'list-teams',{});
       const cycles=await runRecipe(row,'list-cycles',{team_id:target.team});
@@ -257,20 +318,22 @@ try{
       const cycleRows=records(output(cycleRead),o=>o.startsAt&&o.endsAt);
       const queue=records(output(issueRead),o=>o.identifier);
       row.actual={selected,cycleRows,queue};
-      assert.deepEqual(selected.map(o=>o.id),[target.team]);
-      assert.deepEqual(cycleRows,before.cycles[target.team]);
-      assert.deepEqual(queue.map(o=>o.identifier).sort(),['OPS-10','OPS-11']);
-      assert.deepEqual((await state()).issues,before.issues);
+      const after=await state();
+      product(()=>{
+        assert.deepEqual(selected.map(o=>o.id),[target.team]);
+        assert.deepEqual(cycleRows,before.cycles[target.team]);
+        assert.deepEqual(queue.map(o=>o.identifier).sort(),['OPS-10','OPS-11']);
+        assert.deepEqual(after.issues,before.issues);
+      });
       row.status=teams===teamRead&&cycles===cycleRead&&issues===issueRead?'passed':'original-failed-edited-variant-passed';
     });
 
-  await goal('move-linear-issue-through-team-states',
-    'Move OPS-10 from Todo through In Progress to Done using approved mutations. Independently reopen exact provider ID after each change and leave neighboring issues unchanged.',async row=>{
+  await goal('move-linear-issue-through-team-states',async row=>{
       await transitionIssue(row,target,{state,external,execute:async input=>{
         const entry=await runRecipe(row,'update-issue',input,{writes:true});
         if(entry.result==='executed'){
           const result=records(output(entry),o=>o.id===target.id&&o.state);
-          assert.equal(result[0]?.state?.id,input.changes.stateId);
+          product(()=>assert.equal(result[0]?.state?.id,input.changes.stateId,'the run output does not show the new state'));
         }
         return entry;
       }});
@@ -279,10 +342,13 @@ try{
   for(const row of report.cases)await capture(session,row);
 }catch(error){
   report.setup_error={...error.proof,message:String(error.message).split('\n')[0]};
+  if(!process.env.QA_GOAL) report.cases.push(...missingGoals(report.cases,new Error(
+    report.setup_error.message+(error.proof?' '+JSON.stringify(error.proof):''))));
 }finally{
   await browser?.close();
+  await model?.close();
   report.finished_at=new Date().toISOString();
   writeFileSync(evidence+'/result.json',JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({setup_error:report.setup_error,goals:report.cases.map(({id,status,actual_error})=>({id,status,actual_error}))}));
 }
-process.exitCode=report.setup_error||report.cases.some(r=>r.status==='not-met')?1:0;
+process.exitCode=report.setup_error||report.cases.some(r=>['not-met','failed'].includes(r.status))?1:0;

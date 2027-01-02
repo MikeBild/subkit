@@ -1,4 +1,4 @@
-import {observeApproval} from '../lib/recipe-approval.mjs';
+import {approveDraft,onEarlyStop,product,ProductDiscrepancy} from '../lib/recipe-approval.mjs';
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
@@ -41,21 +41,40 @@ function cli(args) {
   });
   return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
-async function goal(id,expected,fn) {
+const goals={
+  'locate-exact-database':'Search similar titles; an exact title and database object pick Cedar Register rather than its archive.',
+  'query-ready-editorial-rows':'The shipped Query recipe is compared with an explicit Stage filter, which returns only the Ready row and preserves its reference.',
+  'create-and-reopen-page':'A new database page is persisted once with the expected title and ID, then reopened by a separate Get page execution and direct provider read.',
+  'reject-edit-and-recover-with-sibling-preserved':'A rejected Stage edit leaves the page intact. A corrected PATCH changes Stage only and leaves the sibling Reference untouched.',
+  'reopen-children-in-provider-order':'A single saved recipe follows the provider cursor and returns all three immediate children in receiver order.',
+};
+onEarlyStop(goals,(error)=>redact(error.stack??error).slice(0,1400),(rows)=>{
+  const known=new Set(report.cases.filter(({status})=>status).map(({id})=>id));
+  report.cases=[...report.cases.filter(({status})=>status),...rows.filter(({id})=>!known.has(id))];
+  save();
+});
+const shippedOutcomes=(measurements)=>measurements.filter((row)=>row.variant==='shipped').map((row)=>({
+  recipe:row.recipe,outcome:row.execution_outcome?.kind,approval:row.approval,approval_issues:row.approval_issues,
+  provider_status:row.requests.map((request)=>request.status),
+  ...(row.proposed_limits?{proposed_limits:row.proposed_limits}:{}),
+  ...(row.approval_path_error?{approval_path_error:row.approval_path_error}:{}),
+  ...(row.expected_rejection?{expected_rejection:true}:{}),
+}));
+async function goal(id,fn) {
+  const expected=goals[id];
   const caseRecord={id,expected,measurements:[]};
   report.cases.push(caseRecord);
   try {
     caseRecord.actual=await fn(caseRecord.measurements);
-    caseRecord.shipped_provider_outcome=caseRecord.measurements.filter((row)=>row.variant==='shipped').map((row)=>({
-      recipe:row.recipe,outcome:row.execution_outcome?.kind,provider_status:row.requests.map((request)=>request.status),
-    }));
-    caseRecord.status=caseRecord.shipped_provider_outcome.some((row)=>row.outcome!=='succeeded')
+    caseRecord.status=shippedOutcomes(caseRecord.measurements).some((row)=>row.outcome!=='succeeded'&&!row.expected_rejection)
       ? 'passed_with_explicit_configuration' : 'passed';
   } catch (error) {
     caseRecord.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').slice(0,1400);
-    caseRecord.status='needs_review';
+    if (error instanceof ProductDiscrepancy) caseRecord.product_discrepancy=error.message;
+    caseRecord.status=caseRecord.product_discrepancy?'failed':'needs_review';
     process.exitCode=1;
   } finally {
+    caseRecord.shipped_provider_outcome=shippedOutcomes(caseRecord.measurements);
     save();
     console.log(id,caseRecord.status);
   }
@@ -144,31 +163,38 @@ async function workflow(slug, variant, edit) {
   const def={...definition,name:recipe.workflow.name+' '+variant,slug:identity};
   edited[identity]={base:slug,changed_steps:edit?definition.steps:null,workflow_name:def.name};
   const draft=await api('POST','/v1/workflows/drafts',{definition:def},201);
+  return review({...draft,definition,slug,variant},Boolean(edit));
+}
+async function review(draft,mustGrant,currentVersionId=null) {
+  const {slug,variant}=draft;
   const path='/v1/workflows/'+draft.workflow_id;
   const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',undefined,200,boot.api_key);
   report.previews??=[];
   report.previews.push({slug,variant,eligible:preview.eligible_for_repeated_runs,issues:preview.manifest?.issues});
-  await reviewer.goto(base.origin+'/cockpit/workflows/'+draft.workflow_id+'#workflow-automation');
-  const affordance=reviewer.getByTestId('workflow-automation').getByRole('button',{name:/approve/i}).first();
-  await affordance.click();
-  const sheet=reviewer.getByTestId('authority-grant-dialog');
-  await sheet.waitFor();
-  const button = reviewer.getByTestId(edit?'authority-grant-confirm':'authority-activate-only');
-  await observeApproval(reviewer,preview,Boolean(edit),'button',()=>button.filter({visible:true}).first().waitFor());
-  const endpoint=edit?'/execution-authorities':'/activate-draft';
-  const visibleText=await sheet.innerText();
-  if (['search','create-page'].includes(slug)) await screenshot(slug+'-'+variant+'-approval');
-  const [approval]=await Promise.all([
-    observeApproval(reviewer,preview,Boolean(edit),'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
-    observeApproval(reviewer,preview,Boolean(edit),'click',()=>button.filter({visible:true}).first().click()),
-  ]);
-  const payload=await approval.json();
-  report.http.push({surface:'cockpit',slug,variant,path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
+  const grant=preview.eligible_for_repeated_runs===true;
+  const approval_issues=preview.manifest?.issues??[];
+  if (mustGrant) assert.equal(grant,true,slug+' '+variant+' is not eligible for a bounded approval: '+JSON.stringify(approval_issues).slice(0,500));
+  const approval=await approveDraft(reviewer,{base:base.origin,draft,preview,grant,currentVersionId,
+    sent:()=>traffic().filter((event)=>event.surface==='engine').length,
+    capture:()=>['search','create-page'].includes(slug)?screenshot(slug+'-'+variant+'-approval'):undefined}).catch((error)=>{
+    const rejected=/^approval HTTP (\d+) ?(\S*)/.exec(error.message);
+    if (rejected) report.http.push({surface:'cockpit',slug,variant,method:'POST',status:Number(rejected[1]),code:rejected[2]||null});
+    throw error;
+  });
+  report.http.push({surface:approval.surface,slug,variant,path:approval.endpoint,method:'POST',status:approval.status,code:approval.payload?.code??null});
   report.approvals??=[];
-  report.approvals.push({slug,variant,mode:edit?'grant':'apply-only',dialog:visibleText.slice(0,1500)});
-  assert.ok(approval.ok(),JSON.stringify(payload).slice(0,500));
+  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',surface:approval.surface,dialog_state:approval.dialogState,dialog:approval.dialog});
   assert.equal((await api('GET',path)).current_version_id,draft.version_id);
-  return {...draft,definition,authority:edit?payload.id:null,slug,variant};
+  return {...draft,authority:grant?approval.payload.id:null,approval:grant?'grant':'apply-only',approval_issues};
+}
+async function withProposedLimits(held,record) {
+  const path='/v1/workflows/'+held.workflow_id+'/boundary-proposals';
+  const offer=await api('GET',path+'?environment=dev',undefined,200,boot.api_key);
+  record.proposed_limits={steps:offer.proposals.map(({step_id})=>step_id),unproposable:offer.unproposable};
+  if (!offer.proposals.length) return null;
+  const applied=await api('POST',path+'/apply',{base_version_id:offer.base_version_id,proposals_digest:offer.digest,
+    step_ids:record.proposed_limits.steps,environment:'dev'},200,boot.api_key);
+  return review({...held,version_id:applied.draft.version_id},true,held.version_id);
 }
 async function run(workflow,input,measurements) {
   const offset=traffic().length;
@@ -187,7 +213,7 @@ async function run(workflow,input,measurements) {
   const cliRead=cli(['executions','get',value.execution_id,'--json']);
   assert.equal(cliRead.value.id,row.id);
   assert.equal(cliRead.value.status,row.status);
-  const actual={recipe:workflow.slug,variant:workflow.variant,invocation:grantedWrite?'http-with-authority':'cli',
+  const actual={recipe:workflow.slug,variant:workflow.variant,approval:workflow.approval,approval_issues:workflow.approval_issues,invocation:grantedWrite?'http-with-authority':'cli',
     cli_exit:exit,cli_stderr:stderr,cli_status:cliRead.value.status,cli_steps:value.steps,execution_outcome:row.outcome,execution_id:row.id,version:row.workflow_version_id,status:row.status,step_status:step?.status,
     step_output:step?.output_preview??value.steps?.[0]?.output??value.output,error:step?.error?.code??null,message:step?.error?.message??null,requests};
   measurements.push(actual);
@@ -208,11 +234,26 @@ function bind(step) {
 }
 const versioned=(step) => {step.headers={...step.headers,'Notion-Version':'2022-06-28'};};
 function response(actual) {
-  assert.equal(actual.status,'succeeded',JSON.stringify(actual).slice(0,700));
+  product(()=>assert.equal(actual.status,'succeeded',JSON.stringify(actual).slice(0,700)));
   return actual.step_output?.body??actual.step_output?.data??actual.step_output;
 }
+async function shipped(slug,input,measurements) {
+  const first=await workflow(slug,'shipped');
+  const held=await run(first,input,measurements);
+  if (first.approval==='grant' || held.requests.length) return held;
+  try {
+    const limited=await withProposedLimits(first,held);
+    if (!limited) return held;
+    const result=await run(limited,input,measurements);
+    held.variant='shipped-trial';
+    return result;
+  } catch (error) {
+    held.approval_path_error=redact(error.message).slice(0,500);
+    return held;
+  }
+}
 async function shippedThenVersioned(slug,input,measurements) {
-  const baseline=await run(await workflow(slug,'shipped'),input,measurements);
+  const baseline=await shipped(slug,input,measurements);
   if (baseline.requests.length===0 || baseline.requests.some((req)=>['missing_version','unauthorized'].includes(req.code))) {
     const bound=await run(await workflow(slug,'bound',()=>{}),input,measurements);
     if (bound.requests.some((req)=>req.code==='missing_version')) {
@@ -225,64 +266,82 @@ async function shippedThenVersioned(slug,input,measurements) {
 try {
   await provider('GET','/users/me');
   save();
-  await goal('locate-exact-database','Search similar titles; an exact title and database object pick Cedar Register rather than its archive.',async (m)=>{
+  await goal('locate-exact-database',async (m)=>{
     const actual=await shippedThenVersioned('search',{q:'Cedar Register'},m);
     const order=response(actual).results;
+    product(()=>assert.ok(Array.isArray(order),'the search returned no result list'));
     const exact=order.find((entry)=>entry.object==='database'&&entry.title[0].plain_text==='Cedar Register');
-    assert.equal(exact.id,db);
-    assert.deepEqual(order.map((entry)=>entry.id),[otherDb,db]);
     const direct=await provider('POST','/search',{query:'Cedar Register',page_size:50});
-    assert.deepEqual(order,direct.results);
+    product(()=>{
+      assert.equal(exact?.id,db);
+      assert.deepEqual(order.map((entry)=>entry.id),[otherDb,db]);
+      assert.deepEqual(order,direct.results);
+    });
     return {exact:exact.id,candidates:order.map((entry)=>entry.id)};
   });
   const filter={property:'Stage',select:{equals:'Ready'}};
-  await goal('query-ready-editorial-rows','The shipped Query recipe is compared with an explicit Stage filter, which returns only the Ready row and preserves its reference.',async (m)=>{
+  await goal('query-ready-editorial-rows',async (m)=>{
     const baseline=await shippedThenVersioned('query-database',{database_id:db},m);
-    assert.deepEqual(response(baseline).results.map((row)=>row.id),[pageId,secondPageId]);
+    const unfiltered=response(baseline).results;
+    product(()=>assert.deepEqual(unfiltered?.map((row)=>row.id),[pageId,secondPageId]));
     const actual=await run(await workflow('query-database','with-stage-filter',(step)=>{
       versioned(step);
       step.body={...step.body,filter};
     }),{database_id:db},m);
     const direct=await provider('POST','/databases/'+db+'/query',{filter,page_size:100});
-    assert.deepEqual(response(actual).results,direct.results);
+    const filtered=response(actual).results;
+    product(()=>assert.deepEqual(filtered,direct.results));
     assert.deepEqual(direct.results.map((row)=>row.id),[pageId]);
     assert.equal(direct.results[0].properties.Reference.rich_text[0].plain_text,'CEDAR-42');
     return {baseline_ids:[pageId,secondPageId],filtered_ids:[pageId],reference:'CEDAR-42'};
   });
-  await goal('create-and-reopen-page','A new database page is persisted once with the expected title and ID, then reopened by a separate Get page execution and direct provider read.',async (m)=>{
+  await goal('create-and-reopen-page',async (m)=>{
     const actual=await shippedThenVersioned('create-page',{database_id:db,title:'Cedar handoff record'},m);
     const created=response(actual);
     const read=await shippedThenVersioned('get-page',{page_id:created.id},m);
-    assert.deepEqual(response(read),await provider('GET','/pages/'+created.id));
-    assert.equal(created.parent.database_id,db);
-    assert.equal(created.properties.Name.title[0].plain_text,'Cedar handoff record');
-    assert.equal(m.flatMap((run)=>run.requests).filter((req)=>req.method==='POST'&&req.status===200).length,1);
+    const reopened=response(read);
+    const stored=await provider('GET','/pages/'+created.id);
+    product(()=>{
+      assert.deepEqual(reopened,stored);
+      assert.equal(created.parent?.database_id,db);
+      assert.equal(created.properties?.Name?.title?.[0]?.plain_text,'Cedar handoff record');
+      assert.equal(m.flatMap((run)=>run.requests).filter((req)=>req.method==='POST'&&req.status===200).length,1);
+    });
     return {page_id:created.id,title:created.properties.Name.title[0].plain_text};
   });
-  await goal('reject-edit-and-recover-with-sibling-preserved','A rejected Stage edit leaves the page intact. A corrected PATCH changes Stage only and leaves the sibling Reference untouched.',async (m)=>{
+  await goal('reject-edit-and-recover-with-sibling-preserved',async (m)=>{
     const before=await provider('GET','/pages/'+pageId);
     const invalid={page_id:pageId,properties:{Stage:{select:{name:'Invalid'}}}};
     const rejected=await shippedThenVersioned('update-page',invalid,m);
-    assert.equal(rejected.status,'failed');
-    assert.ok(rejected.requests.some((req)=>req.status===400&&req.code==='validation_error'));
-    assert.deepEqual(await provider('GET','/pages/'+pageId),before);
+    const untouched=await provider('GET','/pages/'+pageId);
+    product(()=>{
+      assert.equal(rejected.status,'failed');
+      assert.ok(rejected.requests.some((req)=>req.status===400&&req.code==='validation_error'),JSON.stringify(rejected.requests));
+      assert.deepEqual(untouched,before);
+    });
+    rejected.expected_rejection=true;
     const succeeded=await run(await workflow('update-page','corrected',versioned),{page_id:pageId,properties:{Stage:{select:{name:'Draft'}}}},m);
     const after=await provider('GET','/pages/'+pageId);
-    assert.deepEqual(response(succeeded),after);
+    const corrected=response(succeeded);
     assert.notEqual(succeeded.execution_id,rejected.execution_id);
-    assert.equal(after.properties.Stage.select.name,'Draft');
-    assert.deepEqual(after.properties.Reference,before.properties.Reference);
+    product(()=>{
+      assert.deepEqual(corrected,after);
+      assert.equal(after.properties.Stage.select.name,'Draft');
+      assert.deepEqual(after.properties.Reference,before.properties.Reference);
+    });
     return {rejected_run:rejected.execution_id,corrected_run:succeeded.execution_id,stage:after.properties.Stage.select.name,reference:after.properties.Reference.rich_text[0].plain_text};
   });
-  await goal('reopen-children-in-provider-order','A single saved recipe follows the provider cursor and returns all three immediate children in receiver order.',async (m)=>{
+  await goal('reopen-children-in-provider-order',async (m)=>{
     const actual=await shippedThenVersioned('list-page-children',{page_id:pageId},m);
     const first=await provider('GET','/blocks/'+pageId+'/children?page_size=100');
     const second=await provider('GET','/blocks/'+pageId+'/children?page_size=100&start_cursor='+first.next_cursor);
     assert.deepEqual([...first.results,...second.results].map((row)=>row.id),blockIds);
     const output=response(actual);
-    const blocks=Array.isArray(output)?output:output.results;
-    assert.deepEqual(blocks?.map((row)=>row.id),blockIds);
-    assert.deepEqual(actual.requests.map((request)=>request.query.start_cursor??null),[null,first.next_cursor]);
+    const blocks=Array.isArray(output)?output:output?.results;
+    product(()=>{
+      assert.deepEqual(blocks?.map((row)=>row.id),blockIds);
+      assert.deepEqual(actual.requests.map((request)=>request.query.start_cursor??null),[null,first.next_cursor]);
+    });
     return {block_ids:blockIds,labels:blocks.map((row)=>row[row.type].rich_text[0].plain_text)};
   });
   await reviewer.goto(base.origin+'/cockpit/workflows');

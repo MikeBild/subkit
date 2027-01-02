@@ -1,4 +1,5 @@
-import {observeApproval} from '../lib/recipe-approval.mjs';
+import {randomUUID} from 'node:crypto';
+import {allowOnce,approveDraft,assertApprovedRun,onEarlyStop,product,ProductDiscrepancy,startApprovalModel} from '../lib/recipe-approval.mjs';
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
@@ -42,7 +43,20 @@ function cli(args) {
   });
   return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
-async function goal(id,expected,fn) {
+const goals={
+  'choose-exact-inventory-destination':'Choose the exact base and table from similarly named siblings, then create one record and independently reopen its business fields.',
+  'amend-quantity-preserve-sibling-fields':'Update only Units and preserve SKU and Status in an independent fresh read.',
+  'find-filtered-inventory-across-pages':'Filter on Reorder and return every matching ID in provider order across two pages.',
+  'remove-only-obsolete-item':'Delete the exact obsolete record and independently confirm that the retained sibling remains unchanged.',
+};
+onEarlyStop(process.env.QA_AIRTABLE_SCENARIO ? {} : goals,(error)=>redact(error.stack??error).slice(0,1400),(rows,diagnostic)=>{
+  report.harness_error=diagnostic;
+  const known=new Set(report.cases.filter(({status})=>status).map(({id})=>id));
+  report.cases=[...report.cases.filter(({status})=>status),...rows.filter(({id})=>!known.has(id))];
+  save();
+});
+async function goal(id,fn) {
+  const expected=goals[id];
   const caseRecord={id,expected,measurements:[]};
   report.cases.push(caseRecord);
   try {
@@ -54,7 +68,8 @@ async function goal(id,expected,fn) {
       ? 'passed_with_explicit_configuration' : 'passed';
   } catch (error) {
     caseRecord.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').slice(0,1400);
-    caseRecord.status='needs_review';
+    if (error instanceof ProductDiscrepancy) caseRecord.product_discrepancy=error.message;
+    caseRecord.status=caseRecord.product_discrepancy?'failed':'needs_review';
     process.exitCode=1;
   } finally {
     save();
@@ -63,6 +78,12 @@ async function goal(id,expected,fn) {
 }
 function traffic() {
   return readFileSync('evidence/airtable-http.jsonl','utf8').trim().split('\n').map(JSON.parse);
+}
+async function absent(id) {
+  const res=await fetch(receiver.origin+'/v0/'+baseId+'/'+table+'/'+id,{headers:{
+    authorization:'Bearer '+process.env.QA_AIRTABLE_TOKEN,'x-qa-readback':'yes'}});
+  product(()=>assert.equal(res.status,404,'the deleted record is still readable'));
+  return res.json();
 }
 async function provider(method,path,body,expected=200) {
   const res=await fetch(receiver.origin+'/v0'+path,{
@@ -137,7 +158,9 @@ async function screenshot(name) {
   await reviewer.screenshot({path:'evidence/'+name+'.png',animations:'disabled',
     mask:[reviewer.locator('input[name=api_key], [data-sensitive=true]'),reviewer.getByText(/@example\.test/).filter({visible:true})]});
 }
+const shippedWorkflows=new Map();
 async function workflow(slug, variant, edit, activateOnly = false) {
+  const maxRuns=1;
   const recipe=await api('GET','/v1/connector-templates/airtable/recipes/'+slug);
   originals[slug]=recipe;
   const definition=fixtureWorkflow(recipe,savedConnector);
@@ -153,35 +176,24 @@ async function workflow(slug, variant, edit, activateOnly = false) {
   const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',undefined,200,boot.api_key);
   report.previews??=[];
   report.previews.push({slug,variant,eligible:preview.eligible_for_repeated_runs,issues:preview.manifest?.issues});
-  await reviewer.goto(base.origin+'/cockpit/workflows/'+draft.workflow_id+'#workflow-automation');
-  const affordance=reviewer.getByTestId('workflow-automation').getByRole('button',{name:/approve/i}).first();
-  await affordance.click();
-  const sheet=reviewer.getByTestId('authority-grant-dialog');
-  await sheet.waitFor();
   const grant=!activateOnly && preview.eligible_for_repeated_runs===true;
-  const button = reviewer.getByTestId(grant?'authority-grant-confirm':'authority-activate-only');
-  const more=reviewer.getByTestId('authority-more-actions');
-  if (!grant && !(await button.first().isVisible()) && await more.isVisible()) await more.click();
-  await observeApproval(reviewer,preview,grant,'button',()=>button.filter({visible:true}).first().waitFor());
-  const endpoint=grant?'/execution-authorities':'/activate-draft';
-  const visibleText=await sheet.innerText();
-  if (['create-record','list-records-formula','delete-record'].includes(slug) || variant.endsWith('-twin-write')) await screenshot(slug+'-'+variant+'-approval');
-  const [approval]=await Promise.all([
-    observeApproval(reviewer,preview,grant,'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
-    observeApproval(reviewer,preview,grant,'click',()=>button.filter({visible:true}).first().click()),
-  ]);
-  const payload=await approval.json();
-  report.http.push({surface:'cockpit',path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
+  const approval=await approveDraft(reviewer,{base:base.origin,draft,preview,grant,maxRuns,
+    sent:()=>traffic().filter((event)=>event.surface==='engine').length,
+    capture:async()=>{if (['create-record','list-records-formula','delete-record'].includes(slug) || variant.endsWith('-twin-write')) await screenshot(slug+'-'+variant+'-approval');}});
+  report.http.push({surface:approval.surface,path:approval.endpoint,method:'POST',status:approval.status,code:approval.payload?.code??null});
   report.approvals??=[];
-  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',dialog:visibleText.slice(0,1500)});
-  assert.ok(approval.ok(),JSON.stringify(payload).slice(0,500));
+  report.approvals.push({slug,variant,mode:grant?'grant':'apply-only',surface:approval.surface,dialog_state:approval.dialogState,dialog:approval.dialog});
   assert.equal((await api('GET',path)).current_version_id,draft.version_id);
-  return {...draft,definition,authority:grant?payload.id:null,slug,variant};
+  const saved={...draft,definition,authority:grant?approval.payload.id:null,slug,variant,tool:'wf_'+identity};
+  if (variant==='shipped') shippedWorkflows.set(slug,saved);
+  return saved;
 }
 async function run(workflow,input,measurements) {
   const offset=traffic().length;
   const grantedWrite = workflow.authority && workflow.definition.steps[0].method !== 'GET' &&
     workflow.definition.steps[0].side_effects !== 'read';
+  if (workflow.variant!=='shipped'&&workflow.definition.steps[0].method!=='GET'&&workflow.definition.steps[0].side_effects!=='read') assert.ok(workflow.authority,
+    'the configured write got no grant: '+JSON.stringify(report.previews.at(-1)).slice(0,500));
   const invoked=grantedWrite ? {value:await api('POST','/v1/executions',{
     source:'saved',workflow_id:workflow.workflow_id,input,execution_authority_id:workflow.authority,
   })} : cli(['workflows','run',workflow.workflow_id,'--input',JSON.stringify(input)]);
@@ -215,7 +227,7 @@ function bind(step) {
   if (step.method==='DELETE') step.boundary.destructive=true;
 }
 function response(actual) {
-  assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,700));
+  product(()=>assert.equal(actual.execution_outcome?.kind,'succeeded',JSON.stringify(actual).slice(0,700)));
   return actual.step_output?.body??actual.step_output?.data??actual.step_output;
 }
 async function compare(slug,input,measurements) {
@@ -275,6 +287,81 @@ async function mcpExecution(id) {
   const result=await rpc('tools/call',{name:'get_execution',arguments:{id}},2);
   assert.ok(!result.isError,'get_execution returned a tool error');
   return JSON.parse(result.content[0].text);
+}
+
+async function useApprovalModel() {
+  const model=await startApprovalModel('Synthetic inventory control finished.');
+  secrets.push(model.credential);
+  const set=(name,value,workspace=false)=>api('PUT','/v1/settings/'+name+(workspace?'?tenant='+boot.tenant_id:''),{value},200,boot.api_key);
+  try {
+    await set('llm.providers.openai.base_url',model.baseUrl);
+    await set('llm.providers.openai.api_key',model.credential);
+    await set('llm.provider','openai');
+    await set('llm.model','gpt-4.1-mini',true);
+    await set('llm.provider','openai',true);
+    await set('llm.api_key',model.credential,true);
+    const revision=(await api('GET','/v1/settings',undefined,200,boot.api_key)).active_revision;
+    for (let i=0;i<35;i++) {
+      if (readFileSync('engine.private.log','utf8').split('\n').some((line)=>{
+        try { const event=JSON.parse(line); return event.action==='revision.applied'&&event.revision===revision; }
+        catch { return false; }
+      })) return model;
+      await delay(250);
+    }
+    throw new Error('the model settings were not applied');
+  } catch (error) {
+    await model.close();
+    throw error;
+  }
+}
+async function runApprovedOnce(model,saved,args,row) {
+  const result=await allowOnce(reviewer,{base:base.origin,model,workflow:saved,row,
+    invocation:{marker:'inventory-'+randomUUID().slice(0,8),tool:saved.tool,args,modelEvents:row.model_events},
+    prompt:'Run the saved synthetic inventory workflow once.',
+    read:(route)=>api('GET',route,undefined,200,boot.api_key),
+    writes:()=>traffic().filter((event)=>event.surface==='engine'&&event.method!=='GET'),
+    capture:()=>screenshot('unchanged-'+saved.slug+'-allow-once'),
+  });
+  assertApprovedRun(result,saved.version_id);
+  product(()=>assert.deepEqual(row.requests.map(({status})=>status),[200]));
+  return row.requests[0].result_ids[0];
+}
+async function unchangedWritesOnce() {
+  report.one_time_runs=[];
+  const before={SKU:'ONCE-1',Status:'Active',Units:1};
+  let model, recordId;
+  const attempts=[
+    ['create-record',()=>({...target,fields:before}),async()=>{
+      const record=await provider('GET',path+'/'+recordId);
+      product(()=>assert.deepEqual(record.fields,before));
+      return record;
+    }],
+    ['update-record',()=>({...target,record_id:recordId,fields:{Units:2}}),async()=>{
+      const record=await provider('GET',path+'/'+recordId);
+      product(()=>assert.deepEqual(record.fields,{...before,Units:2}));
+      return record;
+    }],
+    ['delete-record',()=>({...target,record_id:recordId}),()=>absent(recordId)],
+  ];
+  for (const [recipe,args,readback] of attempts) {
+    const row={recipe,variant:'shipped',invocation:'chat-one-time-approval',status:'inconclusive',model_events:[]};
+    report.one_time_runs.push(row);
+    try {
+      const saved=shippedWorkflows.get(recipe);
+      assert.ok(saved,'the unchanged recipe was not saved earlier');
+      if (recipe!=='create-record') assert.ok(recordId,'the unchanged create recipe produced no record');
+      model??=await useApprovalModel();
+      const id=await runApprovedOnce(model,saved,args(),row);
+      if (recipe==='create-record') recordId=id;
+      row.readback=await readback();
+      row.status='passed';
+    } catch (error) {
+      if (error instanceof ProductDiscrepancy) row.status='failed';
+      row.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').slice(0,1400);
+      process.exitCode=1;
+    } finally {save();}
+  }
+  await model?.close();
 }
 
 async function changedRecordBoundary() {
@@ -370,32 +457,44 @@ try {
   if (process.env.QA_AIRTABLE_SCENARIO === 'changed-record-boundary') {
     await changedRecordBoundary();
   } else {
-    await goal('choose-exact-inventory-destination','Choose the exact base and table from similarly named siblings, then create one record and independently reopen its business fields.',async(m)=>{
+    await goal('choose-exact-inventory-destination',async(m)=>{
       const bases=response(await compare('list-bases',{},m)).bases;
-      assert.deepEqual(bases,(await provider('GET','/meta/bases')).bases);
-      assert.deepEqual(bases.map((r)=>r.id),[archiveBase,baseId]);
+      const providerBases=(await provider('GET','/meta/bases')).bases;
+      product(()=>{
+        assert.deepEqual(bases,providerBases);
+        assert.deepEqual(bases.map((r)=>r.id),[archiveBase,baseId]);
+      });
       const chosen=bases.find((r)=>r.name==='Warehouse');
       const tables=response(await compare('list-tables',{base_id:chosen.id},m)).tables;
-      assert.deepEqual(tables,(await provider('GET','/meta/bases/'+baseId+'/tables')).tables);
-      assert.deepEqual(tables.map((r)=>r.id),[archiveTable,table]);
+      const providerTables=(await provider('GET','/meta/bases/'+baseId+'/tables')).tables;
+      product(()=>{
+        assert.deepEqual(tables,providerTables);
+        assert.deepEqual(tables.map((r)=>r.id),[archiveTable,table]);
+      });
       const selected=tables.find((r)=>r.name==='Inventory');
       const created=response(await compare('create-record',{base_id:chosen.id,table:selected.id,fields},m));
       const independently=await provider('GET',path+'/'+created.id);
-      assert.deepEqual(independently,created);
-      assert.deepEqual(response(await compare('get-record',{...target,record_id:created.id},m)),independently);
-      assert.deepEqual(independently.fields,fields);
-      assert.deepEqual((await provider('GET','/'+baseId+'/'+archiveTable)).records,[]);
+      const reopened=response(await compare('get-record',{...target,record_id:created.id},m));
+      const neighbours=(await provider('GET','/'+baseId+'/'+archiveTable)).records;
+      product(()=>{
+        assert.deepEqual(independently,created);
+        assert.deepEqual(reopened,independently);
+        assert.deepEqual(independently.fields,fields);
+        assert.deepEqual(neighbours,[]);
+      });
       return {base:chosen.id,table:selected.id,record:independently};
     });
-    await goal('amend-quantity-preserve-sibling-fields','Update only Units and preserve SKU and Status in an independent fresh read.',async(m)=>{
+    await goal('amend-quantity-preserve-sibling-fields',async(m)=>{
       const before=await provider('GET',path+'/'+sibling);
       const result=response(await compare('update-record',{...target,record_id:sibling,fields:{Units:11}},m));
       const after=await provider('GET',path+'/'+sibling);
-      assert.deepEqual(after,result);
-      assert.deepEqual(after,{...before,fields:{...before.fields,Units:11}});
+      product(()=>{
+        assert.deepEqual(after,result);
+        assert.deepEqual(after,{...before,fields:{...before.fields,Units:11}});
+      });
       return {before,after};
     });
-    await goal('find-filtered-inventory-across-pages','Filter on Reorder and return every matching ID in provider order across two pages.',async(m)=>{
+    await goal('find-filtered-inventory-across-pages',async(m)=>{
       const actual=await compare('list-records-formula',{...target,formula},m);
       const query=new URLSearchParams({pageSize:'100',filterByFormula:formula});
       const first=await provider('GET',path+'?'+query);
@@ -404,20 +503,23 @@ try {
       const output=response(actual);
       const records=Array.isArray(output)?output:output.records;
       assert.deepEqual([...first.records,...second.records].map((r)=>r.id),matchIds);
-      assert.deepEqual(records.map((r)=>r.id),matchIds);
-      assert.deepEqual(actual.requests.map((r)=>r.query.offset??null),[null,first.offset]);
-      assert.ok(actual.requests.every((r)=>r.query.filterByFormula===formula));
+      product(()=>{
+        assert.deepEqual(records.map((r)=>r.id),matchIds);
+        assert.deepEqual(actual.requests.map((r)=>r.query.offset??null),[null,first.offset]);
+        assert.ok(actual.requests.every((r)=>r.query.filterByFormula===formula));
+      });
       return {matched_ids:matchIds,page_sizes:[first.records.length,second.records.length],offset:first.offset};
     });
-    await goal('remove-only-obsolete-item','Delete the exact obsolete record and independently confirm that the retained sibling remains unchanged.',async(m)=>{
+    await goal('remove-only-obsolete-item',async(m)=>{
       const before=await provider('GET',path+'/'+sibling);
       const removed=response(await compare('delete-record',{...target,record_id:obsolete},m));
-      assert.deepEqual(removed,{id:obsolete,deleted:true});
-      const missing=await provider('GET',path+'/'+obsolete,undefined,404);
+      product(()=>assert.deepEqual(removed,{id:obsolete,deleted:true}));
+      const missing=await absent(obsolete);
       const retained=await provider('GET',path+'/'+sibling);
-      assert.deepEqual(retained,before);
+      product(()=>assert.deepEqual(retained,before));
       return {removed,missing,retained};
     });
+    await unchangedWritesOnce();
   }
 } finally {
   report.finished_at=new Date().toISOString();

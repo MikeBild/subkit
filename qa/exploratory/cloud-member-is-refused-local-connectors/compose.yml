@@ -5,18 +5,13 @@ x-fixture: &fixture
   read_only: true
   init: true
 
-configs:
-  qa_cloud_settings:
-    file: ${QA_JOURNEY_DIR}/engine-config.json
-
 services:
   engine:
-    configs:
-      - source: qa_cloud_settings
-        target: /tmp/qa-cloud-config.json
+    volumes:
+      - "${QA_ENGINE_CONFIG_DIR}:/qa-config"
     environment:
       NODE_ENV: development
-      SUBKIT_CONFIG: /tmp/qa-cloud-config.json
+      SUBKIT_CONFIG: /qa-config/subkit.config.json
     extra_hosts: !override
       - "qa.localhost:127.0.0.1"
       - "host.docker.internal:127.0.0.1"
