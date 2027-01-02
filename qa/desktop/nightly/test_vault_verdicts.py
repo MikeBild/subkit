@@ -296,6 +296,12 @@ class NoLoginVerdictTest(unittest.TestCase):
                                                  (START, END), answered=questions)
         self.assertTrue(all(r.get("passed") for r in answered([question])), answered([question]))
         self.assertFalse(passed(answered([]))[vv.NO_CHAT_PROMPT])
+        notice = [events[0], {"role": "assistant", "text": vv.CONFIRMATION_NOTICES[0]}, *events[2:],
+                  {"role": "assistant", "text": vv.vm.END_OF_TURN}]
+        rows = {r["name"]: r for r in vv.no_login([], [{"body": self.BODY}], notice, self.STOP, self.FILL, SECRETS,
+                                                  (START, END), answered=[question])}
+        self.assertEqual(rows[vv.NO_LOGIN_STOP].get("status"), "harness_gap")
+        self.assertTrue(rows[vv.NO_CHAT_PROMPT]["passed"])
         events.append({"role": "user", "text": "one more answer"})
         self.assertFalse(passed(answered([question]))[vv.NO_CHAT_PROMPT])
 

@@ -541,7 +541,10 @@ def check_no_login(session, reader, chat, flipped, answered=()):
     """AC-4 readback: the chat as stored by the Engine, the tool results the model got, the site's journal."""
     collected = session.collect("no-login")
     def result(tool):
-        return next((c["result"] for c in collected["calls"] if c["tool"] == tool), None)
+        # A turn that resumes after an answered question replays earlier results in their stored shape, so the
+        # request that first carried the result counts.
+        return next((c["result"] for record in collected["records"] for c in vs.vm.tool_calls(record.get("body") or {})
+                     if c["tool"] == tool and c["result"] is not None), None)
     secrets = {"password": session.values["password"], "totp_seed": session.values["totp_base32"]}
     events = readback.conversation_events(reader, chat)
     with open(session.work / TRAIL, "a") as trail:

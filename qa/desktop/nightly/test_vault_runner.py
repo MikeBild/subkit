@@ -215,10 +215,15 @@ class NoLoginReadbackTest(unittest.TestCase):
         import vault_verdicts as verdicts
         stop = {"ok": False, "error_code": "origin_not_bound", "data": {"status": "not_run"}}
         fill = {"ok": False, "error_code": "field_protected", "data": {"status": "not_run"}}
+
+        def body(*results):
+            calls = list(zip(("browser_sign_in", "browser_fill"), results))
+            return {"body": {"messages": [
+                {"role": "assistant", "tool_calls": [{"id": tool, "function": {"name": tool}} for tool, _ in calls]},
+                *({"role": "tool", "tool_call_id": tool, "content": json.dumps(result)} for tool, result in calls)]}}
         session = SimpleNamespace(values={"password": "pw", "totp_base32": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"},
                                   record=Path("/nonexistent/record"), journal=lambda: [], work=Path(os.devnull).parent,
-                                  collect=lambda plan: {"calls": [{"tool": "browser_sign_in", "result": stop},
-                                                                  {"tool": "browser_fill", "result": fill}],
+                                  collect=lambda plan: {"records": [body(stop), body({"status": "not_run"}, fill)],
                                                         "window": (0.0, 1.0)})
         with patch.object(native, "TRAIL", Path(os.devnull).name), \
                 patch.object(native.readback, "conversation_events", return_value=[]) as events, \
