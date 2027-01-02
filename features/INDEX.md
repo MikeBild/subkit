@@ -122,3 +122,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-16 | Add a knowledge source from a web address and read it again with the CLI | Spec ready | features/PROJ-16-add-a-knowledge-source-from-a-web-address-and-re |
 | UI-29 | Automate 4 cli journeys | Spec ready | features/UI-29-automate-4-cli-journeys |
 | QA-14523 | Automate 4 http journeys | Spec ready | features/QA-14523-automate-4-http-journeys |
+| QA-14526 | Automate 2 cockpit journeys | Spec ready | features/QA-14526-automate-2-cockpit-journeys |
