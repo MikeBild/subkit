@@ -4,7 +4,8 @@ export const settingsEn = {
   "settings.tab.system": "System",
   "settings.saved": "Setting saved",
   "settings.aiConnectionSaved": "AI access saved.",
-  "settings.aiConnectionSaveFailed": "Check the connection details and try again.",
+  "settings.aiConnectionSaveFailed":
+    "The provider could not be saved. Check the connection details and try again.",
   "settings.saveFailed": "Settings could not be saved",
   "settings.providerLabel": "{provider} · {label}",
   "settings.section.auth": "Authentication",
@@ -232,7 +233,8 @@ export const settingsDe: Record<keyof typeof settingsEn, string> = {
   "settings.tab.system": "System",
   "settings.saved": "Einstellung gespeichert",
   "settings.aiConnectionSaved": "KI-Zugang gespeichert.",
-  "settings.aiConnectionSaveFailed": "Prüfe die Verbindungsdaten und versuche es erneut.",
+  "settings.aiConnectionSaveFailed":
+    "Der Anbieter konnte nicht gespeichert werden. Prüfe die Verbindungsdaten und versuche es erneut.",
   "settings.saveFailed": "Einstellungen konnten nicht gespeichert werden",
   "settings.providerLabel": "{provider} · {label}",
   "settings.section.auth": "Authentifizierung",

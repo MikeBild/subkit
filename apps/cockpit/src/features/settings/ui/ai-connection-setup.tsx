@@ -7,14 +7,15 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
-import { ApiError } from "@/api/client";
 import {
   AiProviderSetup,
   type AiProviderSetupInitial,
   type AiProviderSetupValue,
 } from "@/features/ai-access";
+import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useAiConnections } from "../hooks/use-ai-connections";
+import { connectionModelSelection, connectionSaveRefusal } from "../model/ai-connection-refusal";
 import { type ModelCheckFailure, modelCheckFailure } from "../model/model-check";
 import { ModelCheckNotice } from "./model-check-notice";
 
@@ -110,15 +111,6 @@ export function existingConnectionInitial(
   };
 }
 
-function modelSelection(error: unknown) {
-  if (!(error instanceof ApiError) || error.code !== "ai_connection_model_selection_required")
-    return null;
-  const models = Array.isArray(error.details?.models)
-    ? error.details.models.filter((model): model is string => typeof model === "string")
-    : [];
-  return { models, manual: error.details?.manual_model === true };
-}
-
 export function AiConnectionForm({
   editing,
   onSaved,
@@ -129,7 +121,7 @@ export function AiConnectionForm({
   const { t } = useI18n();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
   const [manualModel, setManualModel] = useState(false);
   const [checkFailure, setCheckFailure] = useState<{
@@ -187,12 +179,12 @@ export function AiConnectionForm({
         setCheckFailure({ failure, value });
         return;
       }
-      const selection = modelSelection(caught);
+      const selection = connectionModelSelection(caught);
       if (selection) {
         setModelChoices(selection.models);
         setManualModel(selection.manual);
       }
-      setError(caught instanceof ApiError ? caught.message : t("settings.aiConnectionSaveFailed"));
+      setError(connectionSaveRefusal(caught));
     } finally {
       setBusy(false);
     }
@@ -204,7 +196,7 @@ export function AiConnectionForm({
         key={editing?.id ?? "new"}
         onSubmit={save}
         busy={busy}
-        error={error}
+        error={error ? t(error) : null}
         modelChoices={modelChoices}
         forceModel={manualModel || modelChoices?.length !== undefined}
         initial={editing ? (existingConnectionInitial(editing) ?? undefined) : undefined}
