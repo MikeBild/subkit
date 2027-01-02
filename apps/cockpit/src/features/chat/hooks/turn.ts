@@ -145,6 +145,12 @@ export function useChatTurn({
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+  useEffect(
+    () => () => {
+      operationRef.current = null;
+    },
+    [],
+  );
   const clearStream = () => {
     setStreamedText("");
     setStreamedDiffs([]);
