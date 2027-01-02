@@ -6,7 +6,7 @@ from decimal import Decimal
 import json
 import sys
 
-release = re.fullmatch(r"v(\d+)\.\d+\.\d+", sys.argv[2])
+release = re.fullmatch(r"v(\d+)\.\d+\.\d+(?:-main\.[0-9a-f]{12})?", sys.argv[2])
 assert release, "Missing release version"
 dimensions = ["AI connection ID", "Region"] if int(release[1]) >= 14 else []
 with open(sys.argv[1], encoding="utf-8-sig", newline="") as file:

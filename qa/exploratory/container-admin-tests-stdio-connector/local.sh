@@ -9,7 +9,9 @@ python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 
 export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY"
-[[ $SUBKIT_IMAGE == *@sha256:* ]]
+if [[ $QA_PIN_TAG != *-main.* ]]; then
+  [[ $SUBKIT_IMAGE == *@sha256:* ]]
+fi
 # Bind only the fixture, its interpreter, and its start journal. UID 1001 in the
 # release image must be able to append to the file inside our private run directory.
 touch "$QA_RUNTIME/starts.jsonl"
@@ -23,6 +25,11 @@ QA_LAUNCHER_COMPOSE+=(-f "$QA_RUNTIME/fixture.json")
 QA_DATABASE_MODE=compose
 QA_OBJECT_STORAGE_MODE=compose
 env SUBKIT_ALLOW_MOCK=1 "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 180 engine
+if [[ $QA_PIN_TAG == *-main.* ]]; then
+  expected_image=$(bash qa/lib/subject-engine-image.sh)
+  running_image=$(docker inspect --format '{{.Image}}' "$("${QA_LAUNCHER_COMPOSE[@]}" ps -q engine)")
+  [[ $running_image == "$expected_image" ]]
+fi
 QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
 export QA_BASE
 export QA_STDIO_NONCE="qa-stdio-$(openssl rand -hex 8)"

@@ -14,6 +14,9 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 - `--target main` builds the engine image, CLI binaries and Clipper archive from the checkout and signs `SHA256SUMS` with a one-time key.
 - Without Docker, as in factory jobs, `--target main` compiles the Linux engine and CLI binaries directly. Journeys that call `docker` exit `77` and report `blocked`. Launcher journeys use the database `journeys` on the PostgreSQL in `DATABASE_URL` when it runs on loopback.
 - The main subject also carries `subkit-desktop-runner.cjs`, the SubKit Desktop runner bundle built by `apps/desktop/scripts/build.ts --production` (the `dist/runner.cjs` the app forks). The black-box desktop chat suite `launcher-qa14476-desktop-chat` hosts it outside Electron; without it that suite reports `blocked`.
+- `engine_config_digest` of the main subject is the ID of the image loaded on the machine that runs the suites, so launchers compare a running engine the same way for main and for a release.
+- A suite that needs signed releases lists only `release` in `subjects` and says why in `releaseOnly`; `plan` names it as left out of a main run.
+- A launcher that stops early reports its script, line and command (`qa/runner/launcher-trace.sh`), unless it writes its own `error` to `runner.json`.
 - `--target vX.Y.Z` resolves the signed GitHub release.
 
 `cli.ts env --subject <dir>` prints the environment every harness reads: `QA_SUBJECT`, `QA_RELEASE_PUBLIC_KEY` and a `PATH` whose `curl` shim serves the main build's release assets.

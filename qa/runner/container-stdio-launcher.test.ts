@@ -16,10 +16,10 @@ set -euo pipefail
 case "$1" in
   */release_pin.py)
     [[ "$2" == env ]]
-    echo 'export QA_PIN_TAG=fixture QA_PIN_COMMIT=fixture QA_PIN_ENGINE_IMAGE=fixture@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    echo 'export QA_PIN_TAG='"$PROBE_TAG"' QA_PIN_COMMIT=fixture QA_PIN_ENGINE_IMAGE='"$PROBE_IMAGE"
     ;;
   qa/release.py)
-    [[ "$2 $3" == 'resolve-tag fixture' ]]
+    [[ "$2 $3" == "resolve-tag $PROBE_TAG" ]]
     mkdir -p "$QA_RUNTIME/evidence"
     cp docker-compose.yml "$QA_RUNTIME/evidence/docker-compose.yml"
     echo '{"product_commit":"fixture"}' > "$QA_RUNTIME/evidence/release.json"
@@ -42,13 +42,19 @@ if [[ "$1" == compose ]]; then
         [[ "$COMPOSE_PLUGIN" == 0 ]] || compose+=(compose)
         "\${compose[@]}" "\${args[@]}" config --format json > "$PROBE_DIR/enabled.json"
         env -u SUBKIT_ALLOW_MOCK "\${compose[@]}" "\${args[@]}" config --format json > "$PROBE_DIR/disabled.json"
-        exit 88 ;;
+        exit "$PROBE_UP_STATUS" ;;
+      ps) echo running-engine; exit 0 ;;
+      port) exit 89 ;;
       down) exit 0 ;;
       *) exit 92 ;;
     esac
   done
 fi
 # No containers were started; real launcher cleanup sees an empty project.
+case "$1 $2" in
+  'image inspect') echo sha256:local; exit 0 ;;
+  'inspect --format') echo "$PROBE_RUNNING_IMAGE"; exit 0 ;;
+esac
 case "$1 $2" in 'ps -aq'|'volume ls'|'network ls') exit 0 ;; esac
 exit 93
 `;
@@ -71,7 +77,17 @@ test("bug #1039: QA setup provides the pinned resolver without a Docker daemon",
   expect(result.stdout.toString().trim()).toBe("2.39.4");
 });
 
-test("bug #1039: normal stdio launcher resolves the Engine mock opt-in only for its Compose start", async () => {
+interface Probe {
+  readonly tag: string;
+  readonly image: string;
+  readonly upStatus: number;
+  readonly runningImage?: string;
+}
+
+async function launch(
+  probe: Probe,
+  verify: (dir: string, status: number, output: string) => unknown,
+) {
   const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
   try {
     const checkout = join(dir, "repo");
@@ -114,6 +130,11 @@ test("bug #1039: normal stdio launcher resolves the Engine mock opt-in only for 
         COMPOSE_PLUGIN: "0",
         DOCKER_HOST: "unix:///nonexistent-qa-docker.sock",
         SUBKIT_ALLOW_MOCK: "0",
+        PROBE_TAG: probe.tag,
+        PROBE_IMAGE: probe.image,
+        PROBE_UP_STATUS: String(probe.upStatus),
+        PROBE_RUNNING_IMAGE: probe.runningImage ?? "",
+        QA_RELEASE: JSON.stringify({ subject: "main", engine_image: probe.image }),
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -123,13 +144,54 @@ test("bug #1039: normal stdio launcher resolves the Engine mock opt-in only for 
       new Response(child.stderr).text(),
       child.exited,
     ]);
-    expect(status, stdout + stderr).toBe(88);
-    const enabled = JSON.parse(await readFile(join(dir, "enabled.json"), "utf8"));
-    const disabled = JSON.parse(await readFile(join(dir, "disabled.json"), "utf8"));
-    expect(enabled.services.engine.environment.SUBKIT_ALLOW_MOCK).toBe("1");
-    expect(disabled.services.engine.environment.SUBKIT_ALLOW_MOCK ?? null).toBeNull();
-    expect(enabled.services.engine.environment.NODE_ENV).toBe("production");
+    await verify(dir, status, stdout + stderr);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-}, 15_000);
+}
+
+test(
+  "bug #1039: normal stdio launcher resolves the Engine mock opt-in only for its Compose start",
+  () =>
+    launch(
+      { tag: "fixture", image: `fixture@sha256:${"a".repeat(64)}`, upStatus: 88 },
+      async (dir, status, output) => {
+        expect(status, output).toBe(88);
+        const enabled = JSON.parse(await readFile(join(dir, "enabled.json"), "utf8"));
+        const disabled = JSON.parse(await readFile(join(dir, "disabled.json"), "utf8"));
+        expect(enabled.services.engine.environment.SUBKIT_ALLOW_MOCK).toBe("1");
+        expect(disabled.services.engine.environment.SUBKIT_ALLOW_MOCK ?? null).toBeNull();
+        expect(enabled.services.engine.environment.NODE_ENV).toBe("production");
+      },
+    ),
+  15_000,
+);
+
+const main = { tag: "v1.2.3-main.0123456789ab", image: "subkit-qa-subject:main-0123456789ab" };
+
+test(
+  "bug #1830: the stdio launcher starts the locally built image of a main subject",
+  () =>
+    launch({ ...main, upStatus: 0, runningImage: "sha256:local" }, (_, status, output) =>
+      expect(status, output).toBe(89),
+    ),
+  15_000,
+);
+
+test(
+  "bug #1830: the stdio launcher refuses a container that does not run the main image",
+  () =>
+    launch({ ...main, upStatus: 0, runningImage: "sha256:other" }, (_, status, output) =>
+      expect(status, output).toBe(1),
+    ),
+  15_000,
+);
+
+test(
+  "bug #1830: a release without an image digest is still refused",
+  () =>
+    launch({ tag: "fixture", image: "fixture:latest", upStatus: 88 }, (_, status, output) =>
+      expect(status, output).toBe(1),
+    ),
+  15_000,
+);

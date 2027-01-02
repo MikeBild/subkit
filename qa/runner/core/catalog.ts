@@ -52,6 +52,8 @@ export interface Suite {
   readonly command: readonly string[];
   readonly budgetMinutes: number;
   readonly subjects: readonly SubjectKind[];
+  /** Why the suite is never planned for a main subject. */
+  readonly releaseOnly?: string;
   readonly cases: readonly string[];
   readonly browser?: boolean;
   readonly requiredFiles?: readonly string[];
@@ -98,6 +100,13 @@ export function parseCatalog(raw: unknown): Catalog {
     if (!Array.isArray(suite.subjects) || suite.subjects.length === 0) fail(`${name}.subjects`);
     for (const kind of suite.subjects)
       oneOf(kind, ["main", "release"] as const, `${name}.subjects`);
+    if (
+      suite.releaseOnly !== undefined &&
+      (typeof suite.releaseOnly !== "string" ||
+        !suite.releaseOnly.trim() ||
+        suite.subjects.includes("main"))
+    )
+      fail(`${name}.releaseOnly needs a reason and a suite without the main subject`);
     if (!Array.isArray(suite.cases)) fail(`${name}.cases`);
   }
   const seen = new Set<string>();
