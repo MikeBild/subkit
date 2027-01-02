@@ -203,6 +203,22 @@ export function selectSuites(catalog: Catalog, request: PlanRequest): readonly P
   return planned.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
 }
 
+/** The suites this run leaves out because they need a signed release, each with its reason. */
+export function releaseOnlySuites(
+  catalog: Catalog,
+  request: PlanRequest,
+): readonly { readonly name: string; readonly reason: string }[] {
+  if (request.subject.kind !== "main") return [];
+  const wanted = request.only?.length ? new Set(request.only) : null;
+  return Object.entries(catalog.suites).flatMap(([name, suite]) =>
+    suite.releaseOnly &&
+    suite.platform === request.platform &&
+    (!wanted || wanted.has(name) || suite.cases.some((id) => wanted.has(id)))
+      ? [{ name, reason: suite.releaseOnly }]
+      : [],
+  );
+}
+
 export function shard(
   suites: readonly PlannedSuite[],
   count: number,

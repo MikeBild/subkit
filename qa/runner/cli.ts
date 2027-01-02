@@ -31,6 +31,7 @@ import {
   blockedByEnvironment,
   blockedReport,
   journeysForTier,
+  releaseOnlySuites,
   selectSuites,
   shard,
   suitesRunning,
@@ -230,12 +231,15 @@ async function commandPlan(args: string[]) {
   });
   const { catalog } = await loadCatalog();
   const kind = values.kind === "release" ? "release" : "main";
-  const planned = selectSuites(catalog, {
+  const request = {
     platform: platformOf(values.platform),
     subject: values.subject ? await readSubject(resolve(values.subject)) : ({ kind } as Subject),
     only: selectionOf(catalog, values.only, values.tier),
     retestFirst: new Set(listOf(values.retest) ?? []),
-  });
+  };
+  for (const { name, reason } of releaseOnlySuites(catalog, request))
+    process.stderr.write(`::notice title=release-only-suite::${name} is left out: ${reason}\n`);
+  const planned = selectSuites(catalog, request);
   const groups = shard(planned, Math.max(1, Number(values.shards ?? "1")));
   process.stdout.write(
     `${JSON.stringify({ include: groups.map((suites, index) => ({ shard: index + 1, suites: suites.join(",") })) })}\n`,
