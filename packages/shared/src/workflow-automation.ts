@@ -63,14 +63,7 @@ function reviewEnvironment(
 }
 
 export type AutomationStateKind =
-  | "invalid"
-  | "paused"
-  | "apply"
-  | "repair"
-  | "unknown"
-  | "grant"
-  | "approved"
-  | "manual";
+  "invalid" | "paused" | "apply" | "repair" | "unknown" | "grant" | "approved" | "manual";
 
 export type AutomationRowState =
   | "paused"
@@ -259,10 +252,7 @@ function productionFirst(environments: Iterable<ReviewEnvironment>): ReviewEnvir
 }
 
 export type EnvironmentContextReason =
-  | "schedule"
-  | "inbound_hook"
-  | "existing_approval"
-  | "previous_approval";
+  "schedule" | "inbound_hook" | "existing_approval" | "previous_approval";
 
 export interface EnvironmentDecision {
   environment: ReviewEnvironment;

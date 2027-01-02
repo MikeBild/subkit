@@ -108,10 +108,7 @@ export interface ConversationToolCallRecord {
 }
 
 export type AuthoringMode =
-  | "onboarding"
-  | "connector_authoring"
-  | "workflow_authoring"
-  | "resume_review";
+  "onboarding" | "connector_authoring" | "workflow_authoring" | "resume_review";
 
 export type AuthoringSurfaceMode = "connector" | "workflow" | "execution" | "diagnosis";
 

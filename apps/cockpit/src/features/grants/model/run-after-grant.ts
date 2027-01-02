@@ -2,9 +2,7 @@ import { buildFormSchemaInput, type FormInput, formValuesFromInput } from "@/lib
 import { inputForm } from "@/lib/workflow-inputs";
 
 export type RunAfterGrant =
-  | { kind: "start"; input: FormInput | undefined }
-  | { kind: "ask" }
-  | { kind: "wait" };
+  { kind: "start"; input: FormInput | undefined } | { kind: "ask" } | { kind: "wait" };
 
 export function runAfterGrant(
   inputSchema: { schema: Record<string, unknown> | null } | undefined,

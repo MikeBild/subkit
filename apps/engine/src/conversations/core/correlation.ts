@@ -11,8 +11,7 @@ export const CORRELATION_KEY_CONFLICT = "correlation_key_conflict";
 export const CONVERSATION_EXISTS = "conversation_exists";
 
 export type CorrelationKeyResult =
-  | { ok: true; key: string | null }
-  | { ok: false; message: string };
+  { ok: true; key: string | null } | { ok: false; message: string };
 
 export function normalizeCorrelationKey(raw: string | undefined): CorrelationKeyResult {
   if (raw === undefined) return { ok: true, key: null };

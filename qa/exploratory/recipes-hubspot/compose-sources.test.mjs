@@ -7,7 +7,7 @@ const filter=fileURLToPath(new URL('./compose-sources.jq',import.meta.url));
 const overlay=services=>JSON.parse(execFileSync('jq',['-e','-f',filter],{input:JSON.stringify({services})}));
 const db='postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
 const node='node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee';
-const store='chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9';
+const store='chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168';
 
 test('only the five image references are copied, with their original digests',()=>{
   const services={postgres:{image:db},'secrets-init':{image:db},fixture:{image:node},

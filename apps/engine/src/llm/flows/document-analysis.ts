@@ -13,14 +13,7 @@ import { parsePostman } from "./document-parsers/postman.ts";
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
 export type DocumentFormat =
-  | "openapi"
-  | "graphql"
-  | "postman"
-  | "har"
-  | "pdf"
-  | "markdown"
-  | "image"
-  | "unknown";
+  "openapi" | "graphql" | "postman" | "har" | "pdf" | "markdown" | "image" | "unknown";
 
 export interface EndpointSpec {
   path: string;

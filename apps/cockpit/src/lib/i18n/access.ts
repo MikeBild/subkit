@@ -242,7 +242,7 @@ export const accessEn = {
   "access.grantExpires": "valid until {time}",
   "access.grantNoExpiry": "no expiry",
   "access.grantRevoked": "Access revoked",
-  "access.revokeFailed": "The access was not revoked: {reason}",
+  "access.revokeFailed": "The access was not revoked. Reload the page and try again.",
   "access.revokeConsequence": "Takes effect on {resource} at once, unless a role still grants it.",
   "access.addMember": "Add member",
   "access.addMemberConsequence":
@@ -526,7 +526,8 @@ export const accessDe: Record<keyof typeof accessEn, string> = {
   "access.grantExpires": "gültig bis {time}",
   "access.grantNoExpiry": "ohne Ablauf",
   "access.grantRevoked": "Zugriff entzogen",
-  "access.revokeFailed": "Der Zugriff wurde nicht entzogen: {reason}",
+  "access.revokeFailed":
+    "Der Zugriff wurde nicht entzogen. Lade die Seite neu und versuche es erneut.",
   "access.revokeConsequence": "Wirkt sofort auf {resource}, sofern keine Rolle es weiter gewährt.",
   "access.addMember": "Mitglied hinzufügen",
   "access.addMemberConsequence":

@@ -241,12 +241,7 @@ export function isDesktopLoginCallbackUrl(
 }
 
 export type DesktopLoginCodeRejection =
-  | "unknown_code"
-  | "replayed"
-  | "expired"
-  | "invalid_verifier"
-  | "state_mismatch"
-  | "user_inactive";
+  "unknown_code" | "replayed" | "expired" | "invalid_verifier" | "state_mismatch" | "user_inactive";
 
 export interface DesktopLoginCodeFacts {
   code_challenge: string;

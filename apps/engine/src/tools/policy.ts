@@ -14,9 +14,7 @@ import type {
 } from "./types.ts";
 
 export type PolicySkipReason =
-  | "mode_not_confirm_before_execution"
-  | "prior_approval_present"
-  | "confirmed_marker";
+  "mode_not_confirm_before_execution" | "prior_approval_present" | "confirmed_marker";
 
 export type PolicyDecision =
   | { kind: "proceed"; mode: ToolPolicyMode; rule: ToolModeRule; skip_reason: PolicySkipReason }

@@ -23,6 +23,7 @@ if report.get("release") != release_tag or not isinstance(report.get("cases"), l
 
 cases = []
 stock_outcomes = []
+goals_without_shipped_run = []
 for observed in report["cases"]:
     raw_id = observed.get("id")
     case_id = CONFIGURED_IDS.get(raw_id)
@@ -39,14 +40,18 @@ for observed in report["cases"]:
     # separate stock case below reports any untouched-recipe regression.
     if state in {"passed", "passed_with_explicit_configuration"} and configured:
         status = step_status = "passed"
+    elif state == "failed" and observed.get("product_discrepancy"):
+        status = step_status = "failed"
+        actual["product_discrepancy"] = observed["product_discrepancy"]
     elif state == "needs_review":
         status = step_status = "blocked"
         actual["harness_diagnostic"] = observed.get("diagnostic", "journey did not reach a conclusive configured readback")
     else:
         raise SystemExit(f"unknown or unproven configured status for {raw_id}: {state!r}")
-    for outcome in actual["shipped_provider_outcome"]:
-        if isinstance(outcome, dict) and outcome.get("outcome") not in (None, "succeeded"):
-            stock_outcomes.append({"source_goal": raw_id, **outcome})
+    shipped = [row for row in actual["shipped_provider_outcome"] if isinstance(row, dict)]
+    stock_outcomes += [{"source_goal": raw_id, **row} for row in shipped]
+    if not shipped:
+        goals_without_shipped_run.append(raw_id)
     cases.append({
         "id": case_id,
         "status": status,
@@ -60,27 +65,41 @@ for observed in report["cases"]:
         }],
     })
 
-# Only a real shipped execution outcome or a recorded Cockpit rejection turns the
-# untouched published-recipe contract red. Missing proof is deliberately blocked.
-cockpit_rejections = [
+# The untouched recipes fail the contract when the approval was rejected, a run did not reach its
+# outcome or sent nothing. They pass only when every goal ran its untouched recipe and at least one
+# run used a bounded approval. A goal's deliberate invalid edit counts as met once Notion rejected it.
+def contract_met(row):
+    statuses = row.get("provider_status") or []
+    if row.get("expected_rejection"):
+        return 400 in statuses
+    return row.get("outcome") == "succeeded" and bool(statuses) and all(200 <= code < 300 for code in statuses)
+
+
+unproven = [row for row in stock_outcomes if row.get("approval_path_error")]
+broken = [row for row in stock_outcomes if not contract_met(row) and row not in unproven]
+approval_rejections = [
     event for event in report.get("http", [])
-    if isinstance(event, dict) and event.get("surface") == "cockpit"
-    and event.get("variant") == "shipped"
+    if isinstance(event, dict) and event.get("variant") == "shipped"
     and isinstance(event.get("status"), int) and event["status"] >= 400
 ]
+bounded = [row for row in stock_outcomes if row.get("approval") == "grant" and contract_met(row)]
 stock_actual = {
     "shipped_execution_outcomes": stock_outcomes,
-    "cockpit_rejections": cockpit_rejections,
+    "approval_rejections": approval_rejections,
     "configured_controls": [case["id"] for case in cases if case["status"] == "passed"],
 }
-if stock_outcomes or cockpit_rejections:
+if broken or approval_rejections:
     stock_status = "failed"
-    stock_step_status = "failed"
-    stock_actual["known_product_issue"] = "https://github.com/MikeBild/subkit/issues/537"
+elif bounded and not unproven and not goals_without_shipped_run:
+    stock_status = "passed"
 else:
     stock_status = "blocked"
-    stock_step_status = "blocked"
-    stock_actual["reason"] = "no conclusive untouched published-recipe rejection or execution failure was recorded"
+    stock_actual["reason"] = (
+        "no untouched recipe run was observed for: " + ", ".join(goals_without_shipped_run)
+        if goals_without_shipped_run else
+        "; ".join(f"{row.get('recipe')}: {row['approval_path_error']}" for row in unproven)
+        if unproven else "no untouched recipe run used a bounded approval"
+    )
 cases.append({
     "id": STOCK_ID,
     "status": stock_status,
@@ -89,7 +108,7 @@ cases.append({
         "action": "Approve and execute an unedited published Notion recipe, then inspect its Cockpit and provider receipt.",
         "expected": "The unedited published recipe receives bounded approval and makes its configured Notion request.",
         "actual": stock_actual,
-        "status": stock_step_status,
+        "status": stock_status,
         "evidence": "observations.json",
     }],
 })

@@ -83,8 +83,7 @@ export function trayMute(input: PauseInputs): Mute | null {
 }
 
 export type PauseRequest =
-  | { method: "PUT"; body: { mode: "for"; minutes: number } }
-  | { method: "DELETE" };
+  { method: "PUT"; body: { mode: "for"; minutes: number } } | { method: "DELETE" };
 
 export function pauseToggle(paused: boolean): PauseRequest {
   return paused

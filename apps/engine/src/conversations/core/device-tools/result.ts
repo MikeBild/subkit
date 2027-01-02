@@ -30,8 +30,7 @@ export interface DeviceToolFailure {
 }
 
 export type DeviceToolOutput =
-  | { readonly ok: true; readonly data: Record<string, unknown> }
-  | DeviceToolFailure;
+  { readonly ok: true; readonly data: Record<string, unknown> } | DeviceToolFailure;
 
 type Bag = Record<string, unknown>;
 

@@ -9,12 +9,7 @@ import {
 } from "../repl/error-humanize.ts";
 
 export type ErrorPanelKind =
-  | "rate-limit"
-  | "validation"
-  | "network"
-  | "engine"
-  | "auth"
-  | "generic";
+  "rate-limit" | "validation" | "network" | "engine" | "auth" | "generic";
 
 export interface RateLimitPayload {
   message: string;

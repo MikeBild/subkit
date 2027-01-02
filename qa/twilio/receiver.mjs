@@ -33,6 +33,6 @@ http.createServer(async(req,res)=>{
     }
   }else status=404;
   appendFileSync('evidence/twilio-http.jsonl',JSON.stringify({surface:readback?'readback':'engine',method:req.method,path,
-    query:Object.fromEntries(url.searchParams),status,form})+'\n');
+    query:Object.fromEntries(url.searchParams),status,form,sid:status===201?result.sid:null})+'\n');
   res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify(result??{code:status===400?21211:status,message:'Synthetic Twilio receiver refusal'}));
 }).listen(Number(process.argv[2]),'127.0.0.1');

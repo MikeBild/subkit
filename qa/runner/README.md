@@ -36,6 +36,7 @@ A suite is one command in the catalog. It must:
 1. Start SubKit only from `qa/coverage/release-pin.json` and the subject's assets.
 2. Isolate itself: its own Compose project from `QA_PROJECT`, ports from `SUBKIT_HOST_PORT`, `SUBKIT_DB_PORT` and `QA_FIXTURE_PORT`, its own keys.
 3. Write one receipt with a verdict per journey id: `passed`, `failed` with `expected` and `actual`, or `blocked` with a reason.
+   A suite that stops early names the step and its error: each undecided case carries `actual`, never `null`.
 4. Read every effect back through an independent channel.
 5. Put screenshots, logs and traces into the evidence directory, named after the journey id. For a failed journey, the issue gets the screenshot as an HTML document, and its files stay with the run for 14 days under `failed-evidence/<journey id>`. Files that cannot be checked for credentials, such as `trace.zip`, are left out and named.
 6. Tear everything down and write `teardown.json`.
@@ -56,6 +57,30 @@ palette, the stored messages and the runner-to-desktop messages, writes `cases.j
 Items 2–7 apply unchanged; it uses no Compose project and no ports of its own.
 
 A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evidence directory as its argument and the selected journey ids in `QA_ONLY`, and its reporter writes `spec-results.json` through `core/playwright-receipt.ts`.
+
+### Suites that stop early
+
+The managed suites (`qa/cloud/first-party-managed.sh`) and `task-budget` write
+`Stopped at <step>: <error>` for every case without a verdict. `qa/cloud/stopped.py` takes the
+first source that has an error:
+
+1. the field the harness recorded, for example `interruption`, `diagnostic` or `blocker`;
+2. `journey-stop.json`, which [`journey-stop.mjs`](../cloud/journey-stop.mjs) writes for an uncaught
+   error, with the line of the harness;
+3. the last row of the report, when it stopped without a verdict and recorded its own error;
+4. the stage in `launcher.json` and the last line the launcher printed.
+
+A launcher names its stages and the reason of an Engine that exited with
+[`launcher-stage.sh`](../lib/launcher-stage.sh); one that does not is reported as the stage `launcher`.
+It must leave its error on stderr, because a receipt reads no log file. `stopped-launcher.test.ts` stops
+each launcher of the Cockpit suites for real. A missing prerequisite (exit 77) makes the cases `blocked`.
+
+Keys, tokens, and passwords in addresses are redacted. `harness-screens.test.ts` compares the test
+IDs and the awaited texts in these harnesses with the Cockpit sources, so a renamed control or a
+reworded message fails the runner tests instead of a nightly run. Shared ways through the Cockpit live
+in [`qa/lib/cockpit-screens.mjs`](../lib/cockpit-screens.mjs). A harness that reads the answers of a
+page it opens records them with [`qa/lib/page-responses.mjs`](../lib/page-responses.mjs): Chromium
+drops the answers of the page being left.
 
 ## Outcomes
 

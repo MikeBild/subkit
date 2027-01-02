@@ -295,7 +295,7 @@ describe.skipIf(skip)("knowledge/service", () => {
   });
 
   test("createKnowledgeSource with workflow scope requires workflow_id", async () => {
-    expect(
+    await expect(
       createKnowledgeSource(
         {
           tenant_id: ctx.tenantId,

@@ -37,9 +37,7 @@ export type TranscriptionPrior =
   | ({ readonly kind: "replay" } & StoredTranscription);
 
 export type TranscriptionReservation =
-  | TranscriptionPrior
-  | { readonly kind: "reserved" }
-  | { readonly kind: "spend_limit" };
+  TranscriptionPrior | { readonly kind: "reserved" } | { readonly kind: "spend_limit" };
 
 export interface TranscriptionSettlement extends TranscriptionKey {
   readonly model: string;

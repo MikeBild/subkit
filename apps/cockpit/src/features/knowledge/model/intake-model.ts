@@ -242,12 +242,7 @@ export function skillBodyChange(before: string, after: string): FocusedRow[] {
 }
 
 export type IntakeEventKind =
-  | "collected"
-  | "proposed"
-  | "changed"
-  | "confirmed"
-  | "rejected"
-  | "discarded";
+  "collected" | "proposed" | "changed" | "confirmed" | "rejected" | "discarded";
 
 interface IntakeEvent {
   id: string;

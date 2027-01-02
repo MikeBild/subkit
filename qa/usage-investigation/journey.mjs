@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {localAgentProvider} from '../lib/create-agent-from-chat.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const base = new URL(process.env.QA_BASE);
@@ -17,7 +18,7 @@ async function api(path, key, method = 'GET', body, expected = 200) {
 }
 const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
   token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'finance-bootstrap@example.test',
-  tenant_name: 'Synthetic finance investigation', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'gpt-4.1-mini',
+  tenant_name: 'Synthetic finance investigation', ...localAgentProvider(process.env.QA_OPENAI_URL), llm_model: 'gpt-4.1-mini',
 })).data;
 import {execFileSync} from 'node:child_process';
 import { PIN } from '../release-pin.mjs';
@@ -131,7 +132,15 @@ try{
   const finance=await actor('Finance administrator','admin');
   const ratePath='/v1/settings/tokens.prices?tenant='+boot.tenant_id;
   await api(ratePath,finance.key,'PUT',{value:[report.pricing]});
-  report.effectivePrice=(await api(ratePath,finance.key)).data.value;
+  for(let n=0;n<40;n++){
+    report.effectivePrice=(await api(ratePath,finance.key)).data.value;
+    if(report.effectivePrice?.length) break;
+    await delay(250);
+  }
+  // At an address of its own, only a known gateway prices its calls from the workspace prices.
+  const gateway=(await api('/v1/settings/ai/connections',finance.key,'POST',{name:'Synthetic gateway',kind:'openai_compatible',
+    preset_id:'litellm',base_url:process.env.QA_OPENAI_URL,api_key:'synthetic-offline',verify_model:report.pricing.model},201)).data;
+  await api('/v1/settings/ai/roles/chat',finance.key,'PUT',{targets:[{connection_id:gateway.id,model:report.pricing.model}]});
   const from=new Date().toISOString();
   const one=await send(alpha,'Inventory count review','QA-HEAVY-CACHED');
   const two=await send(beta,'Dispatch handoff check','QA-LIGHT-NO-CACHE');
@@ -142,7 +151,7 @@ try{
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   const skip=test('setup-skip');
-  await skip.or(test('nav-usage')).first().waitFor();
+  await skip.or(test('nav-settings')).first().waitFor();
   if(await skip.isVisible()) await skip.click();
   const workflow=await noCacheWorkflow(finance,beta);
   const failed=await send(beta,'Packing exception review','QA-FAIL-KEY');

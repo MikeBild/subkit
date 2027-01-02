@@ -88,6 +88,8 @@ async function openedDialog(props: Record<string, unknown>): Promise<string> {
     HTMLFormElement: dom.window.HTMLFormElement,
     Node: dom.window.Node,
     NodeFilter: dom.window.NodeFilter,
+    Element: dom.window.Element,
+    EventTarget: dom.window.EventTarget,
     MutationObserver: dom.window.MutationObserver,
     CustomEvent: dom.window.CustomEvent,
     Event: dom.window.Event,

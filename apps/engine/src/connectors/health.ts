@@ -1,11 +1,5 @@
 export type ConnectorHealth =
-  | "ok"
-  | "auth_failed"
-  | "endpoint_gone"
-  | "deprecated"
-  | "not_found"
-  | "rate_limited"
-  | "degraded";
+  "ok" | "auth_failed" | "endpoint_gone" | "deprecated" | "not_found" | "rate_limited" | "degraded";
 
 const SERAPH_LOGIN_REASON_HEADER = "x-seraph-loginreason";
 const SERAPH_AUTH_FAILED = "AUTHENTICATED_FAILED";

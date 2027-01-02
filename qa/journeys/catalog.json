@@ -7594,6 +7594,25 @@
         "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
         "chat-first-18-write-never-executes-without-confirmation"
       ]
+    },
+    "launcher-qa14523-http": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-journeys/qa14523/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "http-file-finalize-repeat-preserves-content",
+        "http-setup-connector-suggestions-boundary",
+        "http-setup-first-job-boundary",
+        "intake-body-edit-rejects-empty-replacement-without-changing-original"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7811,12 +7830,13 @@
       "id": "cli-add-profile-preserves-active-selection-until-use",
       "surface": "cli",
       "persona": "CLI-Betreiber",
-      "goal": "Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren",
+      "goal": "Add a CLI profile, see that it is active, and switch back explicitly",
       "channel": "CLI",
       "suite": "cli-profile-local",
       "status": "automated",
       "criteria": [
-        "Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren"
+        "Adding a profile makes it active and the CLI says so.",
+        "An explicit `subkit profile use` switches back to the earlier profile."
       ],
       "issue": 510
     },
@@ -11268,17 +11288,18 @@
       "goal": "A collector saves the connection, refuses Chrome’s access prompt and sees the documented reason, then saves again, allows access and gets a checked connection.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "A collector saves the connection, refuses Chrome’s access prompt and sees the documented reason, then saves again, allows access and gets a checked connection.",
-      "expected": "“7. Allow access when Chrome asks for it.” “The Web Clipper checks the connection, loads your categories and confirms that the key may save items.” “| \"Allow access to this engine to save the connection.\" | Save again and allow access when Chrome asks. |”",
+      "expected": "“2. Select **Sign in with browser** and allow Chrome to access that address.” “The sign-in window closes and the Clipper checks the connection.” “For an older engine, enter an API key under **Advanced settings** and select **Save connection**.” “| \"Allow access to this engine to save the connection.\" | Save again and allow access when Chrome asks. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 507
+        "line": 493
       },
       "status": "automated",
       "criteria": [
-        "7. Allow access when Chrome asks for it.",
-        "The Web Clipper checks the connection, loads your categories and confirms that the key may save items.",
+        "Select **Sign in with browser** and allow Chrome to access that address.",
+        "The sign-in window closes and the Clipper checks the connection.",
+        "For an older engine, enter an API key under **Advanced settings** and select **Save connection**.",
         "The message “Allow access to this engine to save the connection.” is shown (Save again and allow access when Chrome asks)."
       ],
       "suite": "clipper-nightly"
@@ -11572,18 +11593,18 @@
       "goal": "After a browser restart the settings keep the engine address and language but not the API key; the popup asks for the key, nothing is collected, and the key was never written to the profile on disk.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "After a browser restart the settings keep the engine address and language but not the API key; the popup asks for the key, nothing is collected, and the key was never written to the profile on disk.",
-      "expected": "“After a browser restart, paste the key again; \"Privacy\" explains why.” “- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.” “| \"Set an engine address and API key first. …\" or \"Set an engine address before capturing.\" | Enter both in the settings (⚙) and save. After a browser restart, paste the key again. |”",
+      "expected": "“- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.” “- **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.” “| “Sign in through the connection settings” | Open settings (⚙), check the address and select **Sign in with browser**. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 1045
+        "line": 1015
       },
       "status": "automated",
       "criteria": [
-        "After a browser restart, paste the key again; \"Privacy\" explains why.",
-        "- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.",
-        "The message “Set an engine address and API key first. …\" or \"Set an engine address before capturing.” is shown (Enter both in the settings (⚙) and save. After a browser restart, paste the key again)."
+        "- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.",
+        "- **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.",
+        "The message “Sign in through the connection settings to collect pages.” is shown (Open settings (⚙), check the address and select **Sign in with browser**)."
       ],
       "suite": "clipper-nightly"
     },
@@ -11594,16 +11615,16 @@
       "goal": "A collector saves a key that can only view collected items; settings and popup name the missing intake:write right, Collect stores nothing, and the draft stays.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
       "action": "A collector saves a key that can only view collected items; settings and popup name the missing intake:write right, Collect stores nothing, and the draft stays.",
-      "expected": "“| \"The API key lacks intake:read. …\" or \"… lacks intake:write. …\" | Create a key with the **Web Clipper** preset under **API access**. Your draft stays. |”",
+      "expected": "“| “Your account cannot read categories” or “Your account cannot collect clips” | Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/items 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 937
+        "line": 910
       },
       "status": "automated",
       "criteria": [
-        "The message “The API key lacks intake:read. …\" or \"… lacks intake:write. …” is shown (Create a key with the **Web Clipper** preset under **API access**. Your draft stays)."
+        "The message “Your account cannot collect clips. Ask for the intake:write permission. Your draft is still saved.” is shown (Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved)."
       ],
       "suite": "clipper-nightly"
     },
@@ -11652,19 +11673,20 @@
       "id": "clipper-rejects-unsupported-engine-address",
       "surface": "clipper",
       "persona": "Web Clipper collector",
-      "goal": "A collector enters a plain-HTTP remote address and an address with a query; the settings refuse both with the documented message, ask for no browser access and keep the working connection.",
+      "goal": "A collector enters addresses with a query, a fragment, a user name and password, or another protocol; the settings refuse each one with the documented message, ask for no browser access and keep the working connection.",
       "given": "Hosted ubuntu-24.04, signed Clipper ZIP and signed Engine verified against the signed checksum manifest, isolated Engine with timestamped Engine log.",
-      "action": "A collector enters a plain-HTTP remote address and an address with a query; the settings refuse both with the documented message, ask for no browser access and keep the working connection.",
-      "expected": "“| \"Use an HTTPS address or HTTP on localhost.\" | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |”",
+      "action": "A collector enters addresses with a query, a fragment, a user name and password, or another protocol; the settings refuse each one with the documented message, ask for no browser access and keep the working connection.",
+      "expected": "“| \"Use an HTTP or HTTPS address.\" | Use `http://` or `https://`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |”",
       "readback": "Verdict passed; Engine log verified: True; matched Engine calls: GET /v1/intake/default-category 200, GET /v1/categories 200, GET /v1/intake/default-category 200, GET /v1/categories 200.",
       "channel": "Signed Web Clipper in Chromium on hosted Linux with Engine HTTP readback",
       "source": {
         "path": "qa/exploratory/clipper-nightly/suite.mjs",
-        "line": 543
+        "line": 528
       },
       "status": "automated",
       "criteria": [
-        "The message “Use an HTTPS address or HTTP on localhost.” is shown (Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`)."
+        "The message “Use an HTTP or HTTPS address.” is shown (Use `http://` or `https://`. The address must not contain a user name, a password, a `?query` or a `#fragment`).",
+        "A refused address asks for no browser access and leaves the saved connection unchanged."
       ],
       "suite": "clipper-nightly"
     },
@@ -23631,7 +23653,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1162
+        "line": 1290
       },
       "status": "automated",
       "criteria": [
@@ -23651,7 +23673,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1082
+        "line": 1212
       },
       "status": "automated",
       "criteria": [
@@ -23671,7 +23693,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1060
+        "line": 1191
       },
       "status": "automated",
       "criteria": [
@@ -23691,7 +23713,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 985
+        "line": 1108
       },
       "status": "automated",
       "criteria": [
@@ -23711,7 +23733,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1200
+        "line": 1341
       },
       "status": "automated",
       "criteria": [
@@ -23731,7 +23753,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 818
+        "line": 863
       },
       "status": "automated",
       "criteria": [
@@ -23751,7 +23773,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 879
+        "line": 925
       },
       "status": "automated",
       "criteria": [
@@ -23771,7 +23793,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 428
+        "line": 470
       },
       "status": "automated",
       "criteria": [
@@ -23791,7 +23813,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 501
+        "line": 545
       },
       "status": "automated",
       "criteria": [
@@ -23811,7 +23833,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 374
       },
       "status": "automated",
       "criteria": [
@@ -23831,7 +23853,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 476
+        "line": 522
       },
       "status": "automated",
       "criteria": [
@@ -23852,7 +23874,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 332
+        "line": 399
       },
       "status": "automated",
       "criteria": [
@@ -23872,7 +23894,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 332
+        "line": 411
       },
       "status": "automated",
       "criteria": [
@@ -23892,7 +23914,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 331
+        "line": 385
       },
       "status": "automated",
       "criteria": [
@@ -23912,7 +23934,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 448
       },
       "status": "automated",
       "criteria": [
@@ -23933,7 +23955,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 486
       },
       "status": "automated",
       "criteria": [
@@ -23954,7 +23976,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 390
+        "line": 430
       },
       "status": "automated",
       "criteria": [
@@ -23975,7 +23997,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 410
+        "line": 497
       },
       "status": "automated",
       "criteria": [
@@ -24016,7 +24038,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 570
+        "line": 591
       },
       "status": "automated",
       "criteria": [
@@ -24043,7 +24065,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 225
+        "line": 253
       },
       "status": "automated",
       "criteria": [
@@ -24063,7 +24085,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1128
+        "line": 1231
       },
       "status": "automated",
       "criteria": [
@@ -24423,7 +24445,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 685
       },
       "status": "automated",
       "criteria": [
@@ -24444,7 +24466,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 663
       },
       "status": "automated",
       "criteria": [
@@ -24465,7 +24487,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 696
+        "line": 736
       },
       "status": "automated",
       "criteria": [
@@ -24485,7 +24507,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 593
+        "line": 636
       },
       "status": "automated",
       "criteria": [
@@ -24505,7 +24527,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 691
+        "line": 716
       },
       "status": "automated",
       "criteria": [
@@ -24526,7 +24548,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 665
+        "line": 706
       },
       "status": "automated",
       "criteria": [
@@ -24546,7 +24568,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 622
+        "line": 674
       },
       "status": "automated",
       "criteria": [
@@ -24586,7 +24608,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 923
+        "line": 970
       },
       "status": "automated",
       "criteria": [
@@ -24607,7 +24629,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 793
+        "line": 840
       },
       "status": "automated",
       "criteria": [
@@ -24627,7 +24649,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 945
+        "line": 1067
       },
       "status": "automated",
       "criteria": [
@@ -24647,7 +24669,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 965
+        "line": 1086
       },
       "status": "automated",
       "criteria": [
@@ -24667,7 +24689,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1429
+        "line": 1572
       },
       "status": "automated",
       "criteria": [
@@ -24707,7 +24729,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 728
+        "line": 774
       },
       "status": "automated",
       "criteria": [
@@ -24727,7 +24749,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1141
+        "line": 1270
       },
       "status": "automated",
       "criteria": [
@@ -24747,7 +24769,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1328
+        "line": 1482
       },
       "status": "automated",
       "criteria": [
@@ -24767,7 +24789,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 749
+        "line": 794
       },
       "status": "automated",
       "criteria": [
@@ -24787,7 +24809,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 903
+        "line": 950
       },
       "status": "automated",
       "criteria": [
@@ -24807,7 +24829,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 863
+        "line": 907
       },
       "status": "automated",
       "criteria": [
@@ -24827,7 +24849,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1121
+        "line": 1248
       },
       "status": "automated",
       "criteria": [
@@ -24847,7 +24869,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1023
+        "line": 1152
       },
       "status": "automated",
       "criteria": [
@@ -24867,7 +24889,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 839
+        "line": 883
       },
       "status": "automated",
       "criteria": [
@@ -24887,7 +24909,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 772
+        "line": 816
       },
       "status": "automated",
       "criteria": [
@@ -24907,7 +24929,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 575
+        "line": 614
       },
       "status": "automated",
       "criteria": [
@@ -24927,7 +24949,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1501
+        "line": 1683
       },
       "status": "automated",
       "criteria": [
@@ -24947,7 +24969,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 528
+        "line": 578
       },
       "status": "automated",
       "criteria": [
@@ -24974,7 +24996,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1179
+        "line": 1310
       },
       "status": "automated",
       "criteria": [
@@ -25084,7 +25106,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1031
+        "line": 1134
       },
       "status": "automated",
       "criteria": [
@@ -30661,16 +30683,17 @@
       "given": "Synthetic local workspace with two independent member identities.",
       "action": "Exercise a upload lifecycle operation and read it back through an independent workspace identity.",
       "expected": "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable.",
-      "readback": "{\"after\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"before\": [1, \"5cad3d49735e9bdbecc5059d00984cb550741f15ce8fb627675b49d16fd8465a\"], \"code\": \"conflict\", \"readback\": {\"code\": null, \"status\": 200, \"text\": \"Synthetic released content\"}, \"status\": 409}",
+      "readback": "Live run on main (launcher-qa14523-http): a member uploaded unique bytes and finalized them; the independent reader saw the file ready as version 1 and downloaded it. The second finalize answered 409 conflict. The reader then saw the same version 1 and SHA-256, still ready, and downloaded exactly the same bytes in their browser session.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/engine-http-upload-lifecycle/journey.mjs",
-        "line": 110
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/routes/files.ts:263-273,294-300; apps/engine/src/files/service/intake.ts:304-309. A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-file-first-version-is-current-on-create",
@@ -31385,16 +31408,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": [\"synthetic-service-00\", \"synthetic-service-01\", \"synthetic-service-02\", \"synthetic-service-03\", \"synthetic-service-04\", \"synthetic-service-05\", \"synthetic-service-06\", \"synthetic-service-07\", \"synthetic-service-08\", \"synthetic-service-09\", \"synthetic-service-10\", \"synthetic-service-11\", \"synthetic-service-12\", \"synthetic-service-13\", \"synthetic-service-14\", \"synthetic-service-15\", \"synthetic-service-16\", \"synthetic-service-17\", \"synthetic-service-18\", \"synthetic-service-19\", \"synthetic-service-20\", \"synthetic-service-21\", \"synthetic-service-22\", \"synthetic-service-23\", \"synthetic-service-24\", \"synthetic-service-25\", \"synthetic-serv...",
+      "readback": "Live run on main (launcher-qa14523-http): saving 50 connector slugs answered 200 and a second, separately issued key of the same member read exactly those 50 in order. A replacement with 51 different slugs answered 400 bad_request, and the second key still read the first 50.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 50-slug service selection round-trips; a 51-slug replacement is rejected and preserves the previous selection."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-environment-choice-clears-only-environment-unset",
@@ -31444,16 +31468,17 @@
       "given": "Synthetic preferences and independently issued read credential for the same personal record.",
       "action": "Save at the published maximum and attempt an oversized replacement.",
       "expected": "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it.",
-      "readback": "Signed retest observed {\"accepted\": 200, \"after\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"before\": \"ÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉÉ界\", \"rejected\": {\"code\": \"bad_request\", \"http\": 400}, \"unchangedTimestamp\": true}",
+      "readback": "Live run on main (launcher-qa14523-http): saving a first job of 120 non-ASCII characters answered 200 and a second, separately issued key of the same member read exactly that text. A different text of 121 characters answered 400 bad_request, and the second key still read the first text.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/http-setup-boundaries/journey.mjs",
-        "line": 78
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 120-character first-job suggestion round-trips exactly; a 121-character replacement is rejected and preserves it."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "http-setup-first-job-trims-and-rejects-blank-text",
@@ -32442,16 +32467,17 @@
       "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
       "action": "Save a valid body edit then submit an empty replacement.",
       "expected": "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact.",
-      "readback": "The first edit returned 200 and kept the original. The empty replacement returned 400 bad_request and independent readback confirmed the last valid state.",
+      "readback": "Live run on main (launcher-qa14523-http): a member's body edit answered 200; the independent reader saw the revised body as version 2 and the unchanged original capture. The empty replacement answered 400 bad_request, and the reader then saw the same body, version, title, state and original capture.",
       "channel": "HTTP on signed Linux Engine",
       "source": {
-        "path": "qa/exploratory/intake-body-boundaries/journey.mjs",
-        "line": 80
+        "path": "qa/http-journeys/qa14523/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact."
-      ]
+      ],
+      "suite": "launcher-qa14523-http"
     },
     {
       "id": "intake-capture-retains-author-and-publication-text",
@@ -39113,13 +39139,13 @@
       "goal": "Report a problem from the tray",
       "given": "Signed desktop build.",
       "action": "Choose “Report a problem” in the tray, describe the problem and send.",
-      "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
+      "expected": "A support request opens as a card in the chat with desktop diagnostics; the card says Sent and the report is filed in the Inbox.",
       "readback": "Feedback and intake item over the HTTP API.",
       "channel": "Desktop and independent HTTP readback",
       "status": "automated",
       "tier": "full",
       "criteria": [
-        "The tray entry opens the feedback dialog",
+        "The tray entry opens a support request in the chat",
         "The report carries client_kind desktop and is filed once"
       ],
       "suite": "desktop-nightly",
@@ -39847,7 +39873,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2145
+        "line": 2150
       },
       "suite": "desktop-nightly"
     },
@@ -39911,7 +39937,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2183
+        "line": 2188
       },
       "suite": "desktop-nightly"
     },
@@ -39932,7 +39958,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2198
+        "line": 2203
       },
       "suite": "desktop-nightly"
     },
@@ -39953,7 +39979,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2249
+        "line": 2254
       },
       "suite": "desktop-nightly"
     },
@@ -39974,7 +40000,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2263
+        "line": 2268
       },
       "suite": "desktop-nightly"
     },
@@ -39995,7 +40021,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2277
+        "line": 2282
       },
       "suite": "desktop-nightly"
     }

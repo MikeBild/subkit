@@ -11,9 +11,7 @@ interface Props {
 }
 
 export type ProfileAction =
-  | { kind: "new-session" }
-  | { kind: "switch-tenant"; tenant_id: string }
-  | { kind: "sign-out" };
+  { kind: "new-session" } | { kind: "switch-tenant"; tenant_id: string } | { kind: "sign-out" };
 
 interface IdentitySnapshot {
   email: string | null;

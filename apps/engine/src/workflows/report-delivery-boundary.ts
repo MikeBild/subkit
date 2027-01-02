@@ -54,8 +54,7 @@ type ReportMessageInspectionWithAlternatives =
   | { ok: false; reason: ReportMessageRefusal };
 
 export type ReportDeliveryInspectionRecord =
-  | { ok: true }
-  | { ok: false; reason: ReportMessageRefusal };
+  { ok: true } | { ok: false; reason: ReportMessageRefusal };
 
 type Refused = { ok: false; reason: ReportMessageRefusal };
 const refuse = (reason: ReportMessageRefusal): Refused => ({ ok: false, reason });

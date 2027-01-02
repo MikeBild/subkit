@@ -20,7 +20,7 @@ INBOX = "/v1/notifications/inbox"
 ADMIN = os.environ["SUBKIT_API_KEY"]
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 report = {"schema_version": 1, "release": os.environ["QA_RELEASE_TAG"], "persona": "workspace member",
-          "steps": [], "legacy_probes": []}
+          "steps": []}
 stage = "member credential"
 started = time.monotonic()
 
@@ -113,60 +113,6 @@ def probe_nested_list(member, item_id):
     report["nested_cli_list_probe"] = findings
 
 
-LEGACY_FIXTURES = (
-    "798d6496fc1f1b348fdd2128eb5c58773ce445f5",
-    "53b68cd654a5f539187c7841ece6c9da2b9ee2e7",
-)
-
-
-def legacy_fixture(commit):
-    fixture_path = "qa/cli/notifications-lifecycle.py"
-    present = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"],
-                             capture_output=True).returncode == 0
-    resolution = {"commit": commit, "path": fixture_path, "present_before": present}
-    report.setdefault("legacy_fixture_resolution", []).append(resolution)
-    if not present:
-        try:
-            fetched = subprocess.run(
-                ["git", "fetch", "--no-tags", "--depth=1", "origin", commit],
-                capture_output=True, timeout=60,
-            )
-        except subprocess.TimeoutExpired:
-            raise AssertionError(f"Infrastructure: timed out fetching pinned fixture commit {commit}") from None
-        resolution["fetch_exit_code"] = fetched.returncode
-        if fetched.returncode:
-            raise AssertionError(f"Infrastructure: fetch of pinned fixture commit {commit} exited {fetched.returncode}")
-    verified = subprocess.run(["git", "rev-parse", "--verify", f"{commit}^{{commit}}"],
-                              capture_output=True, text=True)
-    if verified.returncode or verified.stdout.strip() != commit:
-        raise AssertionError(f"Infrastructure: pinned fixture commit {commit} could not be verified")
-    extracted = subprocess.run(["git", "show", f"{commit}:{fixture_path}"], capture_output=True)
-    if extracted.returncode:
-        raise AssertionError(f"Infrastructure: pinned fixture {commit}:{fixture_path} could not be read")
-    resolution["verified"] = True
-    return extracted.stdout
-
-
-def legacy_probe(commit, member):
-    source = legacy_fixture(commit)
-    ref = commit[:7]
-    sandbox = ROOT / f"legacy-{ref}"
-    (sandbox / "home").mkdir(parents=True)
-    path = sandbox / "original.py"
-    path.write_bytes(source)
-    run = subprocess.run(["python3", str(path)], env=dict(os.environ, QA_RUNTIME=str(sandbox),
-                         SUBKIT_API_KEY=member), capture_output=True, text=True, timeout=45)
-    result = sandbox / "evidence/notifications-lifecycle.json"
-    facts = {"commit": ref, "exit_code": run.returncode,
-             "http_error": next(iter(re.findall(r"HTTP Error (\d+)", run.stderr)), None),
-             "assertions": json.loads(result.read_text())["events"] if result.exists() else []}
-    spec = sandbox / "evidence/spec-results.json"
-    if spec.exists():
-        facts["recorded_steps"] = [step["id"] for case in json.loads(spec.read_text())["cases"]
-                                   for step in case["steps"]]
-    report["legacy_probes"].append(facts)
-
-
 def deliver(workflow, marker, key):
     execution = http("/v1/executions", "POST", {
         "source": "saved", "workflow_id": workflow, "input": {}, "idempotency_key": marker,
@@ -212,10 +158,6 @@ try:
     identity = http("/v1/identity/whoami", key=member)
     assert (identity["id"], identity["kind"], identity["role_name"]) == (user["id"], "user", "member")
     record("member_identity", role=user["role"], user_id=user["id"], key_owner_verified=True)
-    stage = "legacy harness"
-    for commit in LEGACY_FIXTURES:
-        legacy_probe(commit, member)
-
     stage = "baseline"
     before = http(PAUSE, key=member)
     assert before["paused"] is False

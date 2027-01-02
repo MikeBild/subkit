@@ -1,11 +1,7 @@
 import { type ExecutionStatus, isTerminalExecutionStatus } from "./status.ts";
 
 export type StopOutcome =
-  | "stopped"
-  | "stopping"
-  | "already_stopping"
-  | "already_finished"
-  | "finished_first";
+  "stopped" | "stopping" | "already_stopping" | "already_finished" | "finished_first";
 
 export interface StopAnswer {
   readonly execution_id: string;

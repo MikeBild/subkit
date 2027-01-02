@@ -435,6 +435,15 @@ func waitFor(_ seconds: Double, _ condition: () -> Bool) -> Bool {
   return condition()
 }
 
+func waitForContent(_ seconds: Double, _ condition: () -> Bool) -> Bool {
+  var polls = 0
+  return waitFor(seconds) {
+    polls += 1
+    if polls % 10 == 0 { enableAccessibility() }
+    return condition()
+  }
+}
+
 func press(_ element: AXUIElement) -> String? {
   if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success { return "ax" }
   if let rect = frame(element), activate(), clickAt(CGPoint(x: rect.midX, y: rect.midY)) { return "click" }
@@ -637,18 +646,13 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let all = list(step, "all")
     var source = "ax"
     var found: [String] = []
-    var polls = 0
     // Opt-in for steps whose own action hands over to the browser, which then covers the app.
     let foreground = step["foreground"] as? Bool ?? false
     var raised = 0, raiseFailures = 0
-    let ok = waitFor(timeout) {
+    let ok = waitForContent(timeout) {
       if foreground && NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
         if bringForward() { raised += 1 } else { raiseFailures += 1 }
       }
-      // A window that opened after attach (for example after a dialog) may need web
-      // accessibility enabled again before its content shows up in the AX tree.
-      polls += 1
-      if polls % 10 == 0 { enableAccessibility() }
       let texts = allTexts()
       if !all.isEmpty {
         let missing = all.filter { label in !texts.contains { matches($0, [label], contains: contains) } }
@@ -738,9 +742,12 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       }
       _ = key("delete", modifiers: [])
     }
-    if !text.isEmpty { typeText(text) }
+    let first = String(text.prefix(1))
+    if !text.isEmpty { typeText(first) }
+    let landed = text.isEmpty || waitFor(2) { (stringValue(input) ?? "") == first }
+    if landed { typeText(String(text.dropFirst())) }
     var method = "typed"
-    var ok = waitFor(4) { (stringValue(input) ?? "") == text }
+    var ok = landed && waitFor(4) { (stringValue(input) ?? "") == text }
     if !ok && !text.isEmpty {
       // Typing did not land (for example a field that was enabled late): set the value through AX,
       // which Chromium delivers as an input event.
@@ -1206,7 +1213,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     captures["alive"] = alive
     return (alive, ["alive": alive])
   case "probe_text":
-    let found = waitFor(timeout) { allTexts().contains { matches($0, wanted, contains: contains) } }
+    let found = waitForContent(timeout) { allTexts().contains { matches($0, wanted, contains: contains) } }
     if let name = step["as"] as? String { captures[name] = found }
     return (true, ["found": found])
   case "wait_exit":

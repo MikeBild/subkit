@@ -4,12 +4,10 @@ import { CATALOGS } from "@/lib/i18n";
 const RAW_PLACEHOLDER = /\{(reason|code|error)\}/;
 
 const ALLOWED = new Set<string>([
-  "access.revokeFailed",
   "people.refusal.engine",
   "signIn.failed.reason",
   "apps.save.failed",
   "decisions.gate.refused",
-  "notifications.resumeFailed",
   "settings.saveRejected",
   "remedy.failurePrompt",
   "refusal.reason.sentence",
@@ -24,4 +22,15 @@ describe("raw reasons in copy (R7)", () => {
         .map(([key, text]) => `${key}: ${text}`);
       expect(offenders).toEqual([]);
     });
+});
+
+describe("bug #1789: a refused revoke or resume names the next step", () => {
+  for (const key of ["access.revokeFailed", "notifications.resumeFailed"] as const) {
+    test(`en: ${key}`, () => {
+      expect(CATALOGS.en[key]).toEndWith(". Reload the page and try again.");
+    });
+    test(`de: ${key}`, () => {
+      expect(CATALOGS.de[key]).toMatch(/^[^.:]+\. [^.:]+\.$/);
+    });
+  }
 });

@@ -9,8 +9,7 @@ export interface CompactionRow {
 }
 
 export type ReplayBoundary =
-  | { kind: "row"; message_id: string }
-  | { kind: "legacy"; created_at: Date };
+  { kind: "row"; message_id: string } | { kind: "legacy"; created_at: Date };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

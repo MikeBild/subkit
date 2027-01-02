@@ -11,8 +11,7 @@ import {
 } from "./schema.ts";
 
 export type Result<T, E> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 export interface ParseIssue {
   readonly code: "VALIDATION_FAILED" | "INVALID_JSON" | "UNKNOWN_CATALOG" | "UNKNOWN_COMPONENT";

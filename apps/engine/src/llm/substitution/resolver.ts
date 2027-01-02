@@ -228,8 +228,7 @@ export async function describeConnectorPlaceholders(
 type OneResult = { ok: true; value: string } | { ok: false; code: UnresolvedCode; message: string };
 
 type OneRawResult =
-  | { ok: true; value: unknown }
-  | { ok: false; code: UnresolvedCode; message: string };
+  { ok: true; value: unknown } | { ok: false; code: UnresolvedCode; message: string };
 
 async function resolveOneRaw(tok: Placeholder, ctx: ResolverContext): Promise<OneRawResult> {
   switch (tok.kind) {

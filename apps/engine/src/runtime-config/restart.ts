@@ -57,11 +57,7 @@ export function scheduleProcessRestart(delayMs = 250): boolean {
 }
 
 export type RestartRefusal =
-  | "not_supervised"
-  | "nothing_pending"
-  | "multiple_replicas"
-  | "restart_in_progress"
-  | "not_ready";
+  "not_supervised" | "nothing_pending" | "multiple_replicas" | "restart_in_progress" | "not_ready";
 
 const REFUSAL_MESSAGES: Record<RestartRefusal, string> = {
   not_supervised:

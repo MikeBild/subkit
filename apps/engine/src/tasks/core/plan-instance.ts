@@ -7,10 +7,7 @@ export const TASK_PLAN_TEMPLATE_MAX_STEPS = 19;
 type PlanStep = PlaybookPlan["steps"][number];
 
 export type TaskPlanTemplateIssue =
-  | "plan_too_many_steps"
-  | "plan_without_steps"
-  | "plan_cancelled"
-  | "plan_reserved_step_id";
+  "plan_too_many_steps" | "plan_without_steps" | "plan_cancelled" | "plan_reserved_step_id";
 
 function workSteps(template: PlaybookPlan): PlanStep[] {
   return template.steps.filter((step) => step.id !== TASK_RESULT_STEP_ID);

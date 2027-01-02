@@ -172,7 +172,7 @@ export async function createIntakeItem(
       : await similarOpenIntakeItem(
           exec,
           { ...p, target: null, exclude_request_id: p.client_request_id },
-          deps.embedder,
+          deps,
         );
   return retryTransient(
     () =>

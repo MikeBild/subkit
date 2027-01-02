@@ -51,11 +51,7 @@ export function boundJavascriptReceivers(code: string): Set<number> {
 }
 
 type JsLintCode =
-  | "free_identifier"
-  | "locale_api"
-  | "nondeterministic_api"
-  | "host_api"
-  | "unknown_sk_member";
+  "free_identifier" | "locale_api" | "nondeterministic_api" | "host_api" | "unknown_sk_member";
 
 interface JsLintFinding {
   code: JsLintCode;

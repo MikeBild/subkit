@@ -220,7 +220,6 @@ try{
   await technicalToggle.click();
   await openedEvent.getByText(runId,{exact:true}).first().waitFor({timeout:10000});
   assert.equal(await technicalToggle.getAttribute('aria-expanded'),'true');
-  await page.getByText('Synthetic dispatch operator',{exact:true}).first().waitFor({timeout:10000});
   mark('verify-selected-event');
   await verifyAuditEvent(openedEvent,{eventId:audit[0].id,runId,actorId:origin.id,
     actor:'Synthetic dispatch operator',workflow:name},mark);

@@ -3,12 +3,7 @@ import type { Db } from "../../db/index.ts";
 import { externalMcpTasks } from "../../db/index.ts";
 
 export type ExternalMcpTaskStatus =
-  | "working"
-  | "input_required"
-  | "completed"
-  | "cancelled"
-  | "failed"
-  | "timed_out";
+  "working" | "input_required" | "completed" | "cancelled" | "failed" | "timed_out";
 
 export async function persistExternalMcpTask(
   db: Db,

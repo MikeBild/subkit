@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 250 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 254 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -293,7 +293,7 @@
 | [http-file-batch-mixed-slot-map](http-file-batch-mixed-slot-map.md) | A mixed batch maps each input position to its existing file or a separate upload grant for new bytes. | automated |
 | [http-file-bounded-range-returns-exact-inclusive-slice](http-file-bounded-range-returns-exact-inclusive-slice.md) | A closed byte range returns precisely its inclusive endpoints and range headers, leaving the full download unchanged. | spec only |
 | [http-file-finalize-before-upload-recovers](http-file-finalize-before-upload-recovers.md) | Finalizing an empty slot reports the missing object without consuming the slot, so normal upload and finalization can recover it. | automated |
-| [http-file-finalize-repeat-preserves-content](http-file-finalize-repeat-preserves-content.md) | A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable. | spec only |
+| [http-file-finalize-repeat-preserves-content](http-file-finalize-repeat-preserves-content.md) | A second finalize reports a conflict after publication and neither changes the content version nor makes the file unreadable. | automated |
 | [http-file-first-version-is-current-on-create](http-file-first-version-is-current-on-create.md) | A file with no replacement already exposes exactly one current version, version one. | spec only |
 | [http-file-history-keeps-original-name-and-media-type](http-file-history-keeps-original-name-and-media-type.md) | Replacing content with a different filename and media type leaves the original filename and media type in history. | spec only |
 | [http-file-open-ended-range-reads-tail](http-file-open-ended-range-reads-tail.md) | An open-ended byte request returns the rest of the file with its exact end and byte count. | spec only |
@@ -330,10 +330,10 @@
 | [http-result-markdown-marks-ascii-one-byte-over-limit](http-result-markdown-marks-ascii-one-byte-over-limit.md) | Check the Markdown byte limit | automated |
 | [http-setup-clear-connector-suggestions](http-setup-clear-connector-suggestions.md) | An empty service selection clears all connector suggestions while retaining the first-job suggestion and delivery schedule. | spec only |
 | [http-setup-clear-first-job-preserves-other-preferences](http-setup-clear-first-job-preserves-other-preferences.md) | Explicit null clears the first-job suggestion while the selected services and delivery schedule remain intact. | spec only |
-| [http-setup-connector-suggestions-boundary](http-setup-connector-suggestions-boundary.md) | A 50-slug service selection round-trips | spec only |
+| [http-setup-connector-suggestions-boundary](http-setup-connector-suggestions-boundary.md) | A 50-slug service selection round-trips | automated |
 | [http-setup-environment-choice-clears-only-environment-unset](http-setup-environment-choice-clears-only-environment-unset.md) | Explicitly selecting the recommended dev environment resolves just the environment setup choice. | automated |
 | [http-setup-existing-teammate-resolves-without-invitation](http-setup-existing-teammate-resolves-without-invitation.md) | An existing eligible member is resolved as the personal approver, without issuing a new invitation. | automated |
-| [http-setup-first-job-boundary](http-setup-first-job-boundary.md) | A 120-character first-job suggestion round-trips exactly | spec only |
+| [http-setup-first-job-boundary](http-setup-first-job-boundary.md) | A 120-character first-job suggestion round-trips exactly | automated |
 | [http-setup-first-job-trims-and-rejects-blank-text](http-setup-first-job-trims-and-rejects-blank-text.md) | Setup trims surrounding whitespace from first-job text and rejects a whitespace-only replacement. | automated |
 | [http-setup-invalid-environment-rejects-whole-update](http-setup-invalid-environment-rejects-whole-update.md) | A setup update with an unsupported environment is rejected and does not save the accompanying valid first-job text. | automated |
 | [http-setup-malformed-approver-address-keeps-selection](http-setup-malformed-approver-address-keeps-selection.md) | A malformed approver address returns a validation error and preserves the saved self selection. | automated |
@@ -384,7 +384,7 @@
 | [http-workspace-name-length-boundary](http-workspace-name-length-boundary.md) | A 120-character Unicode workspace name persists exactly. A 121-character replacement cannot overwrite it. | spec only |
 | [http-workspace-spend-window-follows-fractional-zone](http-workspace-spend-window-follows-fractional-zone.md) | The monthly spend interval starts at the workspace’s local midnight and uses an exclusive next-month boundary. | spec only |
 | [http-workspace-timezone-rejects-unknown-zone](http-workspace-timezone-rejects-unknown-zone.md) | A fractional-offset IANA timezone survives readback. An unknown replacement is rejected without overwriting workspace settings. | automated |
-| [intake-body-edit-rejects-empty-replacement-without-changing-original](intake-body-edit-rejects-empty-replacement-without-changing-original.md) | Save a body edit, then reject an empty replacement and keep the edited body and immutable capture. | spec only |
+| [intake-body-edit-rejects-empty-replacement-without-changing-original](intake-body-edit-rejects-empty-replacement-without-changing-original.md) | Save a body edit, then reject an empty replacement and keep the edited body and immutable capture. | automated |
 | [intake-capture-retains-author-and-publication-text](intake-capture-retains-author-and-publication-text.md) | Independently reopen the original source attribution and publication value after capturing an attributed source. | automated |
 | [intake-clearing-editor-note-retains-original-capture](intake-clearing-editor-note-retains-original-capture.md) | Remove an editor note by saving an explicit empty string and independently verify the original capture and source stay intact. | automated |
 | [intake-collector-recovers-from-invalid-json-attachment](intake-collector-recovers-from-invalid-json-attachment.md) | Ungültigen JSON-Anhang unter derselben Anfrage-ID korrigieren | spec only |

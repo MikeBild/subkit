@@ -14,12 +14,12 @@
   },
   {
     "name": "@ai-sdk/provider-utils",
-    "version": "5.0.85",
+    "version": "5.0.96",
     "files": [
       {
         "path": "@ai-sdk__provider-utils__tag-license.txt",
         "sha256": "b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529",
-        "source": "https://github.com/vercel/ai/blob/0411a13df36b20bf6c67c82c1056e99d0e48257b/LICENSE"
+        "source": "https://github.com/vercel/ai/blob/a5559f5c3d92685649dee34704a80951bc6670a0/LICENSE"
       }
     ],
     "qualification": "Version-bound notice source; legal distribution approval remains separate."
@@ -120,12 +120,12 @@
   },
   {
     "name": "react-devtools-core",
-    "version": "8.0.0",
+    "version": "8.0.1",
     "files": [
       {
         "path": "react-devtools-core__LICENSE.txt",
         "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
-        "source": "https://github.com/react/react/blob/1d34f91dfde6bba84d08b683aaba164c7194dacb/LICENSE"
+        "source": "https://github.com/react/react/blob/e94ff830ebdc6403a219b91a888dd90b80bf710b/LICENSE"
       }
     ],
     "qualification": "Version-bound notice source; legal distribution approval remains separate."
@@ -156,12 +156,12 @@
   },
   {
     "name": "@hono/zod-openapi",
-    "version": "1.6.3",
+    "version": "1.6.4",
     "files": [
       {
         "path": "hono-middleware-license.txt",
         "sha256": "6895190430d809c4c57a7582ecc2f99acbc2ea39a5dfad20262a41d5b3e91733",
-        "source": "https://github.com/honojs/middleware/blob/a8e2af4d857aa7fabf290cdf6f67307678e50409/LICENSE"
+        "source": "https://github.com/honojs/middleware/blob/49b931c7f143e24c5879ae9ab8cf8f613999d0fc/LICENSE"
       }
     ],
     "qualification": "Repository license at a revision declaring this exact package version; npm omits the text. Legal distribution approval remains separate."
@@ -360,7 +360,7 @@
   },
   {
     "name": "@fontsource-variable/inter",
-    "version": "5.3.0",
+    "version": "5.3.2",
     "license": "OFL-1.1",
     "files": [
       {

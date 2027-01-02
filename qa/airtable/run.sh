@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -31,6 +32,7 @@ cleanup() {
   if (( down || remaining )); then exit 1; fi
 }
 trap cleanup EXIT
+qa_launcher_stage "$output" release
 read -r port SUBKIT_DB_PORT s3_port receiver_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c, socket.socket() as d:
@@ -66,7 +68,9 @@ services:
     ports:
       - "127.0.0.1:$s3_port:9000"
 YAML
+qa_launcher_stage "$output" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+qa_launcher_stage "$output" object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
 s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
@@ -74,6 +78,7 @@ export QA_RECEIVER="http://127.0.0.1:$receiver_port/v0"
 export QA_AIRTABLE_TOKEN="pat$(openssl rand -hex 24)"
 node "$root/qa/airtable/receiver.mjs" "$receiver_port" >receiver.private.log 2>&1 &
 receiver_pid=$!
+qa_launcher_stage "$output" engine-readiness
 env -i TZ="UTC" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" QA_RELEASE_TAG="$QA_RELEASE_TAG" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
@@ -85,7 +90,7 @@ pid=$!
 export QA_BASE="http://127.0.0.1:$port"
 for _ in $(seq 1 50); do
   if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-  kill -0 "$pid"
+  qa_engine_running "$pid" engine.private.log
   sleep 1
 done
 curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
@@ -95,6 +100,7 @@ if [ "${QA_AIRTABLE_SCENARIO:-}" = changed-record-boundary ]; then
   "$QA_CLI" --version >"$output/cli-version.txt"
   cp evidence/SHA256SUMS evidence/SHA256SUMS.sig "$output/"
 fi
+qa_launcher_stage "$output" journey
 result=0
 node "$root/qa/airtable/journey.mjs" || result=$?
 python3 "$root/qa/evidence.py" events <engine.private.log >evidence/engine.jsonl

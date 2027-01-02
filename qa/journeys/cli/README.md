@@ -15,7 +15,7 @@
 | [chat-cli-starts-review-of-selected-same-category-notes](chat-cli-starts-review-of-selected-same-category-notes.md) | Review only selected notes from the same category in chat | automated |
 | [cli-abort-running-workflow-retains-completed-checkpoint](cli-abort-running-workflow-retains-completed-checkpoint.md) | Stop a running workflow at an in-flight connector checkpoint | automated |
 | [cli-abort-terminal-run-preserves-final-output](cli-abort-terminal-run-preserves-final-output.md) | Avoid a false abort confirmation for an already completed execution | automated |
-| [cli-add-profile-preserves-active-selection-until-use](cli-add-profile-preserves-active-selection-until-use.md) | Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren | automated |
+| [cli-add-profile-preserves-active-selection-until-use](cli-add-profile-preserves-active-selection-until-use.md) | Add a CLI profile, see that it is active, and switch back explicitly | automated |
 | [cli-admin-delegate-workflow-inventory-read](cli-admin-delegate-workflow-inventory-read.md) | Delegate inventory workflow read to a reporting coworker | automated |
 | [cli-admin-provision-named-automation-identity](cli-admin-provision-named-automation-identity.md) | Provision a named automation identity for inventory replenishment | automated |
 | [cli-admin-retarget-paused-outbound-subscription](cli-admin-retarget-paused-outbound-subscription.md) | Change a paused outbound subscription destination before rollout | automated |

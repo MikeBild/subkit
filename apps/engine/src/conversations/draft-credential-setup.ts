@@ -21,12 +21,7 @@ const SUBMITTED_DELIVERY_STATES: ReadonlySet<string> = new Set([
 ]);
 
 type DraftCredentialSetupAuthType =
-  | "bearer"
-  | "basic"
-  | "header"
-  | "query"
-  | "aws_sigv4"
-  | "signed_jwt";
+  "bearer" | "basic" | "header" | "query" | "aws_sigv4" | "signed_jwt";
 
 export function isDraftCredentialSetupAuthType(
   value: string,
@@ -42,8 +37,7 @@ export function isDraftCredentialSetupAuthType(
 }
 
 type MintDraftCredentialSetupResult =
-  | { ok: true; url: string; expires_at: Date }
-  | { ok: false; error: "engine_public_url_missing" };
+  { ok: true; url: string; expires_at: Date } | { ok: false; error: "engine_public_url_missing" };
 
 export function mintDraftCredentialSetupUrl(
   conversation_id: string,

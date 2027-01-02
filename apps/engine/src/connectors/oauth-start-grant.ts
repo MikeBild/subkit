@@ -29,8 +29,7 @@ export function sha256Hex(value: string): string {
 }
 
 type MintGrantError =
-  | { ok: false; error: "engine_public_url_missing" }
-  | { ok: false; error: "no_browser_flow" };
+  { ok: false; error: "engine_public_url_missing" } | { ok: false; error: "no_browser_flow" };
 
 interface MintedGrant {
   ok: true;

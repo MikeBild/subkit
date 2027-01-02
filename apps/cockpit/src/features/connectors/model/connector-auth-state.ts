@@ -2,12 +2,7 @@ import { isOAuthClientRejectedReason } from "@shared/oauth-client-rejection.ts";
 import type { TranslationKey } from "@/lib/i18n";
 
 export type ConnectorAuthState =
-  | "connected"
-  | "expired"
-  | "client_rejected"
-  | "credentials_missing"
-  | "not_required"
-  | "unproven";
+  "connected" | "expired" | "client_rejected" | "credentials_missing" | "not_required" | "unproven";
 
 export type CredentialEvidence = {
   mode: string;

@@ -19,8 +19,7 @@ export interface NotesToolContext {
 }
 
 export type NotesToolResult =
-  | { ok: true; data: unknown }
-  | { ok: false; error_code: string; message: string };
+  { ok: true; data: unknown } | { ok: false; error_code: string; message: string };
 
 export interface NotesTool {
   readonly name: string;

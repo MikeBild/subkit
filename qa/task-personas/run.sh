@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -37,6 +38,7 @@ cleanup() {
   if (( down || remaining )); then exit 1; fi
 }
 trap cleanup EXIT
+qa_launcher_stage "$output" release
 read -r port SUBKIT_DB_PORT s3_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c:
@@ -86,15 +88,19 @@ services:
     ports:
       - "127.0.0.1:$s3_port:9000"
 YAML
+qa_launcher_stage "$output" compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+qa_launcher_stage "$output" object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
 s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
+qa_launcher_stage "$output" local-provider
 node "$root/qa/task-personas/provider.mjs" "$runtime/provider-port" >provider.private.log 2>&1 &
 provider_pid=$!
 for _ in $(seq 1 30); do if [ -s provider-port ]; then break; fi; kill -0 "$provider_pid"; sleep 1; done
 export QA_OPENAI_URL="http://127.0.0.1:$(cat provider-port)/v1"
 printf '{"llm":{"providers":{"openai":{"base_url":"%s"}}}}\n' "$QA_OPENAI_URL" >config/subkit.config.json
+qa_launcher_stage "$output" engine-readiness
 env -i TZ="${QA_TASK_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
@@ -106,10 +112,11 @@ pid=$!
 export QA_BASE="http://127.0.0.1:$port"
 for _ in $(seq 1 50); do
   if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-  kill -0 "$pid"
+  qa_engine_running "$pid" engine.private.log
   sleep 1
 done
 curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
+qa_launcher_stage "$output" journey
 result=0
 shift
 if [ "$#" -gt 0 ]; then

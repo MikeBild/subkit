@@ -9,7 +9,7 @@
     "generated": "bun run verify llms",
     "specs": "bun qa/runner/cli.ts features",
     "coverage": "git fetch --quiet origin main && changed=$(git diff --name-only --diff-filter=AMR FETCH_HEAD...HEAD -- 'apps/*.ts' 'packages/*.ts' ':!*.test.ts') && if [ -n \"$changed\" ]; then bun apps/engine/scripts/check-coverage-floor.ts --changed-file-floors $changed; fi",
-    "affected": "git fetch --quiet origin main && (cd apps/desktop && bun install --frozen-lockfile) && bun run build assets && bun run build subkit --skip-deps && SUBKIT_TEST_FIXTURE_ROOT=/platform bun scripts/affected-tests.ts --depth 2 --direct-from 800 FETCH_HEAD...HEAD"
+    "affected": "git fetch --quiet origin main && (cd apps/desktop && bun install --frozen-lockfile) && bun run build assets && bun run build subkit --skip-deps && SUBKIT_TEST_FIXTURE_ROOT=/platform bun scripts/affected-tests.ts --depth 2 --direct-from 800 --workers 2 FETCH_HEAD...HEAD"
   },
   "merge": "auto",
   "integrate": "merge-when-disjoint",

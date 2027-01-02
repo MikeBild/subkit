@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { subjectEngineVersion } from '../subject-version.mjs';
+import { openSettingsPlace } from '../../lib/cockpit-screens.mjs';
 
 const env = process.env;
 const base = env.QA_BASE;
@@ -146,7 +147,7 @@ try {
   }
   results.goals = {};
   stage='bulk accept two and leave three open';
-  await owner.getByTestId('nav-skills').click();
+  await openSettingsPlace(owner, 'skills');
   await owner.getByTestId('kn-skills-openSuggestions').click();
   results.bulkAccept={receipts:await choose(['cedar','birch'],'kn-skills-bulk-accept',[candidates+'/approve'],'accept')};
   assert.deepEqual(await openIds(),ids(['maple','willow','pine']));
@@ -216,10 +217,17 @@ try {
   await fresh.goto(base+'/cockpit/skills/'+used.id);
   await fresh.getByRole('tab',{name:'Usage',exact:true}).click();
   const panel=fresh.getByRole('tabpanel');
-  const listed=relevant.items.find(item=>item.id===conversation);
-  assert.ok(listed?.title);
-  const link=panel.locator('[data-testid^="kn-use-"]').filter({hasText:listed.title});
-  await link.waitFor();
+  // The assistant names a chat after its first answer, so the title may change between two reads.
+  const titles=new Set();
+  const link=await until(async()=>{
+    const listed=(await api('/v1/conversations?referenced_skill_id='+used.id,200,{key})).items.find(item=>item.id===conversation);
+    if(listed?.title) titles.add(listed.title);
+    for(const title of titles) {
+      const use=panel.locator('[data-testid^="kn-use-"]').filter({hasText:title});
+      if(await use.count()===1) return use;
+    }
+    return null;
+  },Boolean);
   results.loaded.usagePanel=await panel.innerText();
   results.loaded.documentedSectionVisible=await panel.getByText('Conversations about this',{exact:true}).isVisible();
   await shot(fresh,'usage-loaded-skill');

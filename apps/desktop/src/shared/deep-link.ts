@@ -50,9 +50,7 @@ export function findDeepLink(
 }
 
 export type SecondInstanceAction =
-  | { kind: "link"; link: string }
-  | { kind: "open" }
-  | { kind: "none" };
+  { kind: "link"; link: string } | { kind: "open" } | { kind: "none" };
 
 export function secondInstanceAction(
   argv: readonly string[],

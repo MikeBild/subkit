@@ -2,9 +2,7 @@ import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 
 export type ProposalOpenOutcome =
-  | { readonly kind: "opened" }
-  | { readonly kind: "closed" }
-  | { readonly kind: "failed" };
+  { readonly kind: "opened" } | { readonly kind: "closed" } | { readonly kind: "failed" };
 
 export interface ProposalLinkDeps {
   readonly request: (approval_id: string) => Promise<{ approval_url: string }>;

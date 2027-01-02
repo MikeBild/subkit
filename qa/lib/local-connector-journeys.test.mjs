@@ -216,6 +216,32 @@ test('S-1 J5 a TLS probe counts only with receiver requests inside its own windo
   assert.equal(tls.decide(edit(o, c => { delete c.with_ca.probe_hits; })), 'inconclusive', 'probe window missing');
 });
 
+test('J5 accepts the optional discovery request ahead of the handshake and nothing else', () => {
+  const o = edit(warned(recorded(tls.ID)), c => {
+    const [first] = c.mcp_with_ca.hits;
+    const hit = (method, rpc) => ({ ...first, method, body: rpc ? { method: rpc } : null });
+    c.mcp_with_ca.hits = [hit('POST', 'server/discover'), hit('POST', 'initialize'), hit('POST', 'notifications/initialized'),
+      hit('GET'), hit('POST', 'tools/list')];
+    c.mcp_with_ca.probe_hits = structuredClone(c.mcp_with_ca.hits);
+    c.mcp_with_ca.receiver_count = 5;
+  });
+  assert.equal(tls.decide(o), 'passed');
+  assert.deepEqual(tls.unverifiedLegs(o), []);
+  for (const [name, change] of Object.entries({
+    'duplicate discovery': h => h.unshift(h[0]),
+    'late discovery': h => h.push(h.shift()),
+    'discovery at another path': h => { h[0].path += '/other'; },
+    'discovery as GET': h => { h[0].method = 'GET'; },
+    'another first RPC': h => { h[0].body = { method: 'server/other' }; },
+    'missing initialize': h => h.splice(1, 1),
+    'missing tools list': h => h.pop(),
+  })) for (const window of ['hits', 'probe_hits']) {
+    const changed = edit(o, c => { change(c.mcp_with_ca[window]); c.mcp_with_ca.receiver_count = c.mcp_with_ca.hits.length; });
+    assert.equal(tls.decide(changed), 'failed', window + ' ' + name);
+    assert.deepEqual(tls.unverifiedLegs(changed), ['MCP with own CA'], window + ' ' + name);
+  }
+});
+
 test('J5 historical API receipt lacks Cockpit evidence', () => {
   assert.equal(tls.decide(recorded(tls.ID)), 'inconclusive');
 });
@@ -1514,7 +1540,7 @@ for (const [journey, build] of [[toggle, j2Windowed], [servers, j3Windowed]]) {
   });
 }
 
-// Owner decision #1447: the #1254 discovery fallback is scoped to J3.
+// Owner decision #1447: the #1254 discovery fallback applies to J3, and J5 uses the same check.
 const j3Discovery = () => edit(j3Windowed(recorded(servers.ID)), c => {
   for (const window of ['probe_hits', 'inspect_hits']) {
     const path = '/qa/' + c.mcp.marker + '/mcp';

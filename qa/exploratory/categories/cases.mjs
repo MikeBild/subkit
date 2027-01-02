@@ -113,10 +113,10 @@ try {
   await fixture('/v1/workflows', 'workflow', { name: 'Curator Workflow', slug: 'curator-workflow',
     category: source, input_schema: { type: 'object' },
     steps: [{ id: 'format', kind: 'transform', language: 'javascript', expression: 'return 42;' }] });
-  const intake = (category, suffix) => ({ category, title: 'Curator intake ' + suffix,
-    body: 'Synthetic raw note ' + suffix, captured_at: '2026-11-23T12:00:00.000Z', client_request_id: '77000000-0000-4000-8000-00000000000' + suffix });
-  await fixture('/v1/intake/items', 'intake', intake(source, '1'));
-  await fixture('/v1/intake/items', 'intake', intake(intakeOnly, '2'));
+  // The Inbox merges a note that closely resembles an open one, so the two notes need different subjects.
+  const intake = (category, suffix, title, body) => ({ category, title, body, captured_at: '2026-11-23T12:00:00.000Z', client_request_id: '77000000-0000-4000-8000-00000000000' + suffix });
+  await fixture('/v1/intake/items', 'intake', intake(source, '1', 'Harbour crane inspection', 'The harbour crane needs new brake pads before Monday.'));
+  await fixture('/v1/intake/items', 'intake', intake(intakeOnly, '2', 'Autumn menu tasting', 'Guests preferred the pumpkin soup with roasted hazelnuts.'));
   await metadata(source, 'Human source purpose', ['Source alias']);
   await metadata(target, 'Human target purpose', ['Target alias']);
   const original = await snapshot();

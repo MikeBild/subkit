@@ -47,8 +47,7 @@ export async function resolveConversationPrincipal(
 }
 
 export type ToolPermissionResult =
-  | { allow: true }
-  | { allow: false; reason: string; permission: string };
+  { allow: true } | { allow: false; reason: string; permission: string };
 
 async function recordPolicyDenied(
   ctx: ToolContext,

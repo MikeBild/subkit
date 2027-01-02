@@ -18,8 +18,12 @@ attributes are recorded.
 
 The reviewed inventory includes CLI file-delete cancellation and API/CLI
 catalog lifecycle checks. This shard covers keyboard Inbox navigation,
-note entry and cancellation of the Cockpit connector deletion dialog. The
-existing-note case starts at the documented Inbox destination.
+note entry and cancellation of the Cockpit connector deletion dialog.
+
+Two cases report a product failure while the Cockpit keeps the person from the
+goal. Enter on a focused Inbox entry must open it; the harness tries Space only
+to diagnose the failure. Adding a note needs a control on the Inbox; the case
+walks the whole focus ring and lists the controls it found.
 
 The Ctrl+J side-panel case was retired after #1090 removed the panel and its
 trigger. Its focus-return check required that specific trigger. The connector

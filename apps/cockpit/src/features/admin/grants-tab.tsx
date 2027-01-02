@@ -2,7 +2,6 @@ import type { DataTableColumn } from "@ui/lib/table";
 import { RowName } from "@ui/organisms/data-table";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { ApiError } from "@/api/client";
 import { useSession } from "@/app/session";
 import {
   ActionMenu,
@@ -97,13 +96,7 @@ function GrantSheet({ grant, onClose }: { grant: GrantItem | null; onClose(): vo
       onClose();
     },
     onRefreshed: () => toast.success(t("access.grantRevoked")),
-    onError: (error) =>
-      reportFailure(
-        t("access.revokeFailed", {
-          reason: error instanceof ApiError ? error.message : t("resource.loadFailedDescription"),
-        }),
-        error,
-      ),
+    onError: (error) => reportFailure(t("access.revokeFailed"), error),
   });
   const permission = grant ? permissionLabel(grant.permission, t) : null;
   return (

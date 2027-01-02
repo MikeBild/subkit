@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher-stage.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -56,8 +57,19 @@ case "${2:-round-budget}" in
   *) echo "Unknown journey: $2" >&2; exit 2 ;;
 esac
 if [[ "$journey" == *.mjs ]]; then node --check "$journey"; fi
+# Name the step and the error that stopped the suite; a stop is never a verdict.
+write_stop_receipt() { # <output> <stage> <exit code> <tag>
+  [[ -f "$1/launcher.json" ]] || printf '{"last_stage":"%s","command_exit":%d}\n' "$2" "$3" >"$1/launcher.json"
+  python3 "$root/qa/task-budget/receipt.py" "$1/observations.json" "$4" >"$1/spec-results.json" || true
+  rm -f "$1/launcher-stderr.txt"
+}
 if [[ "$journey" != qa/usage-series/journey.mjs && "$journey" != qa/usage-query/journey.mjs && "$journey" != qa/mcp/business-reads.mjs && "$journey" != qa/mcp/signed-executable-smoke-fallback.mjs && "$journey" != qa/exploratory/categories/cases.mjs && "$journey" != qa/exploratory/intake-cli-recovery/journey.mjs ]] && ! node -e 'require.resolve(process.env.QA_PLAYWRIGHT_MODULE || "playwright", {paths: ["./qa"]})' >/dev/null 2>&1; then
-  echo "task-budget requires Playwright; run npm ci --prefix qa" >&2
+  missing="task-budget requires Playwright; run npm ci --prefix qa"
+  echo "$missing" >&2
+  if [[ "$journey" == qa/task-budget/journey.mjs && -d "${1:-}" && -z "$(ls -A "$1")" ]]; then
+    echo "$missing" >"$1/launcher-stderr.txt"
+    write_stop_receipt "$1" prerequisites 77 "${QA_RELEASE_TAG:-}"
+  fi
   exit 77
 fi
 output=$(realpath -m "${1:?Supply an empty output directory}")
@@ -85,12 +97,18 @@ cleanup() {
   if [ -n "$driver_pid" ]; then kill "$driver_pid" 2>/dev/null || true; wait "$driver_pid" 2>/dev/null || true; fi
   if [ -n "$provider_pid" ]; then kill "$provider_pid" 2>/dev/null || true; wait "$provider_pid" 2>/dev/null || true; fi
   if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  if [[ "$journey" == qa/task-budget/journey.mjs && ! -s "$output/spec-results.json" ]]; then
+    qa_release_stderr
+    cp "$runtime/launcher-stderr.txt" "$output/" || true
+    write_stop_receipt "$output" "$stage" "$rc" "${tag:-${QA_RELEASE_TAG:-}}"
+  fi
   source "$root/qa/provider-suites/compose-teardown.sh"
   qa_provider_compose_teardown "$project" "$output/teardown.json" "${compose[@]}"
   rm -rf "$runtime"
   [[ "$QA_PROVIDER_CLEANUP_VERIFIED" == true && "$QA_PROVIDER_REMAINING_RESOURCES" == 0 ]] || exit 1
 }
 trap cleanup EXIT
+if [[ "$journey" == qa/task-budget/journey.mjs ]]; then qa_capture_stderr "$runtime/launcher-stderr.txt"; fi
 read -r port SUBKIT_DB_PORT s3_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c:
@@ -216,7 +234,7 @@ start_engine() {
   pid=$!
   for _ in $(seq 1 50); do
     if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-    kill -0 "$pid" 2>/dev/null || { echo "Engine exited before it was ready:" >&2; tail -n 20 engine.private.log >&2; exit 1; }
+    qa_engine_running "$pid" engine.private.log
     sleep 1
   done
   curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
@@ -224,6 +242,10 @@ start_engine() {
 start_engine
 stage=journey
 result=0
+if [[ -z ${QA_STOP_FILE:-} ]]; then
+  export QA_STOP_FILE="$output/journey-stop.json"
+  export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=$root/qa/cloud/journey-stop.mjs"
+fi
 export SUBKIT_BOOTSTRAP_KEY="$bootstrap"
 case "$journey" in
   qa/knowledge-search/journey.mjs)

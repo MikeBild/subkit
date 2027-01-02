@@ -51,8 +51,8 @@ class CatalogTest(unittest.TestCase):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
         # QA-14476 adds desktop-personal-on-installs-browser; QA-9 the tray capture journey; QA-14480 the allow
-        # and decline app-ask journeys; QA-14485 the Terminal, new-website and relaunch journeys.
-        self.assertLessEqual(len(catalog), 54 + 14 + 5 + 3)
+        # and decline app-ask journeys; QA-14485 the Terminal, new-website and relaunch journeys; PROJ-9 the Rules table.
+        self.assertLessEqual(len(catalog), 54 + 14 + 5 + 3 + 1)
         self.assertEqual({j.vault_plan for j in catalog.values() if j.vault_plan},
                          {"sign-in", "ask-first", "ticket", "redaction", "pay", "lookalike", "no-login",
                           "binding", "pay-expiry", "pay-drop", "pay-injection", "pay-injection-model", "pay-frame"})
@@ -99,6 +99,57 @@ class CatalogTest(unittest.TestCase):
                     lines = (root / path).read_text().splitlines()
                     window = "\n".join(lines[max(0, line - 4):line + 3])
                     self.assertIn(quote, window, f"{path}:{line}")
+
+
+class RulesReadbackTest(unittest.TestCase):
+    """bug #1811: the Cockpit reads through /cockpit/i/<installation>/api, which the Engine log keeps in the path."""
+
+    API = "/cockpit/i/739b218c-9386-46ce-b272-0e8c5df98f24/api"
+
+    def verdict(self, *rows):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "local/default/logs/engine.log"
+            log.parent.mkdir(parents=True)
+            log.write_text("\n".join(json.dumps({"action": "request.completed", "method": method, "path": path,
+                                                 "status": status}) for method, path, status in rows))
+
+            class Ctx:
+                profile = Path(folder)
+
+            return journeys.check_rules_table_in_desktop(Ctx())[0]["passed"]
+
+    def test_the_answered_read_through_the_cockpit_passes(self):
+        self.assertTrue(self.verdict(("GET", self.API + "/v1/workspace/approval-rules", 200)))
+
+    def test_a_failed_read_another_request_or_no_read_fails(self):
+        rules = self.API + "/v1/workspace/approval-rules"
+        for rows in ([], [("GET", rules, 500)], [("PUT", rules, 200)], [("GET", rules + "/proposals/1", 200)],
+                     [("GET", self.API + "/v1/approval-rules", 200)]):
+            with self.subTest(rows=rows):
+                self.assertFalse(self.verdict(*rows))
+
+
+class DriverContentWaitTest(unittest.TestCase):
+    def test_bug_1810_a_probe_enables_web_accessibility_again_like_a_wait(self):
+        source = (HERE / "driver.swift").read_text()
+        for op in ("wait_text", "probe_text"):
+            with self.subTest(op):
+                body = source.split(f'case "{op}"', 1)[1].split("\n  case ", 1)[0]
+                self.assertIn("waitForContent(timeout)", body)
+        helper = source.split("func waitForContent(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("enableAccessibility()", helper)
+
+
+class DriverTypingTest(unittest.TestCase):
+    def test_the_rest_of_a_text_is_typed_only_after_its_first_character_reached_the_field(self):
+        source = (HERE / "driver.swift").read_text()
+        body = source.split('case "set_field", "clear_field":', 1)[1].split("\n  case ", 1)[0]
+        self.assertEqual(body.count("typeText("), 2)
+        first, check, rest = (body.index(part) for part in (
+            "typeText(first)", "let landed =", "if landed { typeText(String(text.dropFirst())) }"))
+        self.assertLess(first, check)
+        self.assertLess(check, rest)
+        self.assertLess(rest, body.index('method = "ax-value"'))
 
 
 class RunnerTest(unittest.TestCase):

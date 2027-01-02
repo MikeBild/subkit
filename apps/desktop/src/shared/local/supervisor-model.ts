@@ -94,8 +94,7 @@ export function socketDirectoryFor(pgdata: string, fallback: string): string {
 }
 
 export type DatabaseEndpoint =
-  | { kind: "socket"; directory: string }
-  | { kind: "tcp"; host: "127.0.0.1"; port: number };
+  { kind: "socket"; directory: string } | { kind: "tcp"; host: "127.0.0.1"; port: number };
 
 const LIGHT_POSTGRES_SETTINGS: Readonly<Record<string, string>> = {
   shared_buffers: "32MB",
@@ -163,10 +162,7 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export type UpgradePlan =
-  | "first_run"
-  | "same_version"
-  | "backup_then_migrate"
-  | "downgrade_refused";
+  "first_run" | "same_version" | "backup_then_migrate" | "downgrade_refused";
 
 export function upgradePlan(lastEngineVersion: string | null, appVersion: string): UpgradePlan {
   if (lastEngineVersion === null || !parseVersion(lastEngineVersion)) return "backup_then_migrate";

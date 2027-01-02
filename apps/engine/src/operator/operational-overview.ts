@@ -32,12 +32,7 @@ export interface Drilldown {
   label_id: string;
 }
 type HealthCauseReason =
-  | "held_for_review"
-  | "failing"
-  | "needs_reauth"
-  | "needs_update"
-  | "degraded"
-  | "unhealthy";
+  "held_for_review" | "failing" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy";
 
 interface HealthCauseSubject {
   kind: "workflow" | "connector";

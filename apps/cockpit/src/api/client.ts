@@ -363,9 +363,7 @@ export function cancelConversation(id: string): Promise<unknown> {
 }
 
 export type ChoiceAnswer =
-  | { kind: "one"; value: string }
-  | { kind: "many"; values: string[] }
-  | { kind: "dismiss" };
+  { kind: "one"; value: string } | { kind: "many"; values: string[] } | { kind: "dismiss" };
 
 export function choiceAnswerBody(answer: ChoiceAnswer): CardActBody {
   if (answer.kind === "one") return { action: "answer", output: { value: answer.value } };

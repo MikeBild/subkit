@@ -1,15 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export type LogRequestSource =
-  | "api"
-  | "cli"
-  | "scheduler"
-  | "mcp"
-  | "webhook"
-  | "tool-chain"
-  | "ui"
-  | "chat"
-  | "queue";
+  "api" | "cli" | "scheduler" | "mcp" | "webhook" | "tool-chain" | "ui" | "chat" | "queue";
 
 export type LogContext = {
   execution_privacy?: "sensitive" | undefined;

@@ -6,12 +6,7 @@ type Run = components["schemas"]["TaskRun"];
 export type WaitingReason = NonNullable<Run["waiting_reason"]>;
 export type WaitingParty = "you" | "budget" | "ai_access";
 export type WaitingAction =
-  | "answer"
-  | "continue"
-  | "usage"
-  | "ai_access"
-  | "stop"
-  | "new_conversation";
+  "answer" | "continue" | "usage" | "ai_access" | "stop" | "new_conversation";
 
 export interface WaitingView {
   party: WaitingParty;

@@ -23,8 +23,7 @@ import type { FixtureRecord, ValidationResult } from "../runner.ts";
 import { Checks, withAuthoringEvalEnv } from "./shared/authoring-env.ts";
 
 type StepEvent =
-  | { tool: string; input: unknown; connector_drivers?: string[] }
-  | { diagnoses: string[] };
+  { tool: string; input: unknown; connector_drivers?: string[] } | { diagnoses: string[] };
 
 interface ChatStep {
   id: string;
