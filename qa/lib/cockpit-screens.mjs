@@ -4,7 +4,8 @@ const visible = (page, id) => page.getByTestId(id).filter({ visible: true }).fir
 // Skills, Connectors, Files and Usage live in Settings since the rail holds only the daily places
 // (apps/cockpit/src/features/settings/model/settings-nav.ts).
 export async function openSettingsPlace(page, id) {
-  // A chat writes its own address when its answer is complete, which undoes a way taken before that.
+  // Up to v14.21.0 a chat writes its own address when its answer is complete, which undoes a way taken
+  // before that.
   await page.getByTestId('chat-composer-submit').and(page.getByRole('button', { name: 'Stop', exact: true }))
     .waitFor({ state: 'hidden' });
   await visible(page, 'nav-settings').click();
@@ -20,4 +21,11 @@ export async function openTaskControls(page) {
     await visible(page, 'agent-edit').click();
     await controls.waitFor();
   }
+}
+
+// A run keeps its steps closed unless they explain its end (apps/cockpit/src/features/runs/ui/run-page-parts.tsx).
+export async function openRunStep(page, index) {
+  const steps = page.getByTestId('run-detail-steps-toggle');
+  if (await steps.getAttribute('aria-expanded') === 'false') await steps.click();
+  await page.getByTestId('run-detail-step-' + index).click();
 }

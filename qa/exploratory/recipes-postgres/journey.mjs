@@ -5,6 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openRunStep } from '../../lib/cockpit-screens.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 const { QA_BASE: base, QA_HISTORY_OUTPUT: evidence, QA_POSTGRES_SOURCE: source,
@@ -453,9 +454,9 @@ async function directControls(tenant) {
       assert.deepEqual(actual, expected);
       if (workflow && /^(count|recent|export)/.test(id)) {
         await page.goto(base + '/cockpit/runs/' + row.liveRun.id);
-        await page.getByTestId('run-detail-step-0').click();
+        await openRunStep(page, 0);
         const technical = page.getByTestId('run-step-technical');
-        await technical.getByText('Technical details', { exact: true }).first().click();
+        await technical.getByTestId('run-step-technical-toggle').click();
         const output = technical.getByTestId('run-step-output');
         await output.waitFor({ timeout: 5000 });
         const rendered = await output.innerText();
