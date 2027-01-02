@@ -388,7 +388,7 @@ export function FilesPage() {
   const menu = usePageMenu({
     pkg: "file",
     categories: "file",
-    category: categoryOfFilter(model.state.filter),
+    category: categoryOfFilter(model.result.filter),
   });
   const items = model.result.shown;
   const other = t("catalog.categoryOther");

@@ -281,7 +281,7 @@ export function Collection<T>({
     },
     { enabled: keyboard },
   );
-  const dirty = state.q !== model.defaults.q || state.filter !== model.defaults.filter;
+  const dirty = state.q !== model.defaults.q || result.filter !== model.defaults.filter;
   const tiles = views && state.view === "tiles";
   const grouped =
     (config.groupings.find((entry) => entry.id === state.group)?.key ?? null) !== null;

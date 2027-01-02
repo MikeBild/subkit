@@ -127,7 +127,7 @@ function ConnectorsScreen() {
   const menu = usePageMenu({
     pkg: "connector",
     categories: "connector",
-    category: categoryOfFilter(model.state.filter),
+    category: categoryOfFilter(model.result.filter),
   });
   const client = useQueryClient();
   const [broker, setBroker] = useState<ConnectorCard | null>(null);

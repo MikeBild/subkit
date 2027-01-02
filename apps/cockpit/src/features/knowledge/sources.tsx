@@ -30,7 +30,7 @@ export function SourcesPage() {
   const menu = usePageMenu({
     pkg: "knowledge",
     categories: "knowledge_source",
-    category: categoryOfFilter(model.state.filter),
+    category: categoryOfFilter(model.result.filter),
   });
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [starter, setStarter] = useState("");
