@@ -18,8 +18,8 @@ I/O, `cases.mjs` holds the criteria and the pure verdicts, `notes.mjs` the scrip
 
 1. **Task run conversation.** A member with one ordinary conversation starts a task run. The chat list must show exactly
    that one conversation, before and after the run is opened through **Runs** and **Open conversation**.
-2. **Renew a personal rule.** The member signs in through a local OIDC provider and allows the same note twice, which is
-   the only way SubKit offers a rule, then saves it. **Renew** must set the same rule to 90 days after the click. Saving
+2. **Renew a personal rule.** The member signs in through a local OIDC provider and allows the same note twice, the
+   documented way to get a rule offered, then saves it. **Renew** must set the same rule to 90 days after the click. Saving
    also sets 90 days, so the journey waits five seconds before it renews. A second key reads the rule, the owner reads the
    audit trail, and the notes service must receive nothing more.
 3. **Clipper installations.** Two CLI profiles name the same Engine as `127.0.0.1` and `localhost`. Before the update one

@@ -26,8 +26,8 @@ they are and are the starting point.
   which `local.sh` passes on as `QA_ONLY`. The nightly run selects `status: automated`.
 - Clipper archive: `subkit-clipper.zip` is an asset of the main subject (`qa/runner/adapters/subject.ts`), its digest is in
   `release.json`.
-- A personal rule exists only after the same action was confirmed twice in the chat
-  (`OFFER_AFTER_APPROVALS`, `apps/engine/src/conversations/approval-rules/store.ts`), so journey 2 goes that way.
+- SubKit offers a personal rule after the same action was confirmed twice in the chat (`when-subkit-asks.en.md`,
+  `OFFER_AFTER_APPROVALS` in `apps/engine/src/conversations/approval-rules/store.ts`). Journey 2 goes that way.
 
 ## Where the expectations come from
 
