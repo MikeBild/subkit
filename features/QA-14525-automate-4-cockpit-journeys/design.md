@@ -59,3 +59,8 @@ they are and are the starting point.
 - Live proof: `bun qa/runner/cli.ts run --target main --only <id>`.
 
 One part.
+
+## Result on main
+
+All four journeys `passed`, as a suite and one by one with `--only`. Every request and execution the harness claims is in
+the Engine log, and the teardown leaves no process or table behind. Without PostgreSQL the runner reports `blocked`.
