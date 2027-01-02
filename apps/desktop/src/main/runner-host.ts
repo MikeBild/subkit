@@ -77,6 +77,7 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
   let wanted = false;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
   let stopTimer: ReturnType<typeof setTimeout> | null = null;
+  let browser = options.config.browser;
   const stopFile = new JsonFile(
     options.stopStatePath,
     (value) => StopStateSchema.safeParse(value).success,
@@ -108,6 +109,7 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
         type: "start",
         config: {
           ...options.config,
+          browser,
           generation: stopState.generation,
           unreported_stop: unreportedStop(stopState),
           files: options.files(),
@@ -202,6 +204,7 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
       send({ type: "allowances", files: options.files() });
     },
     sitesChanged(sites) {
+      if (browser) browser = { ...browser, sites };
       send({ type: "sites", sites });
     },
     start() {
