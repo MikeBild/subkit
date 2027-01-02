@@ -34,6 +34,8 @@ ui29_engine_stop() {
 }
 
 ui29_engine_start() {
+  # A start that ran into its limit leaves a process behind; never run two Engines at once.
+  if [[ -n "$QA_ENGINE_PID" ]]; then ui29_engine_stop >/dev/null; fi
   local root=${1:-} exit=null ready=false deadline=$((SECONDS + ${UI29_START_SECONDS:-60}))
   # Later assignments win, so the other root replaces the remembered one.
   local -a engine_env=("${UI29_ENGINE_ENV[@]}" ${root:+"OBJECT_STORAGE_ROOT=$root"})

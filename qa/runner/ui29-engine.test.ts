@@ -136,6 +136,19 @@ test("AC-1: an Engine that ignores SIGTERM is killed after the limit and reporte
   expect(stdout).toContain("left:none");
 });
 
+test("a start ends an Engine that still runs, so a hung one never stays behind", async () => {
+  const { status, stderr, seen, log } = await serve(["start", "stop"]);
+  expect(status, stderr).toBe(0);
+  expect(seen[0]).toMatchObject({ ready: true, exit: null });
+  expect(seen[1].pid).toBe(seen[0].pid);
+  expect(log.map((row) => row.action).filter((action) => action !== "launch")).toEqual([
+    "boot",
+    "shutdown.complete",
+    "boot",
+    "shutdown.complete",
+  ]);
+});
+
 test("a journey that fails fails the launcher", async () => {
   expect((await serve([], { JOURNEY_EXIT: "5" })).status).toBe(5);
 });
