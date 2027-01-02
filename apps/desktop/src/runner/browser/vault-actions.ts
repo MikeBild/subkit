@@ -44,6 +44,7 @@ export interface VaultPage {
   origin(): Promise<string | null>;
   scripted(): boolean;
   recorded(): RecordedSnapshot | null;
+  hide(value: string): void;
 }
 
 export interface VaultProgress {
@@ -58,6 +59,7 @@ interface Target {
 }
 
 const SIGN_IN_ORDER = ["username", "password", "code"] as const;
+const SHOWN_TO_THE_AI = new Set(["exp", "exp_month", "exp_year"]);
 const PAY_ORDER = ["number", "exp", "exp_month", "exp_year", "holder", "cvv"] as const;
 
 class Refusal extends Error {
@@ -230,6 +232,8 @@ export async function runVaultAction(
     secrets = await tickets.claim(request.args.secret_ticket, signal);
     if (secrets === null) refuse("ticket_unavailable");
     const values = valuesFor(request, secrets, known);
+    for (const [name, candidates] of values)
+      if (!SHOWN_TO_THE_AI.has(name)) for (const value of candidates) page.hide(value);
     for (const target of fields) {
       const found = await probe(page, target, true);
       progress.filled = true;
