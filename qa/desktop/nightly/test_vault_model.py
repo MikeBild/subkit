@@ -136,7 +136,7 @@ class SignInPlansTest(unittest.TestCase):
                                       "lookalike:example.localhost.login-check.localhost"})
         prompts = [p.prompt for p in plans.values()]
         for prompt in prompts:
-            self.assertEqual([vm.choose({"messages": [{"role": "user", "content": prompt}]}, plans)[1].prompt],
+            self.assertEqual([vm.choose({"messages": [{"role": "user", "content": prompt}], "tools": [{}]}, plans)[1].prompt],
                              [prompt])
         self.assertEqual(plans["lookalike:examp1e.localhost"].steps[0][1]["url"], "https://examp1e.localhost:8443/")
         self.assertEqual(plans["ask-first"].prompt, vm.SIGN_IN_PROMPT_NO_APPROVAL)
@@ -173,6 +173,17 @@ class RedactionPlansTest(unittest.TestCase):
             self.assertEqual(steps, ["browser_open", "browser_snapshot", use, "browser_snapshot", "browser_extract",
                                      "browser_screenshot"])
             self.assertIn("/redaction", plans[name].steps[0][1]["url"])
+
+
+class SideRequestTest(unittest.TestCase):
+    def test_a_request_without_tools_is_no_chat_turn(self):
+        plans = {"sign-in": vm.sign_in_plan("https://members.example.localhost:1", "ledger")}
+        asked = {"messages": [{"role": "user", "content": vm.SIGN_IN_PROMPT}]}
+        self.assertEqual(vm.choose(asked, plans), (None, None))
+        offered = {**asked, "tools": [{"type": "function", "function": {"name": "browser_open"}}]}
+        self.assertEqual(vm.choose(offered, plans)[0], "sign-in")
+        finished = {"messages": [*asked["messages"], {"role": "tool", "content": "{}"}]}
+        self.assertEqual(vm.choose(finished, plans)[0], "sign-in")
 
 
 if __name__ == "__main__":

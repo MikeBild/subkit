@@ -305,14 +305,22 @@ class CertificateSetupTest(unittest.TestCase):
 
 
 class AwaitBrowserTest(unittest.TestCase):
-    def wait(self, personal, chrome_dirs):
+    def wait(self, personal, chrome_dirs, counts=(1,)):
         ready = {"device": {"capabilities": {"personal": personal}}, "installed_at_readback": {"chrome_dirs": chrome_dirs}}
-        ctx = SimpleNamespace(signin_origin="http://127.0.0.1:1", phase_starts=[0], profile=Path("profile"))
-        with patch("vault_native.personal_browser.await_device", return_value=ready):
+        ctx = SimpleNamespace(signin_origin="http://127.0.0.1:1", phase_starts=[0], profile=Path("profile"),
+                              read_json=lambda name: {"sites": [{"origin": "https://shop.localhost:1"}]})
+        devices = [[{"enrolled_at": "2027-01-02T00:00:00Z", "allowance_counts": {"site": n}}] for n in counts]
+        clock = iter(range(0, 1000, 20))
+        with patch("vault_native.personal_browser.await_device", return_value=ready), \
+                patch("vault_native.personal_browser.devices", side_effect=devices), \
+                patch("vault_native.time.sleep"), patch("vault_native.time.time", side_effect=lambda: next(clock)):
             vault_native.await_browser(ctx, 1000)
 
     def test_the_chat_waits_for_a_reported_and_installed_browser_and_names_what_is_missing(self):
         self.wait(["browser"], ["browser/chrome-1"])
+        self.wait(["browser"], ["browser/chrome-1"], counts=(0, 1))
+        with self.assertRaisesRegex(RuntimeError, "knows 0 of the 1 websites"):
+            self.wait(["browser"], ["browser/chrome-1"], counts=(0, 0, 0, 0, 0))
         with self.assertRaisesRegex(RuntimeError, "did not report its browser"):
             self.wait(["files"], ["browser/chrome-1"])
         with self.assertRaisesRegex(RuntimeError, "did not finish installing its browser"):

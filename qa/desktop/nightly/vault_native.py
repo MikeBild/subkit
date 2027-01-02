@@ -554,13 +554,24 @@ def observe_legs(legs, execute):
 
 
 def await_browser(ctx, deadline):
-    """The chat is offered browser steps only once the Mac installed its browser and reported it to the Engine."""
-    ready = personal_browser.await_device(ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "",
+    """Browser steps work once the Engine knows the browser of this Mac and every website the person allowed."""
+    key = os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
+    ready = personal_browser.await_device(ctx.signin_origin, key,
                                           ctx.phase_starts[0], min(time.time() + 240, deadline - 120), ctx.profile)
     if "browser" not in personal_browser.personal(ready.get("device")):
         raise RuntimeError("the Mac did not report its browser to the Engine")
     if not ready["installed_at_readback"]["chrome_dirs"]:
         raise RuntimeError("the Mac did not finish installing its browser")
+    wanted = len((ctx.read_json("local-allowances.json") or {}).get("sites") or [])
+    until = min(time.time() + 60, deadline - 120)
+    while True:
+        device = personal_browser.this_device(personal_browser.devices(ctx.signin_origin, key), ctx.phase_starts[0])
+        known = ((device or {}).get("allowance_counts") or {}).get("site") or 0
+        if wanted and known >= wanted:
+            return
+        if time.time() >= until:
+            raise RuntimeError(f"the Engine knows {known} of the {wanted} websites allowed on the Mac")
+        time.sleep(1)
 
 
 def run_chat(ctx, deadline, capture_window=None):

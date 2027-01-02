@@ -266,6 +266,9 @@ def next_action(body: dict, plan: Plan):
 
 
 def choose(body: dict, plans: dict):
+    """The plan of a chat turn. The Engine also sends the person's message in requests without tools."""
+    if not body.get("tools") and not any(m.get("role") == "tool" for m in body.get("messages") or []):
+        return None, None
     text = _user_text(body.get("messages"))
     for name, plan in plans.items():
         if plan.prompt in text:
