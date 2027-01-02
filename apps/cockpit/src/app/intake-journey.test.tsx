@@ -124,3 +124,60 @@ isolated("Inbox (de) › accepting a reviewed entry clears the counter", async (
 isolated("Inbox (en) › accepting a reviewed entry clears the counter", async () => {
   await acceptFromInbox("en");
 });
+
+async function addFirstNote(locale: Locale) {
+  const note = { ...intakeEntry, title: "Loading bay", body: "Dock 4 is closed." };
+  const sent: Record<string, unknown>[] = [];
+  const app = await mount("/intake", {
+    locale,
+    permissions: ALL_PERMISSIONS,
+    routes: {
+      "/v1/attention": () => attentionWith([]),
+      "POST /v1/intake/items": (_url, init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return note;
+      },
+      "/v1/intake/items": () => ({ items: sent.length ? [note] : [] }),
+      "/v1/intake/proposals": () => ({ items: [] }),
+      "/v1/intake/categories": () => ({ categories: [{ category: "operations", count: 1 }] }),
+      "/v1/intake/default-category": () => ({ category: "operations" }),
+    },
+  });
+  expect(app.find("inbox-add")?.textContent).toBe(app.t("ibx.add"));
+  expect(app.find("inbox-add-note")?.textContent).toBe(app.t("ibx.addNote"));
+  await app.click("inbox-add-note");
+  await app.fillElement(
+    app.dom.window.document.getElementById("intake-add-title") as HTMLElement,
+    note.title,
+  );
+  await app.fillElement(
+    app.dom.window.document.getElementById("intake-add-body") as HTMLElement,
+    note.body,
+  );
+  await app.click("intake-add-submit");
+  expect(sent).toMatchObject([{ title: note.title, body: note.body, category: "operations" }]);
+  expect(app.find("intake-add-dialog")).toBeNull();
+  app.at("/intake");
+  expect(app.text()).toContain(note.title);
+  expect(app.find("inbox-add-note")).toBeNull();
+  expect(app.find("inbox-add")).not.toBeNull();
+  expect(app.missingKeys()).toEqual([]);
+}
+
+isolated("Inbox (de) › a note added to the empty Inbox appears in it", async () => {
+  await addFirstNote("de");
+});
+
+isolated("Inbox (en) › a note added to the empty Inbox appears in it", async () => {
+  await addFirstNote("en");
+});
+
+isolated("Inbox › someone who may only read gets no control to add a note", async () => {
+  const app = await mount("/intake", {
+    locale: "en",
+    permissions: ["intake:read"],
+    routes: { "/v1/intake/items": () => ({ items: [] }) },
+  });
+  expect(app.find("inbox-add")).toBeNull();
+  expect(app.find("inbox-add-note")).toBeNull();
+});
