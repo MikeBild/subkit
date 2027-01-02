@@ -27,6 +27,13 @@ export interface PublishedEvidence {
   readonly sha256: string;
 }
 
+export interface EvidenceReport {
+  readonly attached: readonly PublishedEvidence[];
+  readonly failed: readonly { readonly kind: EvidenceKind; readonly reason: string }[];
+  readonly kept: readonly string[];
+  readonly withheld: readonly { readonly file: string; readonly reason: string }[];
+}
+
 export interface Finding {
   readonly journey: Journey;
   readonly verdict: CaseVerdict;
@@ -163,11 +170,60 @@ export function reproduceCommand(finding: Finding): string {
   return `bun qa/runner/cli.ts run --target ${target} --only ${finding.journey.id}`;
 }
 
-export function issueBody(
-  finding: Finding,
-  marker: string,
-  evidence: readonly PublishedEvidence[],
-): string {
+const oneLine = (value: string): string =>
+  (redact(value) ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+
+const MAX_LISTED_FILES = 6;
+const listed = (files: readonly string[]): string =>
+  files
+    .slice(0, MAX_LISTED_FILES)
+    .map((file) => `\`${oneLine(file)}\``)
+    .join(", ") +
+  (files.length > MAX_LISTED_FILES ? ` and ${files.length - MAX_LISTED_FILES} more` : "");
+
+const runFiles = (finding: Finding, report: EvidenceReport): string[] => {
+  const run = /\/actions\/runs\/(\d+)/.exec(finding.runUrl)?.[1];
+  return [
+    ...(report.kept.length
+      ? [
+          `- Files in the [workflow run](${finding.runUrl}), kept for 14 days under \`failed-evidence/${finding.journey.id}\`: ${listed(report.kept)}`,
+          ...(run
+            ? [`- Download them with \`gh run download ${run} -R MikeBild/subkit -p "journeys-*"\``]
+            : []),
+        ]
+      : []),
+    ...report.withheld.map(
+      ({ file, reason }) => `- Left out: \`${oneLine(file)}\` (${oneLine(reason)})`,
+    ),
+  ];
+};
+
+function evidenceSection(finding: Finding, report: EvidenceReport): string {
+  const lines = EVIDENCE_KINDS.flatMap((kind) => {
+    const label = EVIDENCE_LABELS[kind];
+    const entries = [
+      ...report.attached
+        .filter((entry) => entry.kind === kind)
+        .map((entry) => `- ${label}: [open](${entry.url}) (SHA-256 \`${entry.sha256}\`)`),
+      ...report.failed
+        .filter((entry) => entry.kind === kind)
+        .map((entry) => `- ${label}: captured, but not attached: ${oneLine(entry.reason)}`),
+    ];
+    return entries.length ? entries : [`- ${label}: not captured by this journey`];
+  });
+  const artifact = /\/issues\/(\d+)\/artifacts\/\d+$/.exec(report.attached[0]?.url ?? "")?.[1];
+  return [
+    ...lines,
+    ...(artifact
+      ? [
+          `- The last part of each link is its number: \`gh issue artifact download ${artifact} NUMBER -R MikeBild/subkit -O -\``,
+        ]
+      : []),
+    ...runFiles(finding, report),
+  ].join("\n");
+}
+
+export function issueBody(finding: Finding, marker: string, report: EvidenceReport | null): string {
   const { journey, verdict, subject } = finding;
   const criteria = journey.criteria?.length
     ? journey.criteria.map((criterion, index) => `${index + 1}. ${criterion}`).join("\n")
@@ -176,17 +232,6 @@ export function issueBody(
     subject.kind === "main"
       ? `\`main\` at [\`${subject.commit.slice(0, 12)}\`](https://github.com/MikeBild/subkit/tree/${subject.commit}), engine image digest \`${subject.artifactSha256}\``
       : `release [${subject.tag}](https://github.com/MikeBild/subkit/releases/tag/${subject.tag}), engine image digest \`${subject.artifactSha256}\``;
-  const evidenceLines = EVIDENCE_KINDS.map((kind) => {
-    const entries = evidence.filter((entry) => entry.kind === kind);
-    if (!entries.length) return `- ${EVIDENCE_LABELS[kind]}: not captured by this journey`;
-    return entries
-      .map((entry) =>
-        kind === "screenshot"
-          ? `- ${EVIDENCE_LABELS[kind]}: ![${journey.id}](${entry.url}) (SHA-256 \`${entry.sha256}\`)`
-          : `- ${EVIDENCE_LABELS[kind]}: [download](${entry.url}) (SHA-256 \`${entry.sha256}\`)`,
-      )
-      .join("\n");
-  }).join("\n");
   return [
     `A reviewed end-user journey failed on ${subjectLabel(subject)}.`,
     "",
@@ -226,7 +271,9 @@ export function issueBody(
     "",
     "## Evidence",
     "",
-    evidenceLines,
+    report
+      ? evidenceSection(finding, report)
+      : `See the [workflow run](${finding.runUrl}) until the evidence is attached.`,
     "",
     marker,
   ]
@@ -234,18 +281,23 @@ export function issueBody(
     .join("\n");
 }
 
-export function stillFailingComment(
-  finding: Finding,
-  evidence: readonly PublishedEvidence[],
-): string {
-  const links = evidence
+export function stillFailingComment(finding: Finding, report: EvidenceReport): string {
+  const links = report.attached
     .map((entry) => `[${EVIDENCE_LABELS[entry.kind]}](${entry.url})`)
     .join(" · ");
+  const notes = [
+    ...report.failed.map(
+      ({ kind, reason }) =>
+        `- ${EVIDENCE_LABELS[kind]}: captured, but not attached: ${oneLine(reason)}`,
+    ),
+    ...runFiles(finding, report),
+  ];
   return [
     `Still failing on ${subjectLabel(finding.subject)} ([workflow run](${finding.runUrl})).`,
     "",
     quoteBlock(redact(finding.verdict.actual), "No new message"),
     links ? `\n${links}` : "",
+    notes.length ? `\n${notes.join("\n")}` : "",
   ].join("\n");
 }
 

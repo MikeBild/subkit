@@ -262,10 +262,14 @@ test("the three release catalog entries are checked against unchanged publicatio
       runUrl,
       severity: "major" as const,
     };
-    expect(publicProblem(issueBody(finding, "", []))).toBe("raw HTML");
+    expect(publicProblem(issueBody(finding, "", null))).toBe("raw HTML");
     expect(
       publicProblem(
-        issueBody({ ...finding, journey: { ...journey, action: "Perform the operation" } }, "", []),
+        issueBody(
+          { ...finding, journey: { ...journey, action: "Perform the operation" } },
+          "",
+          null,
+        ),
       ),
     ).not.toBe("raw HTML");
   }

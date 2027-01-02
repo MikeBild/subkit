@@ -48,6 +48,14 @@ const ancestorsOf = (name: string): Set<string> => {
 const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
+  test("both journey jobs keep the evidence of failed journeys", () => {
+    for (const name of ["linux", "desktop"]) {
+      const upload = jobs[name]?.steps?.find((step) => step.with?.name?.startsWith("journeys-"));
+      expect(upload?.if).toBe("always()");
+      expect(upload?.with?.path).toContain("/run/failed-evidence/\n");
+    }
+  });
+
   test("Linux retains the CLI setup teardown receipt even on failure", () => {
     const uploads = jobs.linux?.steps?.filter((step) =>
       step.uses?.startsWith("actions/upload-artifact@"),

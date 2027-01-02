@@ -65,10 +65,10 @@ export async function capture(
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  if (code !== 0)
-    throw new Error(
-      `${command[0]} ${command[1] ?? ""} exited ${code}: ${stderr.trim().slice(-400)}`,
-    );
+  if (code !== 0) {
+    const reason = stderr.trim() || stdout.trim() || "no output";
+    throw new Error(`${command[0]} ${command[1] ?? ""} exited ${code}: ${reason.slice(-400)}`);
+  }
   return stdout;
 }
 

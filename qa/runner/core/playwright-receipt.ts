@@ -49,6 +49,21 @@ const inside = (evidenceDir: string, path: string | undefined): string | null =>
   return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : null;
 };
 
+export const errorText = (error: unknown, pageText?: string): string => {
+  const reason = (error instanceof Error ? error.message : String(error))
+    .replace(ANSI_ESCAPE, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("at ") && !/^\d+ \|/.test(line))
+    .filter((line) => !/^call log:$/i.test(line))
+    .map((line) => line.replace(/^- /, ""))
+    .slice(0, 6)
+    .join(" · ")
+    .slice(0, 600);
+  const shown = pageText?.replace(/\s+/g, " ").trim();
+  return shown ? `${reason} · The page showed: ${shown.slice(-400)}` : reason;
+};
+
 const firstLine = (text: string | undefined): string | undefined =>
   text
     ?.replace(ANSI_ESCAPE, "")
