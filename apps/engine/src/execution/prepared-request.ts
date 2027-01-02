@@ -2,10 +2,13 @@ import { z } from "zod";
 import type { HttpDispatchObservation } from "../connectors/drivers/http.ts";
 import { secretComparisonProof } from "../crypto/index.ts";
 import { scrubString } from "../logging/scrub-secrets.ts";
-import { authorityRequestReview } from "../workflows/authority-request-review.ts";
+import {
+  authorityRequestReview,
+  redactedRequestReview,
+} from "../workflows/authority-request-review.ts";
 import { canonicalWorkflowJson } from "../workflows/canonical-json.ts";
 import { RequestStepSchema } from "../workflows/types.ts";
-import type { RequestAuthoritySnapshot } from "./types.ts";
+import type { PreparedOperation, RequestAuthoritySnapshot } from "./types.ts";
 
 export {
   PreparedRequestProofSchema,
@@ -179,5 +182,50 @@ export function preparedRequestProof(
       }),
     ),
     max_attempts: Math.min(20, Math.max(1, maxAttempts)),
+  });
+}
+
+const preparedOperationSchema = z
+  .object({
+    driver: z.enum(["postgres", "graphql", "s3", "sftp"]),
+    method: z.string().min(1),
+    target: z.string().min(1),
+    content: z.record(z.string(), z.json()),
+    headers: z.record(z.string(), z.string()).optional(),
+    opaque: z.boolean(),
+    max_attempts: z.number().int().min(1).max(20),
+  })
+  .strict();
+
+export function preparedOperationReview(operation: PreparedOperation) {
+  return PreparedRequestReviewSchema.parse({
+    method: operation.method,
+    url: scrubString(operation.target),
+    ...redactedRequestReview({
+      ...operation.content,
+      ...(Object.keys(operation.headers ?? {}).length
+        ? { header_names: Object.keys(operation.headers ?? {}).sort() }
+        : {}),
+    }),
+    opaque_payload_omitted: operation.opaque,
+  });
+}
+
+export function preparedOperationProof(
+  tenant: string,
+  snapshot: RequestAuthoritySnapshot,
+  operation: PreparedOperation,
+): PreparedRequestProof | null {
+  const parsed = preparedOperationSchema.safeParse(operation);
+  if (!parsed.success) return null;
+  const { request: _request, step_row_id: _row, ...authority } = snapshot;
+  const { opaque: _opaque, ...effect } = parsed.data;
+  return PreparedRequestProofSchema.parse({
+    version: 1,
+    digest: secretComparisonProof(
+      `prepared-operation:v1:${tenant}`,
+      canonicalWorkflowJson({ authority, operation: effect }),
+    ),
+    max_attempts: effect.max_attempts,
   });
 }

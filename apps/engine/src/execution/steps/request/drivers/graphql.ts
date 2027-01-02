@@ -5,6 +5,7 @@ import {
   resolvePlaceholdersTypePreserving,
   resolveStringPlaceholders,
 } from "../../../../llm/substitution/resolver.ts";
+import type { PreparedOperation } from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
 import { evidenceFromThrow, graphqlEvidence, graphqlRateLimit } from "../circuit-evidence.ts";
 import { runGraphqlCursorPages } from "../graphql-pagination.ts";
@@ -13,11 +14,13 @@ import { resolveGraphqlDispatchTarget } from "../graphql-target.ts";
 import { sleep } from "../http-attempt.ts";
 import { rateLimitSleepOverride } from "../rate-limit.ts";
 import { backoffMs, resolveRetryPolicy } from "../retry.ts";
-import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { classifyRequestStepSideEffects } from "../side-effects.ts";
 import { graphqlOperationOf } from "../write-retry.ts";
 import {
+  admitOperation,
   egressScope,
   failedStep,
+  heldOperationResult,
   type RequestDispatch,
   type RequestStepDriver,
   recordDriverOutcome,
@@ -61,8 +64,22 @@ async function executeGraphql(d: RequestDispatch) {
         },
       );
     }
+    const operation: PreparedOperation = {
+      driver: "graphql",
+      method: "POST",
+      target: graphqlTarget.endpoint ?? connector.base_url ?? connector.slug,
+      content: {
+        query: queryRes.value,
+        ...(variablesRes === null ? {} : { variables: variablesRes.value }),
+        ...(p.step.graphql.operation === undefined ? {} : { operation: p.step.graphql.operation }),
+      },
+      headers: d.parts.step_headers,
+      opaque: false,
+      max_attempts: d.max_attempts,
+    };
     const args: Parameters<typeof graphqlQuery>[0] = {
-      before_dispatch: d.before_dispatch,
+      before_dispatch: async (credential, request) =>
+        d.before_dispatch(credential, request, await admitOperation(d, operation, credential)),
       db: p.ctx.db,
       tenant_id: p.ctx.tenant_id,
       connector,
@@ -91,19 +108,26 @@ async function executeGraphql(d: RequestDispatch) {
     }
     const endpointUrl = graphqlTarget.endpoint;
     if (d.state.holdThisStep) {
-      return heldStepResult({
-        start: d.start,
-        clock: d.clock,
-        method: "POST",
-        url: endpointUrl,
-        headers: d.parts.step_headers,
-        body: {
-          query: queryRes.value,
-          ...(variablesRes !== null
-            ? { variables: variablesRes.value as Record<string, unknown> }
-            : {}),
+      return await heldOperationResult(
+        d,
+        operation,
+        {
+          method: "POST",
+          url: endpointUrl,
+          headers: d.parts.step_headers,
+          body: {
+            query: queryRes.value,
+            ...(variablesRes !== null
+              ? { variables: variablesRes.value as Record<string, unknown> }
+              : {}),
+          },
         },
-      });
+        {
+          driver: "connectorless",
+          method: "POST",
+          url: endpointUrl,
+        },
+      );
     }
     const executeGraphqlPage = (variables: Record<string, unknown>) =>
       runGraphqlWithRetry({

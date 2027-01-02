@@ -378,6 +378,7 @@ function withoutDispatchEffect({
   external_connector_id: _actualConnector,
   driver_operation: _operation,
   request_method: _method,
+  operation: _prepared,
   ...snapshot
 }: ExternalRequestAdmission): RequestAuthoritySnapshot {
   return snapshot;
@@ -412,6 +413,7 @@ export async function assertExecutionAuthorityCurrent(
       tenant_id,
       execution_id,
       mcpDispatch === undefined ? snapshot : undefined,
+      admission?.operation,
     );
   if (
     snapshot &&

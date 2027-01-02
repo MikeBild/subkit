@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { normalizeAuditActorId } from "../../../../audit/audit.ts";
 import type { AuditActorType } from "../../../../audit/types.ts";
@@ -24,10 +25,18 @@ import type {
 import type { RequestStep } from "../../../../workflows/types.ts";
 import { resolveExecutionCallerActor } from "../../../caller-origin.ts";
 import type { Clock } from "../../../clock.ts";
-import type { MaterializedRequest } from "../../../prepared-request.ts";
+import {
+  type MaterializedRequest,
+  preparedOperationProof,
+  preparedOperationReview,
+} from "../../../prepared-request.ts";
 import type {
   ConnectorResolutionSummary,
+  OperationAdmission,
+  OperationCredential,
+  PreparedOperation,
   RequestAuthoritySnapshot,
+  RequestMeta,
   StepErrorDetail,
   StepResult,
   StepRunContext,
@@ -35,6 +44,7 @@ import type {
 import { buildStepErrorDetail } from "../../error-detail.ts";
 import type { ConnectorEvidence } from "../circuit-evidence.ts";
 import type { rateLimitDeadline } from "../rate-limit.ts";
+import { type HeldStepResultParams, heldStepResult } from "../side-effects.ts";
 
 export interface ResolvedMultipartPart {
   name: string;
@@ -106,7 +116,9 @@ export interface RequestDispatch {
   before_dispatch: (
     credential?: CredentialSnapshot,
     request?: MaterializedRequest,
+    operation?: OperationAdmission,
   ) => Promise<RequestDispatchPolicy | undefined>;
+  connector_credential: () => Promise<OperationCredential>;
   persist_credential_use: (snapshot?: CredentialUseSnapshot) => Promise<void>;
   record_effect: (effect: "read" | "write") => void;
 }
@@ -230,4 +242,67 @@ export function setupFailure(
 export function requireConnector(d: Pick<RequestDispatch, "connector">): RequestConnector {
   if (!d.connector) throw new Error("request driver requires a resolved connector");
   return d.connector;
+}
+
+export async function admitOperation(
+  d: RequestDispatch,
+  effect: PreparedOperation,
+  used?: Omit<OperationCredential, "connection_authority"> &
+    Partial<Pick<OperationCredential, "connection_authority">>,
+): Promise<OperationAdmission> {
+  return {
+    effect,
+    credential: used
+      ? {
+          credential_id: used.credential_id,
+          credential_revision: used.credential_revision,
+          connection_authority: used.connection_authority ?? null,
+        }
+      : await d.connector_credential(),
+  };
+}
+
+export async function heldOperationResult(
+  d: RequestDispatch,
+  effect: PreparedOperation,
+  held: Omit<HeldStepResultParams, "start" | "clock" | "request_meta">,
+  meta: RequestMeta,
+): Promise<StepResult> {
+  const { credential } = await admitOperation(d, effect);
+  const proof = preparedOperationProof(
+    d.p.ctx.tenant_id,
+    { ...d.authority_snapshot(), ...credential },
+    effect,
+  );
+  return heldStepResult({
+    ...held,
+    start: d.start,
+    clock: d.clock,
+    request_meta: {
+      ...meta,
+      extras: {
+        ...meta.extras,
+        ...(proof
+          ? {
+              prepared_request_proof: proof,
+              prepared_request_review: preparedOperationReview(effect),
+            }
+          : {}),
+      },
+    },
+  });
+}
+
+export function payloadFacts(body: string | Uint8Array | null | undefined): {
+  body: { text?: string; size_bytes: number; sha256: string } | null;
+} {
+  if (body === null || body === undefined) return { body: null };
+  const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : body;
+  return {
+    body: {
+      ...(typeof body === "string" ? { text: body } : {}),
+      size_bytes: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    },
+  };
 }

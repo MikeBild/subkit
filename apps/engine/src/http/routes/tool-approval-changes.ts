@@ -13,8 +13,9 @@ export function approvalDisplayTarget(value: string | null): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (!["https:", "http:", "s3:", "postgres:", "postgresql:"].includes(url.protocol)) return null;
-    const origin = ["s3:", "postgres:", "postgresql:"].includes(url.protocol)
+    if (!["https:", "http:", "s3:", "sftp:", "postgres:", "postgresql:"].includes(url.protocol))
+      return null;
+    const origin = ["s3:", "sftp:", "postgres:", "postgresql:"].includes(url.protocol)
       ? `${url.protocol}//${url.host}`
       : url.origin;
     return scrubString(`${origin}${url.pathname}`);
