@@ -139,9 +139,10 @@ def pay_plan(origin: str, variant: str, card: str, amount_minor: int, currency: 
                            "snapshot_id": SNAPSHOT_ID, "number_ref": Ref("textbox", "Card number"),
                            "exp_ref": Ref("textbox", "Expiry"), "holder_ref": Ref("textbox", "Name on card"),
                            "cvv_ref": Ref("textbox", "CVV"), "submit_ref": Ref("button", "Pay")})
+    # SubKit asks before it opens an address whose path names a checkout or an order, so the shop uses /basket.
     # A repeated pay reopens and rereads the checkout first, so the Engine judges the second call on a fresh
     # snapshot (its prior-use rule) and not on a ref of the page the first submit left behind.
-    read = [("browser_open", {"url": f"{origin}/checkout/{variant}"}), ("browser_snapshot", {})]
+    read = [("browser_open", {"url": f"{origin}/basket/{variant}"}), ("browser_snapshot", {})]
     return Plan(prompt, [step for _ in range(repeat) for step in (*read, pay)])
 
 

@@ -475,6 +475,20 @@ class NativeActionOrderTest(unittest.TestCase):
         self.assertEqual(events, ["poll", "poll", "person handed back", "poll"])
 
 
+    def test_the_person_says_yes_once_and_the_wait_goes_on_to_the_result(self):
+        chat, said = str(uuid4()), []
+        asking = {"conversation": {"id": chat}, "resume_summary": {"pending_approval": {"id": "q1"}}}
+        done = {"conversation": {"id": chat}, "messages": [{"role": "assistant"}]}
+        session = SimpleNamespace(collect=lambda plan, polling: {"records": [{"action": None if len(said) else "browser_fill"}]})
+        details = [asking, asking, done]
+        reader = SimpleNamespace(get=lambda path: details.pop(0))
+        with patch.object(native.time, "sleep"):
+            self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2, None, lambda: said.append(1)), done)
+        self.assertEqual(said, [1])
+        reader = SimpleNamespace(get=lambda path: asking)
+        self.assertEqual(native.wait_turn(session, "no-login", reader, chat, time.time() + 2), asking)
+
+
 class HandoverCardTest(unittest.TestCase):
     def handle(self, answers):
         chat = native.ChatHandle(None, str(uuid4()))

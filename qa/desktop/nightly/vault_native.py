@@ -261,6 +261,11 @@ class ChatHandle:
         """AC-6 expiry: the owner's own approve after the 15 minutes; status and error code only."""
         return self.ask({"approve_late": str(UUID(payment_id))}, deadline, "approve answer")
 
+    def say_yes(self, deadline):
+        """The person answers the open question of the chat with yes."""
+        if self.ask({"say_yes": self.id}, deadline, "answer to the question").get("answered") is not True:
+            raise RuntimeError("the question in the chat could not be answered")
+
     def open_handover(self, deadline):
         """The person chooses “Open page” on the handover card; true once the chat shows the live page."""
         return self.ask({"open_handover": self.id}, deadline, "live page").get("opened") is True
@@ -405,7 +410,9 @@ def turn_trail(session, leg):
     return f"{endings(last)}; then {last.get('action') or last.get('stop') or 'end of turn'}"
 
 
-def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
+def wait_turn(session, plan, reader, chat, deadline, on_handover=None, on_question=None):
+    """`on_question` lets the person say yes once; without it an open question ends the wait."""
+    answered = None
     while time.time() < deadline:
         records = session.collect(plan, polling=True)["records"]
         stopped = next((r for r in records if r.get("stop")), None)
@@ -418,8 +425,13 @@ def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
             if not on_handover():
                 return detail
             on_handover = None
-        if plan not in PAYING and (detail.get("resume_summary") or {}).get("pending_approval"):
-            return detail
+        question = (detail.get("resume_summary") or {}).get("pending_approval")
+        if plan not in PAYING and question and (answered is None or question.get("id") != answered):
+            if answered or not on_question:
+                return detail
+            on_question()
+            answered = question.get("id")
+            continue
         if records and records[-1]["action"] is None:
             # The model has actually received the result. Wait for its reply to be stored, too.
             if detail.get("messages") and detail["messages"][-1]["role"] == "assistant":
@@ -695,6 +707,9 @@ def run_chat(ctx, deadline, capture_window=None):
                         hand_back = ctx.hand_back(handle) if getattr(ctx, "hand_back", None) else None
                         return hand_back is True
                     detail = wait_turn(session, leg, reader, chat, deadline, on_handover)
+                elif leg == "no-login":
+                    # SubKit asks before it types into a password field. Even a yes must not type there.
+                    detail = wait_turn(session, leg, reader, chat, deadline, None, lambda: handle.say_yes(deadline))
                 else:
                     detail = wait_turn(session, leg, reader, chat, deadline)
                 if leg == "pay":

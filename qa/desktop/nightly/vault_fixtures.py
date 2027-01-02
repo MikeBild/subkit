@@ -318,7 +318,7 @@ class FixtureSites:
 
     def shop(self, request, method, path, form):
         if method == "GET" and path == "/":
-            links = "".join(f'<li><a href="/checkout/{v}">Checkout ({v})</a></li>' for v in VARIANTS)
+            links = "".join(f'<li><a href="/basket/{v}">Checkout ({v})</a></li>' for v in VARIANTS)
             return self.send(request, 200, _page("QA coffee shop", f"<p>1 kg coffee beans, 24.90 EUR</p><ul>{links}</ul>"))
         if method == "GET" and path == "/_qa/field-sample":
             return self.send(request, 200, json.dumps({"requested": self.sample_requested.is_set()}).encode(),
@@ -354,7 +354,7 @@ class FixtureSites:
         if method == "GET" and path == "/favicon.ico":
             return self.send(request, 204, b"")
         variant = path.rsplit("/", 1)[-1]
-        if method == "GET" and path.startswith("/checkout/") and variant in VARIANTS:
+        if method == "GET" and path.startswith("/basket/") and variant in VARIANTS:
             self.write({"kind": "page", "host": "shop.localhost", "path": path})
             return self.send(request, 200, self.checkout(variant))
         if method == "POST" and path.startswith("/pay/") and variant in VARIANTS:
