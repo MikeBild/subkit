@@ -12,6 +12,12 @@ export async function openSettingsPlace(page, id) {
   await visible(page, 'settings-area-nav-' + id).click();
 }
 
+// Sends a message in the open chat.
+export async function sendMessage(page, text) {
+  await page.getByTestId('chat-composer-input').fill(text);
+  await page.getByTestId('chat-composer-submit').click();
+}
+
 // A task opens as the agent page; Edit leads on to its run, review and schedule controls (UI-20).
 export async function openTaskControls(page) {
   const summary = visible(page, 'agent-detail');
