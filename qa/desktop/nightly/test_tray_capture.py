@@ -218,7 +218,9 @@ class ReviewTabStepTest(unittest.TestCase):
         opened = steps.index(press_capture := next(s for s in steps if s["op"] == "press"
                                                    and s["any"] == ["{capture_text}"]))
         wait = next(i for i, s in enumerate(steps) if s["op"] == "wait_text" and s["any"] == [tc.REVIEW_IN_CHAT])
-        self.assertTrue(press_capture["click"])
+        self.assertEqual(press_capture["roles"], ["AXButton"])
+        self.assertFalse(press_capture["contains"])
+        self.assertFalse(press_capture["click"])
         tabs = [s for s in steps[opened + 1:wait] if s["op"] == "press" and s["any"] == [tc.REVIEW_TAB]]
         self.assertEqual(len(tabs), 1, steps[opened + 1:wait])
         # Only the tab itself (Chromium maps role=tab to AXRadioButton), never a button whose label contains

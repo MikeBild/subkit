@@ -140,6 +140,18 @@ class DriverContentWaitTest(unittest.TestCase):
         self.assertIn("enableAccessibility()", helper)
 
 
+class DriverTypingTest(unittest.TestCase):
+    def test_the_rest_of_a_text_is_typed_only_after_its_first_character_reached_the_field(self):
+        source = (HERE / "driver.swift").read_text()
+        body = source.split('case "set_field", "clear_field":', 1)[1].split("\n  case ", 1)[0]
+        self.assertEqual(body.count("typeText("), 2)
+        first, check, rest = (body.index(part) for part in (
+            "typeText(first)", "let landed =", "if landed { typeText(String(text.dropFirst())) }"))
+        self.assertLess(first, check)
+        self.assertLess(check, rest)
+        self.assertLess(rest, body.index('method = "ax-value"'))
+
+
 class RunnerTest(unittest.TestCase):
     def test_classify(self):
         done = {"status": "completed"}
