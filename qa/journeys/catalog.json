@@ -39292,8 +39292,7 @@
         "path": "qa/cockpit/qa14521/journey.mjs",
         "line": null
       },
-      "status": "known-failing",
-      "issue": 1817,
+      "status": "automated",
       "tier": "full",
       "severity": "major",
       "criteria": [
@@ -39301,7 +39300,6 @@
         "The chat answer points to the open final-run card and opens no second card",
         "The schedule shows the workflow as waiting for its first confirmation"
       ],
-      "reason": "Product defect on main: the schedule of an unconfirmed workflow is not shown outside its final-run card. The card says \"Then runs on its own\" with the daily time, but the workflow page says \"Trigger: Manual\", \"No schedule\" and \"This workflow doesn’t start on a schedule, only manually or by webhook\", and GET /v1/workflows/{id} answers effective_trigger request/active and schedule null, because both read only the live version and the schedule is in the saved draft. Nothing says that the schedule waits for the first confirmation. The other two criteria hold: no execution exists and the chat points to the one open card.",
       "suite": "launcher-qa14521-final-run"
     },
     {

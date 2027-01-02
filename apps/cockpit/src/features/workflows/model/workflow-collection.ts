@@ -46,8 +46,7 @@ export function workflowState(item: WorkflowListItem): WorkflowState {
   if (item.operating_status === "disabled" || item.operating_status === "unapproved") return "off";
   const trigger = item.effective_trigger;
   if (trigger.kind === "request") return "off";
-  if (trigger.state === "paused" || trigger.state === "declared_unbound") return "off";
-  return "on";
+  return trigger.state === "active" || trigger.state === "held" ? "on" : "off";
 }
 
 export function needsReason(item: WorkflowListItem): TranslationKey | null {
@@ -55,14 +54,16 @@ export function needsReason(item: WorkflowListItem): TranslationKey | null {
 }
 
 export function triggerLabel(
-  item: Pick<WorkflowRecord, "schedule" | "effective_trigger">,
+  item: Pick<WorkflowRecord, "schedule" | "pending_schedule" | "effective_trigger">,
   t: Translate,
   localeTag: string,
 ): string {
   if (item.schedule) return cronWords(item.schedule.cron, t, localeTag);
   switch (item.effective_trigger.kind) {
     case "schedule":
-      return t("wfc.trigger.request");
+      return item.pending_schedule
+        ? cronWords(item.pending_schedule.cron, t, localeTag)
+        : t("wfc.trigger.request");
     case "webhook":
       return t("wfc.trigger.webhook");
     case "request":

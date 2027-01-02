@@ -519,6 +519,7 @@ function ChannelSheet({
   workflowName,
   canWrite,
   canChat,
+  waitingSchedule,
   approvedEnvironment,
   onClose,
 }: {
@@ -528,6 +529,7 @@ function ChannelSheet({
   workflowName: string;
   canWrite: boolean;
   canChat: boolean;
+  waitingSchedule: string | null;
   approvedEnvironment: Environment | null;
   onClose(): void;
 }) {
@@ -555,6 +557,7 @@ function ChannelSheet({
             workflowId={workflowId}
             workflowName={workflowName}
             nextFireAt={schedules[0]?.next_fire_at ?? null}
+            waiting={waitingSchedule}
             canWrite={canWrite}
             canChat={canChat}
           />
@@ -614,11 +617,13 @@ export function WorkflowInvocation({
   approvedEnvironment,
   canWrite,
   canChat,
+  waitingSchedule,
 }: {
   workflowId: string;
   workflowName: string;
   canWrite: boolean;
   canChat: boolean;
+  waitingSchedule: string | null;
   approvedEnvironment: Environment | null;
 }) {
   const { t, locale } = useI18n();
@@ -739,6 +744,7 @@ export function WorkflowInvocation({
           workflowName={workflowName}
           canWrite={canWrite}
           canChat={canChat}
+          waitingSchedule={waitingSchedule}
           approvedEnvironment={approvedEnvironment}
           onClose={() => setOpen(null)}
         />

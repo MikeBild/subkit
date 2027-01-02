@@ -1,6 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { listedDescription } from "../../api/catalog-metadata.ts";
-import { type EffectiveTrigger, workflowTriggerView } from "../../scheduler/trigger-bindings.ts";
+import {
+  type EffectiveTrigger,
+  type TriggerBinding,
+  workflowTriggerView,
+} from "../../scheduler/trigger-bindings.ts";
 import {
   loadWorkflowDetail,
   loadWorkflowList,
@@ -49,6 +53,7 @@ interface WorkflowSummary {
   category: string;
   connectors?: string[];
   effective_trigger?: EffectiveTrigger;
+  pending_schedule?: TriggerBinding["pending_schedule"];
   steps: Array<{ id: string; kind: string; connector_id: string | null }>;
 }
 
@@ -80,7 +85,11 @@ export function summarize(wf: {
 
 function withTrigger(summary: WorkflowSummary, entry: WorkflowDetailEntry): WorkflowSummary {
   const view = workflowTriggerView(entry.workflow.definition.trigger, entry.binding);
-  return { ...summary, effective_trigger: view.effective_trigger };
+  return {
+    ...summary,
+    effective_trigger: view.effective_trigger,
+    ...(view.pending_schedule ? { pending_schedule: view.pending_schedule } : {}),
+  };
 }
 
 function rankFields(s: WorkflowSummary) {
@@ -105,6 +114,7 @@ export const findWorkflowTool: ConversationTool = {
   important_notes: [
     "Returns at most `limit` matches (default 15). Increase `limit` if the LLM needs more context.",
     "When `id` is supplied, only that workflow is returned; query is ignored.",
+    "`pending_schedule` on a match is a schedule that starts only after a person confirms the workflow; never report it as running.",
     'Use "*" or omit both fields to list all (capped by `limit`).',
   ],
   inputSchema,

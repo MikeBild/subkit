@@ -27,6 +27,10 @@ import { LeadText, Section, StatusStrip } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { useChatEntry } from "@/features/chat";
 import { RunOutputView } from "@/features/runs";
+import {
+  PendingScheduleNotice,
+  usePendingScheduleText,
+} from "@/features/workflows/ui/pending-schedule-notice";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useWorkflowRunStats } from "../api/workflow-collection";
@@ -490,6 +494,7 @@ export function WorkflowDetailRoute({
 }) {
   const { t } = useI18n();
   const id = workflow.id;
+  const waitingSchedule = usePendingScheduleText(record);
   const summary = workflowSummary(record);
   const automation = useWorkflowAutomation(id, summary, permissions);
   const build = useBuildVersion(id, {
@@ -519,15 +524,22 @@ export function WorkflowDetailRoute({
       canReadStats={permissions.includes("stats:read")}
       onRequestApproval={canWrite ? automation.openGrant : undefined}
       status={
-        <WorkflowStatusBlock
-          record={record}
-          title={workflow.name}
-          permissions={permissions}
-          automation={automation}
-          lastRun={steps.lastRun}
-          views={steps.views}
-          noSteps={!build.pending && build.steps.length === 0}
-        />
+        <>
+          <PendingScheduleNotice
+            workflowId={id}
+            record={record}
+            canChat={permissions.includes("conversation:write")}
+          />
+          <WorkflowStatusBlock
+            record={record}
+            title={workflow.name}
+            permissions={permissions}
+            automation={automation}
+            lastRun={steps.lastRun}
+            views={steps.views}
+            noSteps={!build.pending && build.steps.length === 0}
+          />
+        </>
       }
     >
       <WorkflowVersions
@@ -554,6 +566,7 @@ export function WorkflowDetailRoute({
               workflowName={workflow.name}
               canWrite={canWrite}
               canChat={permissions.includes("conversation:write")}
+              waitingSchedule={waitingSchedule}
               approvedEnvironment={state?.state === "approved" ? state.environment : null}
             />
           </Section>

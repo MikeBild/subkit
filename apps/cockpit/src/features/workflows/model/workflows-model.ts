@@ -14,7 +14,9 @@ export function triggerLabelKey(trigger: EffectiveTrigger): TranslationKey {
       case "held":
         return "workflows.trigger.scheduleHeld";
       case "activation_required":
-        return "workflows.trigger.scheduleInactive";
+        return trigger.source === "definition"
+          ? "workflows.trigger.scheduleWaiting"
+          : "workflows.trigger.scheduleInactive";
       case "declared_unbound":
         return "workflows.trigger.scheduleUnbound";
       default:

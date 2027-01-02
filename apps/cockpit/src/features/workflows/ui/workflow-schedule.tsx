@@ -260,10 +260,12 @@ export function WorkflowScheduleSection({
   nextFireAt,
   canWrite,
   canChat,
+  waiting,
 }: {
   workflowId: string;
   workflowName: string;
   nextFireAt: string | null;
+  waiting: string | null;
   canWrite: boolean;
   canChat: boolean;
 }) {
@@ -346,7 +348,7 @@ export function WorkflowScheduleSection({
       <>
         <DataState
           state="empty"
-          line={t("schedule.none")}
+          line={waiting ?? t("schedule.none")}
           testId="schedule-none"
           action={
             <span className="flex flex-wrap gap-2">
