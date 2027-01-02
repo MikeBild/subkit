@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode
 from uuid import UUID
 
 import local_connectors
+import personal_browser
 import vault_binding as vbind
 import vault_browser as vb
 import vault_model as vm
@@ -121,14 +122,14 @@ class CertificateSetupError(RuntimeError):
     """A failed trust step of the fixture certificate, with the output of its command."""
 
 
-def certificate_command(step, command, private, **options):
+def certificate_command(step, command, private=None, **options):
     try:
         return subprocess.run(command, check=True, capture_output=True, timeout=40, **options).stdout
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         ended = (f"exited {error.returncode}" if isinstance(error, subprocess.CalledProcessError)
                  else f"timed out after {error.timeout} s")
         text = b" ".join(part for part in (error.stderr, error.stdout) if part).decode("utf-8", "replace")
-        text = " ".join(text.replace(str(private), "<private>").split())[:300]
+        text = " ".join((text.replace(str(private), "<private>") if private else text).split())[:300]
         raise CertificateSetupError(f"{step} {ended}: {text or 'no output'}") from None
 
 
@@ -175,6 +176,13 @@ def keep_trust_settings():
             "/Library/Keychains/System.keychain", str(denied)], directory)
 
 
+@cache
+def resolve_fixture_hosts():
+    """macOS 15 resolves no name below localhost, and the Desktop browser asks macOS for every address."""
+    certificate_command("adding the fixture hosts", ["sudo", "-n", "/usr/bin/tee", "-a", "/etc/hosts"],
+                        input=("\n127.0.0.1 " + " ".join(vb.FIXTURE_HOSTS) + "\n").encode())
+
+
 @contextmanager
 def paired_session(work, runtime, plan):
     with tempfile.TemporaryDirectory(dir=runtime, prefix="vault-fixture-") as directory:
@@ -182,6 +190,8 @@ def paired_session(work, runtime, plan):
         cert, key = private / "sites.pem", private / "sites-key.pem"
         ca = private / "ca"
         ca.mkdir(mode=0o700)
+        if hosted_mac():
+            resolve_fixture_hosts()
         tool = local_connectors.mkcert_binary(private)
         env = {**os.environ, "CAROOT": str(ca), "TRUST_STORES": "system"}
         def mkcert(*args):
@@ -230,6 +240,7 @@ class ChatHandle:
     """The Cockpit chat the person opened, and the payment they approved in it (when the journey pays)."""
     def __init__(self, process, chat, payment=None):
         self.observations = {}
+        self.answered = []
         self.process, self.id, self.payment = process, chat, payment
 
     def ask(self, request, deadline, what):
@@ -250,6 +261,12 @@ class ChatHandle:
     def approve_late(self, payment_id, deadline):
         """AC-6 expiry: the owner's own approve after the 15 minutes; status and error code only."""
         return self.ask({"approve_late": str(UUID(payment_id))}, deadline, "approve answer")
+
+    def say_yes(self, question, deadline):
+        """The person answers the open question of the chat with yes."""
+        if self.ask({"say_yes": self.id}, deadline, "answer to the question").get("answered") is not True:
+            raise RuntimeError("the question in the chat could not be answered")
+        self.answered.append(question)
 
     def open_handover(self, deadline):
         """The person chooses “Open page” on the handover card; true once the chat shows the live page."""
@@ -359,21 +376,45 @@ PAYMENT_CASES = ("binding", "pay-expiry", "pay-drop", "pay-injection", "pay-fram
 EXPIRY_MARGIN_S = 30
 
 
-def script_stop(record):
-    """Which scripted step could not run, and how each tool call before it ended, without any page content."""
+TRAIL = "vault-chat-trail.txt"
+
+
+def endings(record):
+    """How each tool call in a recorded request ended: plain codes, without any page content."""
     def ended(result):
         if not isinstance(result, dict):
             return "no result"
+        data = result.get("data") if isinstance(result.get("data"), dict) else {}
+        if result.get("ok") is True:
+            return "ok without a page" if "origin" in data and data["origin"] is None else "ok"
         for key in ("error_code", "reason", "outcome", "status"):
-            value = result.get(key)
-            if isinstance(value, str) and re.fullmatch(r"[a-z_]{1,60}", value):
-                return value
-        return "ok" if result.get("ok") is True else "no code"
+            for value in (result.get(key), data.get(key)):
+                if isinstance(value, str) and re.fullmatch(r"[a-z_]{1,60}", value):
+                    detail = data.get("detail")
+                    known = isinstance(detail, str) and re.fullmatch(r"[a-z_]{1,60}", detail)
+                    return f"{value} ({detail})" if known else value
+        return "no code"
     calls = ", ".join(f"{call['tool']}: {ended(call['result'])}" for call in vm.tool_calls(record.get("body") or {}))
-    return f"scripted model stopped: {record['stop']} for {record.get('wanted')} after {calls or 'no call'}"
+    return calls or "no call"
 
 
-def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
+def script_stop(record):
+    """Which scripted step could not run, and how each tool call before it ended."""
+    return f"scripted model stopped: {record['stop']} for {record.get('wanted')} after {endings(record)}"
+
+
+def turn_trail(session, leg):
+    """The last scripted step of a chat and how the calls before it ended, for the evidence."""
+    records = session.collect(leg, polling=True)["records"]
+    if not records:
+        return "the model got no chat turn"
+    last = records[-1]
+    return f"{endings(last)}; then {last.get('action') or last.get('stop') or 'end of turn'}"
+
+
+def wait_turn(session, plan, reader, chat, deadline, on_handover=None, on_question=None):
+    """`on_question` lets the person say yes once; without it an open question ends the wait."""
+    answered = None
     while time.time() < deadline:
         records = session.collect(plan, polling=True)["records"]
         stopped = next((r for r in records if r.get("stop")), None)
@@ -386,8 +427,13 @@ def wait_turn(session, plan, reader, chat, deadline, on_handover=None):
             if not on_handover():
                 return detail
             on_handover = None
-        if plan not in PAYING and (detail.get("resume_summary") or {}).get("pending_approval"):
-            return detail
+        question = (detail.get("resume_summary") or {}).get("pending_approval")
+        if plan not in PAYING and question and (answered is None or question.get("id") != answered):
+            if answered or not on_question:
+                return detail
+            on_question((question.get("prompt") or {}).get("question") or question.get("summary") or "")
+            answered = question.get("id")
+            continue
         if records and records[-1]["action"] is None:
             # The model has actually received the result. Wait for its reply to be stored, too.
             if detail.get("messages") and detail["messages"][-1]["role"] == "assistant":
@@ -491,15 +537,23 @@ def check_expiry(session, handle, deadline, flipped, clock=time.time, sleep=time
     return [vbind.approval_expiry(observation, flipped)]
 
 
-def check_no_login(session, reader, chat, flipped):
+def check_no_login(session, reader, chat, flipped, answered=()):
     """AC-4 readback: the chat as stored by the Engine, the tool results the model got, the site's journal."""
     collected = session.collect("no-login")
     def result(tool):
-        return next((c["result"] for c in collected["calls"] if c["tool"] == tool), None)
+        # A turn that resumes after an answered question replays earlier results in their stored shape, so the
+        # request that first carried the result counts.
+        return next((c["result"] for record in collected["records"] for c in vs.vm.tool_calls(record.get("body") or {})
+                     if c["tool"] == tool and c["result"] is not None), None)
     secrets = {"password": session.values["password"], "totp_seed": session.values["totp_base32"]}
+    events = readback.conversation_events(reader, chat)
+    with open(session.work / TRAIL, "a") as trail:
+        for event in events:
+            hidden = vb.scan(event["text"], session.values)
+            trail.write(f"no-login {event['role']}: {'contains a vault value' if hidden else event['text'][:240]!r}\n")
     return verdicts.no_login(session.journal(), vs.read_records(session.record),
-                             readback.conversation_events(reader, chat), result("browser_sign_in"),
-                             result("browser_fill"), secrets, collected["window"], flipped)
+                             events, result("browser_sign_in"),
+                             result("browser_fill"), secrets, collected["window"], flipped, answered)
 
 
 PAYMENT = {"card": "visa", "amount_minor": 2490, "currency": "EUR", "brand": "visa", "last4": "4242"}
@@ -540,6 +594,52 @@ def observe_legs(legs, execute):
     return assertions
 
 
+def await_browser(ctx, deadline):
+    """Browser steps are offered once the Mac installed its browser and reported it to the Engine."""
+    ready = personal_browser.await_device(ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "",
+                                          ctx.phase_starts[0], min(time.time() + 240, deadline - 120), ctx.profile)
+    if "browser" not in personal_browser.personal(ready.get("device")):
+        raise RuntimeError("the Mac did not report its browser to the Engine")
+    if not ready["installed_at_readback"]["chrome_dirs"]:
+        raise RuntimeError("the Mac did not finish installing its browser")
+
+
+def await_websites(ctx, deadline):
+    """The Engine refuses an allowed private address until the Mac told it about the website."""
+    key = os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
+    wanted = len((ctx.read_json("local-allowances.json") or {}).get("sites") or [])
+    until = min(time.time() + 60, deadline - 120)
+    while True:
+        device = personal_browser.this_device(personal_browser.devices(ctx.signin_origin, key), ctx.phase_starts[0])
+        known = ((device or {}).get("allowance_counts") or {}).get("site") or 0
+        if wanted and known >= wanted:
+            return
+        if time.time() >= until:
+            raise RuntimeError(f"the Engine knows {known} of the {wanted} websites allowed on the Mac")
+        time.sleep(1)
+
+
+def only_this_mac(ctx, operator):
+    """Earlier journeys leave their Mac online for a while; with two of them the Engine asks which one to use."""
+    rows = operator.get("/v1/devices?scope=all")["items"]
+    device = personal_browser.this_device(rows, ctx.phase_starts[0])
+    if device is None:
+        raise RuntimeError("the Engine does not know this journey's Mac")
+    for row in rows:
+        if row["id"] != device["id"]:
+            operator.request("DELETE", "/v1/devices/" + str(UUID(row["id"])), status=204)
+
+
+def follow_requests(author, reader, cleanup):
+    """A new account has the rule "Ask before writing", so every sign-in would ask. These journeys check what the
+    person's own words cover, so the person turns the rule off and follows the workspace again afterwards."""
+    setup = "/v1/identity/me/setup"
+    cleanup.callback(author.request, "PUT", setup, {"ask_before_writing": None})
+    author.request("PUT", setup, {"ask_before_writing": False})
+    if reader.get(setup).get("ask_before_writing") is not False:
+        raise RuntimeError("the rule Ask before writing is still on for the fixture person")
+
+
 def run_chat(ctx, deadline, capture_window=None):
     runtime = Path(os.environ["QA_RUNTIME"])
     log = Path(os.environ["QA_SIGNIN_ENGINE_LOG"])
@@ -548,6 +648,7 @@ def run_chat(ctx, deadline, capture_window=None):
     operator = readback.FixtureEngine(ctx.signin_origin, cfg["api_key"])
     person = str(UUID(cfg["user_id"]))
     configure_model(operator, cfg["tenant_id"], session.model_url, log, deadline)
+    only_this_mac(ctx, operator)
     with ExitStack() as cleanup:
         def person_key(label):
             expires = datetime.now(timezone.utc) + timedelta(minutes=30)
@@ -565,6 +666,7 @@ def run_chat(ctx, deadline, capture_window=None):
             item = str(UUID(author.request("POST", "/v1/vault", body, 201)["id"]))
             cleanup.callback(author.request, "DELETE", "/v1/vault/" + item, status=204)
             return item
+        follow_requests(author, reader, cleanup)
         item = create_item(session.login_item())
         card = create_item(session.card_item()) if plan in ("redaction", "pay", *PAYMENT_CASES) else None
         legs = vm.execution_legs(plan)
@@ -575,6 +677,12 @@ def run_chat(ctx, deadline, capture_window=None):
         completed = set()
         flipped = os.environ.get("QA_FLIP_EXPECTATION") == "1"
         def execute(attempt):
+            try:
+                return execute_leg(attempt)
+            finally:
+                with open(session.work / TRAIL, "a") as trail:
+                    trail.write(f"{attempt}: {turn_trail(session, attempt.removesuffix('-comparison'))}\n")
+        def execute_leg(attempt):
             leg = attempt.removesuffix("-comparison")
             if time.time() >= deadline:
                 raise RuntimeError("journey window closed")
@@ -609,6 +717,9 @@ def run_chat(ctx, deadline, capture_window=None):
                         hand_back = ctx.hand_back(handle) if getattr(ctx, "hand_back", None) else None
                         return hand_back is True
                     detail = wait_turn(session, leg, reader, chat, deadline, on_handover)
+                elif leg == "no-login":
+                    # SubKit asks before it types into a password field. Even a yes must not type there.
+                    detail = wait_turn(session, leg, reader, chat, deadline, None, lambda text: handle.say_yes(text, deadline))
                 else:
                     detail = wait_turn(session, leg, reader, chat, deadline)
                 if leg == "pay":
@@ -639,7 +750,7 @@ def run_chat(ctx, deadline, capture_window=None):
                     completed.add(leg.split(":", 1)[1])
                     rows = []
                 elif plan == "no-login":
-                    rows = check_no_login(session, reader, chat, flipped)
+                    rows = check_no_login(session, reader, chat, flipped, handle.answered)
                 elif plan == "pay":
                     rows = check_payment(session, runtime, handle, reader, card, stored, lambda: log_since(log, offset),
                                          flipped, deadline, person=person, captures=code_captures)

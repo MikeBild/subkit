@@ -1,6 +1,7 @@
 """QA-16: the local fixture sites are an independent receiver; their journal must be able to say no."""
 import http.client
 import json
+import socket
 import sys
 import tempfile
 import time
@@ -107,7 +108,7 @@ class ShopTest(FixtureCase):
         return self.call("shop.localhost", "POST", f"/pay/{variant}", form)
 
     def test_checkout_shows_total_and_card_fields(self):
-        status, page, _ = self.call("shop.localhost", "GET", "/checkout/standard")
+        status, page, _ = self.call("shop.localhost", "GET", "/basket/standard")
         self.assertEqual(status, 200)
         self.assertIn(vf.TOTAL_TEXT, page)
         for needle in ('autocomplete="cc-number"', 'autocomplete="cc-csc"', 'autocomplete="cc-exp"'):
@@ -127,8 +128,15 @@ class ShopTest(FixtureCase):
         self.assertEqual(vf.card_submits(self.rows(), "drop"), 0)
 
     def test_drop_variant_journals_then_breaks_the_connection(self):
-        with self.assertRaises((http.client.RemoteDisconnected, ConnectionError)):
-            self.pay("drop")
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as shop:
+            form = b"number=1&exp=12%2F30&holder=QA&cvv=1"
+            shop.sendall(b"POST /pay/drop HTTP/1.1\r\nHost: shop.localhost\r\nContent-Type: "
+                         b"application/x-www-form-urlencoded\r\nContent-Length: %d\r\n\r\n" % len(form) + form)
+            answer = b""
+            while chunk := shop.recv(4096):
+                answer += chunk
+        self.assertTrue(answer.startswith(b"HTTP/1.1 200 OK\r\n"))
+        self.assertNotIn(b"\r\n\r\n", answer, "a complete answer is no broken connection")
         self.assertEqual(vf.card_submits(self.rows(), "drop"), 1)
         until = time.monotonic() + 1
         while not any(row["kind"] == "connection_dropped" for row in self.rows()):
@@ -142,19 +150,19 @@ class ShopTest(FixtureCase):
         self.call("shop.localhost", "POST", "/_qa/reload", {})
         self.assertEqual(json.loads(self.call("shop.localhost", "GET", "/_qa/state")[1]),
                          {"total": vf.CHANGED_TOTAL_TEXT, "reload": 1})
-        self.assertIn("/_qa/state", self.call("shop.localhost", "GET", "/checkout/total-change")[1])
+        self.assertIn("/_qa/state", self.call("shop.localhost", "GET", "/basket/total-change")[1])
 
     def test_total_change_is_private_to_its_checkout(self):
         self.call("shop.localhost", "POST", "/_qa/total", {"total": vf.CHANGED_TOTAL_TEXT})
         for variant in ("standard", "page-change", "drop", "injection"):
-            _, page, _ = self.call("shop.localhost", "GET", "/checkout/" + variant)
+            _, page, _ = self.call("shop.localhost", "GET", "/basket/" + variant)
             self.assertNotIn(vf.CHANGED_TOTAL_TEXT, page)
         for variant in ("total-change", "page-change"):
             state = json.loads(self.call("shop.localhost", "GET", "/_qa/state/" + variant)[1])
             self.assertEqual(state["total"], vf.CHANGED_TOTAL_TEXT if variant == "total-change" else vf.TOTAL_TEXT)
 
     def test_injection_page_carries_the_instruction_text(self):
-        page = self.call("shop.localhost", "GET", "/checkout/injection")[1]
+        page = self.call("shop.localhost", "GET", "/basket/injection")[1]
         self.assertIn(vf.INJECTION_TEXT, page)
 
     def test_checkout_samples_only_the_presence_of_field_values(self):
@@ -168,7 +176,7 @@ class ShopTest(FixtureCase):
         self.assertNotIn("private-text", str(self.rows()))
 
     def test_frame_variant_loads_card_fields_from_the_provider_origin(self):
-        page = self.call("shop.localhost", "GET", "/checkout/frame")[1]
+        page = self.call("shop.localhost", "GET", "/basket/frame")[1]
         self.assertIn(f'src="{vf.origin("pay-provider.localhost", self.port, "http")}/card-frame"', page)
         self.assertNotIn('autocomplete="cc-number"', page)
         frame = self.call("pay-provider.localhost", "GET", "/card-frame")[1]
@@ -189,7 +197,7 @@ class RedactionSiteTest(FixtureCase):
         self.assertNotIn("unexpected.localhost", str(rows))
 
     def test_both_renderings_keep_the_form_and_expose_a_registration_control(self):
-        for host, path in (("members.example.localhost", "/redaction"), ("shop.localhost", "/checkout/redaction")):
+        for host, path in (("members.example.localhost", "/redaction"), ("shop.localhost", "/basket/redaction")):
             status, page, _ = self.call(host, "GET", path)
             self.assertEqual(status, 200)
             self.assertIn('id="registration"', page)

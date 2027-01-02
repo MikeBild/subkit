@@ -1060,6 +1060,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
 
                             ctx.payment_notice = payment_notice
                             ctx.hand_back = hand_back
+                            vault_native.await_browser(ctx, deadline)
+                            allowed = steps_on(driver, process.pid, deadline, driver_env(journey), work / "websites",
+                                               catalog.allow_vault_websites(journey.vault_plan, ctx.vault.origins))
+                            if allowed.get("status") != "completed":
+                                raise RuntimeError("the fixture websites could not be allowed in SubKit Desktop")
+                            vault_native.await_websites(ctx, deadline)
                             ctx.vault_rows = vault_native.run_chat(ctx, deadline, capture_live)
                         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
                             harness_error = f"vault chat: {error}" if type(error) is RuntimeError else (
@@ -1262,7 +1268,7 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
-        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl"):
+        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl", vault_native.TRAIL):
             if (source / name).exists():
                 shutil.copyfile(source / name, target / name)
         for name in ("redaction-login", "redaction-card", "redaction-card-comparison"):

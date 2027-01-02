@@ -161,7 +161,7 @@ def load_results(evidence: Path) -> list[dict]:
 # accessibility snapshot and window of the failing stage, browser choice) show why a browser
 # sign-in stopped (issue #13).
 JOURNEY_FILES = ("result.json", "redaction-login-review.png", "redaction-card-review.png", "redaction-card-comparison-review.png",
-                 "vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl", "stdio-engine.jsonl", "stdio-starts.jsonl", "receiver-journal.jsonl", "console.log",
+                 "vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl", "vault-chat-trail.txt", "stdio-engine.jsonl", "stdio-starts.jsonl", "receiver-journal.jsonl", "console.log",
                  "fixture-engine-requests.jsonl", "local-engine-requests.jsonl", "accessibility-dump.json",
                  "browser-signin.json", "signin-browser.json", "browser-preflight.json",
                  "normal-signin-stage-trace.json", "normal-signin-failure-ax.json", "normal-signin-failure-window.png")

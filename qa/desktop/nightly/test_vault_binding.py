@@ -358,7 +358,7 @@ class PlansTest(unittest.TestCase):
     def test_plans_open_their_variant_and_repeat_pay_where_the_case_needs_a_second_call(self):
         plans = vm.payment_plans(SHOP)
         for name, variant in vbind.PAYMENT_PLANS.items():
-            self.assertEqual(plans[name].steps[0], ("browser_open", {"url": f"{SHOP}/checkout/{variant}"}))
+            self.assertEqual(plans[name].steps[0], ("browser_open", {"url": f"{SHOP}/basket/{variant}"}))
             tools = [s[0] for s in plans[name].steps]
             once = ["browser_open", "browser_snapshot", "browser_pay"]
             expected = once * (2 if name in ("pay-reuse", "pay-drop") else 1)

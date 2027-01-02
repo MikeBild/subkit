@@ -312,3 +312,14 @@ test("bug #1788: the report job tracks suites without a verdict and keeps the st
   expect(steps[keep]?.if).toContain("!cancelled()");
   expect(steps[keep]?.with).toMatchObject({ name: "suite-verdicts", overwrite: true });
 });
+
+test("bug #1835: a run from another branch files no issue for a failed journey", () => {
+  const runs = Object.values(jobs)
+    .flatMap((job) => job?.steps ?? [])
+    .filter((step) => step.run?.includes("cli.ts run "));
+  expect(runs).toHaveLength(2);
+  for (const step of runs)
+    expect(step.env?.QA_PUBLISH).toContain(
+      "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && '1' || '0'",
+    );
+});
