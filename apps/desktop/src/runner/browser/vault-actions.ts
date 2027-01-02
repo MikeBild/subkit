@@ -251,6 +251,8 @@ export async function runVaultAction(
       if (!pressed.ok) return result("uncertain", { reason: "submit_unconfirmed" });
     }
     await page.attempt("agent_browser_wait_for_load", { state: "load" });
+    if ((await page.origin()) === null)
+      return result("uncertain", { reason: "submit_unconfirmed" });
     const snapshot = await page.attempt("agent_browser_snapshot", { interactive: true });
     return result("submitted", snapshot.ok ? { snapshot: redactFilled(snapshot.data, known) } : {});
   } catch (error) {

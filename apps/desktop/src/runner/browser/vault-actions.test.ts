@@ -311,6 +311,49 @@ function payPage(): FakePage {
 
 const CARD = { number: PAN, exp_month: "7", exp_year: "2029", holder: "Mike Bild", cvv: "737" };
 
+describe("bug #1835: a submit that ends on the browser's error page", () => {
+  const dropped = (page: FakePage) => async () => {
+    page.url = "chrome-error://chromewebdata/";
+    page.title = "";
+    return ok({});
+  };
+
+  test("a payment whose connection broke is uncertain, never submitted", async () => {
+    const page = payPage();
+    page.click = dropped(page);
+    const h = harness(page, CARD);
+    await snapshotFirst(h.adapter);
+    const output = outputOf(await h.adapter.execute(command("browser.pay", payArgs(page)), live()));
+    expect(output).toMatchObject({
+      filled: true,
+      submitted: true,
+      outcome: "uncertain",
+      reason: "submit_unconfirmed",
+    });
+  });
+
+  test("a sign-in whose connection broke is uncertain as well", async () => {
+    const page = fakePage(SIGN_IN_SNAPSHOT, "");
+    page.click = dropped(page);
+    const h = harness(page, LOGIN);
+    await snapshotFirst(h.adapter);
+    const output = outputOf(await h.adapter.execute(signIn(), live()));
+    expect(output).toMatchObject({ outcome: "uncertain", reason: "submit_unconfirmed" });
+  });
+
+  test("a redirect to another website after the submit stays submitted", async () => {
+    const page = payPage();
+    page.click = async () => {
+      page.url = "https://bank.example.net/confirm";
+      return ok({});
+    };
+    const h = harness(page, CARD);
+    await snapshotFirst(h.adapter);
+    const output = outputOf(await h.adapter.execute(command("browser.pay", payArgs(page)), live()));
+    expect(output).toMatchObject({ outcome: "submitted" });
+  });
+});
+
 describe("bug #1835: the page after a vault step", () => {
   const SIGNED_IN = { username: "mike@example.com", password: LOGIN.password, totp_seed: SEED };
 
