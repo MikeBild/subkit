@@ -369,6 +369,9 @@ PAYMENT_CASES = ("binding", "pay-expiry", "pay-drop", "pay-injection", "pay-fram
 EXPIRY_MARGIN_S = 30
 
 
+TRAIL = "vault-chat-trail.txt"
+
+
 def endings(record):
     """How each tool call in a recorded request ended: plain codes, without any page content."""
     def ended(result):
@@ -394,7 +397,7 @@ def script_stop(record):
 
 
 def turn_trail(session, leg):
-    """The last scripted step of a chat and how the calls before it ended, for the run log."""
+    """The last scripted step of a chat and how the calls before it ended, for the evidence."""
     records = session.collect(leg, polling=True)["records"]
     if not records:
         return "the model got no chat turn"
@@ -594,6 +597,17 @@ def await_websites(ctx, deadline):
         time.sleep(1)
 
 
+def only_this_mac(ctx, operator):
+    """Earlier journeys leave their Mac online for a while; with two of them the Engine asks which one to use."""
+    rows = operator.get("/v1/devices?scope=all")["items"]
+    device = personal_browser.this_device(rows, ctx.phase_starts[0])
+    if device is None:
+        raise RuntimeError("the Engine does not know this journey's Mac")
+    for row in rows:
+        if row["id"] != device["id"]:
+            operator.request("DELETE", "/v1/devices/" + str(UUID(row["id"])), status=204)
+
+
 def run_chat(ctx, deadline, capture_window=None):
     runtime = Path(os.environ["QA_RUNTIME"])
     log = Path(os.environ["QA_SIGNIN_ENGINE_LOG"])
@@ -602,6 +616,7 @@ def run_chat(ctx, deadline, capture_window=None):
     operator = readback.FixtureEngine(ctx.signin_origin, cfg["api_key"])
     person = str(UUID(cfg["user_id"]))
     configure_model(operator, cfg["tenant_id"], session.model_url, log, deadline)
+    only_this_mac(ctx, operator)
     with ExitStack() as cleanup:
         def person_key(label):
             expires = datetime.now(timezone.utc) + timedelta(minutes=30)
@@ -632,7 +647,8 @@ def run_chat(ctx, deadline, capture_window=None):
             try:
                 return execute_leg(attempt)
             finally:
-                print(f"{attempt}: {turn_trail(session, attempt.removesuffix('-comparison'))}", flush=True)
+                with open(session.work / TRAIL, "a") as trail:
+                    trail.write(f"{attempt}: {turn_trail(session, attempt.removesuffix('-comparison'))}\n")
         def execute_leg(attempt):
             leg = attempt.removesuffix("-comparison")
             if time.time() >= deadline:

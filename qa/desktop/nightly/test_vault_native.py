@@ -9,9 +9,10 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import journeys
+import personal_browser
 import run
 import vault_browser as vb
 import vault_native
@@ -326,6 +327,21 @@ class AwaitBrowserTest(unittest.TestCase):
             self.wait(["files"], ["browser/chrome-1"])
         with self.assertRaisesRegex(RuntimeError, "did not finish installing its browser"):
             self.wait(["browser"], [])
+
+
+class OnlyThisMacTest(unittest.TestCase):
+    def test_the_macs_of_earlier_journeys_are_revoked_and_this_one_stays(self):
+        old, new = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
+        rows = [{"id": old, "enrolled_at": "2027-01-02T00:00:00Z"}, {"id": new, "enrolled_at": "2027-01-02T00:10:00Z"}]
+        since = personal_browser._instant("2027-01-02T00:09:00Z")
+        operator = Mock()
+        operator.get.return_value = {"items": rows}
+        vault_native.only_this_mac(SimpleNamespace(phase_starts=[since]), operator)
+        operator.request.assert_called_once_with("DELETE", "/v1/devices/" + old, status=204)
+        operator.get.return_value = {"items": rows[:1]}
+        with self.assertRaisesRegex(RuntimeError, "does not know this journey's Mac"):
+            vault_native.only_this_mac(SimpleNamespace(phase_starts=[since]), operator)
+        operator.request.assert_called_once()
 
 
 class ScriptStopTest(unittest.TestCase):

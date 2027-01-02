@@ -1268,7 +1268,7 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
-        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl"):
+        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl", vault_native.TRAIL):
             if (source / name).exists():
                 shutil.copyfile(source / name, target / name)
         for name in ("redaction-login", "redaction-card", "redaction-card-comparison"):

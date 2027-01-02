@@ -63,6 +63,8 @@ class VaultRunnerTest(unittest.TestCase):
                 elif key == "setup" and self.command == "DELETE" and path.startswith("/v1/identity/api-keys/"):
                     del test.keys[path.split("/")[-1]]
                     status = 204
+                elif key == "setup" and route == ("GET", "/v1/devices"):
+                    result = {"items": [{"id": str(uuid4()), "enrolled_at": "2027-01-02T00:00:00Z"}]}
                 elif key in test.keys and route == ("GET", "/v1/identity/whoami"):
                     result = {"id": test.person}
                 elif test.keys.get(key) == "Desktop QA author" and route == ("POST", "/v1/vault"):
@@ -99,7 +101,7 @@ class VaultRunnerTest(unittest.TestCase):
         thread.start()
         cleanup.callback(thread.join)
         cleanup.callback(server.shutdown)
-        self.ctx = SimpleNamespace(work=self.session.work, vault=self.session,
+        self.ctx = SimpleNamespace(work=self.session.work, vault=self.session, phase_starts=[0],
             signin_origin=f"http://127.0.0.1:{server.server_port}", journey=SimpleNamespace(vault_plan="ask-first"))
 
     def event(self, row):
