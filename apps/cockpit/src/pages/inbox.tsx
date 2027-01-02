@@ -94,6 +94,25 @@ export function InboxPage({ permissions }: { permissions: readonly string[] }) {
   );
 }
 
+function AddInboxNote({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+}) {
+  const categories = useIntakeCategories();
+  return (
+    <IntakeNoteDialog
+      categories={categories.values}
+      initialCategory={categories.fallback}
+      open={open}
+      onOpenChange={onOpenChange}
+      onCreated={() => onOpenChange(false)}
+    />
+  );
+}
+
 function Inbox({
   permissions,
   onReview,
@@ -112,7 +131,6 @@ function Inbox({
     queryFn: () => listIntakeClips(),
   });
   const canWrite = canClips && permissions.includes("intake:write");
-  const categories = useIntakeCategories();
   const [adding, setAdding] = useState(false);
   const [archive, setArchive] = useState(false);
   const [answering, setAnswering] = useState<{ conversationId: string; title: string } | null>(
@@ -349,15 +367,7 @@ function Inbox({
           />
         )}
       </CollectionPage>
-      {canWrite ? (
-        <IntakeNoteDialog
-          categories={categories.values}
-          initialCategory={categories.fallback}
-          open={adding}
-          onOpenChange={setAdding}
-          onCreated={() => setAdding(false)}
-        />
-      ) : null}
+      {canWrite ? <AddInboxNote open={adding} onOpenChange={setAdding} /> : null}
       <RecordSheet
         open={answering !== null}
         onOpenChange={(open) => !open && setAnswering(null)}
