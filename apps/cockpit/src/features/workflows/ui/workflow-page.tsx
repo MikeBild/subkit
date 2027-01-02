@@ -88,6 +88,10 @@ import {
   stepWrites,
 } from "@/features/workflows/model/workflow-steps";
 import { workflowVersionAuthor } from "@/features/workflows/model/workflow-versions";
+import {
+  PendingScheduleNotice,
+  usePendingScheduleText,
+} from "@/features/workflows/ui/pending-schedule-notice";
 import { reportFailure } from "@/lib/action-failure";
 import { formatDate, LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -123,7 +127,6 @@ import { useCurrentVersionDag, WorkflowVersions } from "./workflow-versions";
 
 type RecordValue = Record<string, unknown>;
 type EffectiveTrigger = components["schemas"]["EffectiveTrigger"];
-type ScheduleBinding = components["schemas"]["WorkflowScheduleBinding"];
 type Execution = components["schemas"]["Execution"] & { held_effects?: boolean };
 
 const text = recordText;
@@ -187,7 +190,7 @@ function useFlowTrigger(record: RecordValue): FlowTrigger {
       ? record.effective_trigger
       : { kind: "request", source: "default", state: "active" }
   ) as EffectiveTrigger;
-  const schedule = (record.schedule ?? null) as ScheduleBinding;
+  const schedule = (record.schedule ?? record.pending_schedule ?? null) as { cron?: string } | null;
   const kind: TriggerKind = triggerKindOf(effective);
   const label = t(triggerLabelKey(effective));
   const line =
@@ -446,6 +449,7 @@ export function WorkflowPage({
   });
   const recentRuns = recent.data?.items ?? [];
   const flowTrigger = useFlowTrigger(record);
+  const waitingSchedule = usePendingScheduleText(record);
   const result = resultPhrase(record.output_schema);
   const lifecycle = useOptimisticAction({
     queryKey: ["catalog-detail", "workflows", id],
@@ -864,6 +868,7 @@ export function WorkflowPage({
                       workflowName={title}
                       canWrite={canWrite}
                       canChat={canChat}
+                      waitingSchedule={waitingSchedule}
                       approvedEnvironment={state?.state === "approved" ? state.environment : null}
                     />
                   }
@@ -944,7 +949,12 @@ export function WorkflowPage({
       action={<RunWorkflowDialog {...runProps} openOnAnchor={WORKFLOW_RUN_ANCHOR} />}
       technical={<FactList items={technical} testId="workflow-technical-facts" />}
       tabs={tabs}
-      notice={<WorkflowStepGraph rows={rows} />}
+      notice={
+        <>
+          <PendingScheduleNotice workflowId={id} record={record} canChat={canChat} />
+          <WorkflowStepGraph rows={rows} />
+        </>
+      }
       status={
         <WorkflowStatusBlock
           record={record}

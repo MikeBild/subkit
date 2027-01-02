@@ -26027,6 +26027,37 @@
           "last_enqueued_at"
         ]
       },
+      "PendingSchedule": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "workflow_version_id": {
+            "type": "string",
+            "description": "The saved version that carries this schedule and waits for its confirmation."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "activation_required"
+            ]
+          }
+        },
+        "required": [
+          "cron",
+          "timezone",
+          "workflow_version_id",
+          "state"
+        ],
+        "description": "A schedule in the saved draft that differs from the bound one. It never fires before a person confirms that version; null when nothing waits."
+      },
       "EffectiveTrigger": {
         "type": "object",
         "properties": {
@@ -26299,6 +26330,9 @@
           "schedule": {
             "$ref": "#/components/schemas/WorkflowScheduleBinding"
           },
+          "pending_schedule": {
+            "$ref": "#/components/schemas/PendingSchedule"
+          },
           "webhooks_active": {
             "type": "integer",
             "minimum": 0
@@ -26342,6 +26376,7 @@
           "max_llm_tokens_per_run",
           "trigger",
           "schedule",
+          "pending_schedule",
           "webhooks_active",
           "effective_trigger"
         ]

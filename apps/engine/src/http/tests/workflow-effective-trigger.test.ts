@@ -48,6 +48,12 @@ interface WorkflowBody {
     state: string;
     next_fire_at: string | null;
   } | null;
+  pending_schedule: {
+    cron: string;
+    timezone: string;
+    state: string;
+    workflow_version_id: string;
+  } | null;
   webhooks_active: number;
   effective_trigger: { kind: string; source: string; state: string };
 }
@@ -267,4 +273,77 @@ test("one HTTP list keeps mixed schedule bindings attached to their own workflow
     if (state === "active") expect(row?.schedule?.next_fire_at).toBeTruthy();
     else expect(row?.schedule?.next_fire_at).toBeNull();
   }
+});
+
+async function saveDraft(name: string, trigger: unknown, workflow?: { id: string; base: string }) {
+  const definition = {
+    name,
+    steps: [{ kind: "transform", id: "out", expression: "return { ok: true };" }],
+    ...(trigger ? { trigger } : {}),
+  };
+  const res = await fetch(
+    `${ctx.baseUrl}/v1/workflows/${workflow ? `${workflow.id}/draft` : "drafts"}`,
+    {
+      method: workflow ? "PUT" : "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        definition,
+        ...(workflow
+          ? { expected_draft_version_id: null, expected_current_version_id: workflow.base }
+          : {}),
+      }),
+    },
+  );
+  const text = await res.text();
+  if (!res.ok) throw new Error(`draft save failed: ${res.status} ${text}`);
+  return JSON.parse(text) as { workflow_id: string; version_id: string };
+}
+
+const DAILY = { kind: "schedule", cron: "0 7 * * *", tz: "Europe/Berlin" };
+
+test("#1817: a schedule in an unconfirmed draft says that it waits, in every representation", async () => {
+  const draft = await saveDraft("et-waits", DAILY);
+  const plain = await saveDraft("et-waits-not", null);
+  const waiting = {
+    cron: "0 7 * * *",
+    timezone: "Europe/Berlin",
+    state: "activation_required",
+    workflow_version_id: draft.version_id,
+  };
+  const trigger = { kind: "schedule", source: "definition", state: "activation_required" };
+  const detail = await getWorkflow(draft.workflow_id);
+  expect(detail.pending_schedule).toEqual(waiting);
+  expect(detail.effective_trigger).toEqual(trigger);
+  expect(detail.schedule).toBeNull();
+  const listed = await listWorkflows("limit=200");
+  expect(listed.find((w) => w.id === draft.workflow_id)).toMatchObject({
+    pending_schedule: waiting,
+    effective_trigger: trigger,
+  });
+  const other = await getWorkflow(plain.workflow_id);
+  expect(other.pending_schedule).toBeNull();
+  expect(other.effective_trigger).toEqual({ kind: "request", source: "default", state: "active" });
+});
+
+test("#1817: a changed schedule waits next to the active one until it is confirmed", async () => {
+  const live = await createWorkflow("et-changed", {
+    trigger: { kind: "schedule", cron: "0 6 * * *", tz: "UTC" },
+  });
+  expect(live.pending_schedule).toBeNull();
+  const same = await ctx.db
+    .select({ version: workflows.current_version_id })
+    .from(workflows)
+    .where(and(eq(workflows.tenant_id, ctx.tenantId), eq(workflows.id, live.id)));
+  const draft = await saveDraft("et-changed", DAILY, { id: live.id, base: same[0]?.version ?? "" });
+  const detail = await getWorkflow(live.id);
+  expect(detail.effective_trigger).toEqual({
+    kind: "schedule",
+    source: "binding",
+    state: "active",
+  });
+  expect(detail.schedule?.cron).toBe("0 6 * * *");
+  expect(detail.pending_schedule).toMatchObject({
+    cron: "0 7 * * *",
+    workflow_version_id: draft.version_id,
+  });
 });

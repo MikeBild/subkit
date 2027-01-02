@@ -49,6 +49,7 @@ function workflow(patch: Partial<WorkflowListItem> = {}): WorkflowListItem {
     max_llm_tokens_per_run: null,
     trigger: { kind: "request" },
     schedule: null,
+    pending_schedule: null,
     webhooks_active: 0,
     effective_trigger: { kind: "webhook", source: "binding", state: "active" },
     connectors: ["github"],

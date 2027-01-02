@@ -65,6 +65,8 @@ Wähle einen von drei Buttons:
 - **Nur speichern** speichert ihn als Entwurf. Noch läuft nichts.
 - **Nicht jetzt** schaltet nichts ein. Bitte später im Chat darum, ihn auszuführen, dann öffnet sich die Karte wieder.
 
+Bis du bestätigst, steht auf der Seite eines Workflows mit Zeitplan, dass der Zeitplan nach der ersten Bestätigung startet. Solange die Karte offen ist, führt dich **Bestätigung öffnen** dorthin. Änderst du den Zeitplan eines bestätigten Workflows, läuft der alte weiter, bis die Änderung bestätigt ist. Die Seite zeigt dann beide.
+
 Hat der Probe-Run keine Eingaben hinterlassen, heißt der erste Button **Im Echtbetrieb einschalten** oder **In der Testumgebung einschalten**: Er speichert den Workflow und schaltet ihn ohne Run ein.
 
 In Slack, Google Chat und Telegram öffnest du die Karte über den Button im Cockpit. Melde dich mit dem Konto an, dem die Unterhaltung gehört, und bestätige dort.

@@ -4,6 +4,7 @@ import { WORKFLOW_OPERATING_STATUSES } from "@shared/workflow-operating-status.t
 import type { Executor } from "../../db/client.ts";
 import {
   EffectiveTriggerSchema,
+  PendingScheduleSchema,
   type TriggerBinding,
   WorkflowScheduleBindingSchema,
   workflowTriggerView,
@@ -74,6 +75,7 @@ export const WorkflowSchema = z
     max_llm_tokens_per_run: z.number().nullable(),
     trigger: TriggerSchema.nullable(),
     schedule: WorkflowScheduleBindingSchema.nullable(),
+    pending_schedule: PendingScheduleSchema.nullable(),
     webhooks_active: z.number().int().nonnegative(),
     effective_trigger: EffectiveTriggerSchema,
   })
