@@ -13,6 +13,9 @@ qa_engine_running() {
   kill -0 "$1" 2>/dev/null && return
   echo "Engine exited before it was ready:" >&2
   tail -n 20 "$2" >&2
+  # Its shutdown still logs after the reason, which is the fatal event.
+  jq -Rr 'fromjson? | objects | select(.level == "fatal") | [.action, .msg, .error] | map(strings) | join(": ")' \
+    "$2" | tail -n 1 >&2
   exit 1
 }
 
