@@ -40505,6 +40505,15 @@ export interface components {
             next_fire_at: string | null;
             last_enqueued_at: string | null;
         } | null;
+        /** @description A schedule in the saved draft that differs from the bound one. It never fires before a person confirms that version; null when nothing waits. */
+        PendingSchedule: {
+            cron: string;
+            timezone: string;
+            /** @description The saved version that carries this schedule and waits for its confirmation. */
+            workflow_version_id: string;
+            /** @enum {string} */
+            state: "activation_required";
+        } | null;
         EffectiveTrigger: {
             /** @enum {string} */
             kind: "schedule" | "webhook" | "request";
@@ -40567,6 +40576,7 @@ export interface components {
             max_llm_tokens_per_run: number | null;
             trigger: components["schemas"]["WorkflowTriggerOutput"];
             schedule: components["schemas"]["WorkflowScheduleBinding"];
+            pending_schedule: components["schemas"]["PendingSchedule"];
             webhooks_active: number;
             effective_trigger: components["schemas"]["EffectiveTrigger"];
         };

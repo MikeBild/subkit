@@ -1,9 +1,14 @@
 import { z } from "@hono/zod-openapi";
 import { AUTHORITY_REFUSAL_CODES } from "@shared/authority-refusal.ts";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Executor } from "../db/client.ts";
 import { withTenantScope } from "../db/index.ts";
-import { webhooksInbound, workflows, workflowsSchedules } from "../db/schema/index.ts";
+import {
+  webhooksInbound,
+  workflows,
+  workflowsSchedules,
+  workflowVersions,
+} from "../db/schema/index.ts";
 import type { WorkflowTrigger } from "../workflows/types.ts";
 import { scheduleNeedsActivation } from "./automation-status.ts";
 import { nextScheduleFire } from "./next-fire.ts";
@@ -29,6 +34,20 @@ export const WorkflowScheduleBindingSchema = z
   })
   .openapi("WorkflowScheduleBinding");
 
+export const PendingScheduleSchema = z
+  .object({
+    cron: z.string(),
+    timezone: z.string(),
+    workflow_version_id: z
+      .string()
+      .describe("The saved version that carries this schedule and waits for its confirmation."),
+    state: z.literal("activation_required"),
+  })
+  .describe(
+    "A schedule in the saved draft that differs from the bound one. It never fires before a person confirms that version; null when nothing waits.",
+  )
+  .openapi("PendingSchedule");
+
 export const EffectiveTriggerSchema = z
   .object({
     kind: z.enum(["schedule", "webhook", "request"]),
@@ -39,17 +58,25 @@ export const EffectiveTriggerSchema = z
 
 export type WorkflowScheduleBinding = z.infer<typeof WorkflowScheduleBindingSchema>;
 export type EffectiveTrigger = z.infer<typeof EffectiveTriggerSchema>;
+export type PendingSchedule = z.infer<typeof PendingScheduleSchema>;
 
 export interface TriggerBinding {
   schedule: WorkflowScheduleBinding | null;
+  pending_schedule: PendingSchedule | null;
   webhooks_active: number;
+  confirmed: boolean;
 }
 
-export interface WorkflowTriggerView extends TriggerBinding {
+export interface WorkflowTriggerView extends Omit<TriggerBinding, "confirmed"> {
   effective_trigger: EffectiveTrigger;
 }
 
-const UNBOUND: TriggerBinding = { schedule: null, webhooks_active: 0 };
+const UNBOUND: TriggerBinding = {
+  schedule: null,
+  pending_schedule: null,
+  webhooks_active: 0,
+  confirmed: true,
+};
 
 export async function loadTriggerBindings(
   tenantId: string,
@@ -102,10 +129,37 @@ export async function loadTriggerBindings(
       )
       .groupBy(webhooksInbound.workflow_id),
   );
+  const drafts = await db
+    .select({
+      workflow_id: workflows.id,
+      workflow_version_id: workflowVersions.id,
+      current_version_id: workflows.current_version_id,
+      cron: sql<string>`${workflowVersions.dag} #>> '{trigger,cron}'`,
+      timezone: sql<string>`coalesce(${workflowVersions.dag} #>> '{trigger,tz}', 'UTC')`,
+    })
+    .from(workflows)
+    .innerJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.tenant_id, workflows.tenant_id),
+        eq(workflowVersions.workflow_id, workflows.id),
+        eq(workflowVersions.id, workflows.draft_version_id),
+      ),
+    )
+    .where(
+      and(
+        eq(workflows.tenant_id, tenantId),
+        inArray(workflows.id, ids),
+        ne(workflows.lifecycle, "archived"),
+        sql`${workflowVersions.dag} #>> '{trigger,kind}' = 'schedule'`,
+        sql`${workflowVersions.dag} #>> '{trigger,cron}' IS NOT NULL`,
+        sql`${workflows.current_version_id} IS DISTINCT FROM ${workflows.draft_version_id}`,
+      ),
+    );
   for (const s of schedules) {
     const state = scheduleBindingState(s);
     out.set(s.workflow_id, {
-      webhooks_active: 0,
+      ...UNBOUND,
       schedule: {
         id: s.id,
         cron: s.cron,
@@ -116,6 +170,20 @@ export async function loadTriggerBindings(
         state,
         next_fire_at: state === "active" ? nextScheduleFire(s, now) : null,
         last_enqueued_at: s.last_enqueued_at?.toISOString() ?? null,
+      },
+    });
+  }
+  for (const draft of drafts) {
+    const prior = out.get(draft.workflow_id) ?? UNBOUND;
+    if (prior.schedule?.cron === draft.cron && prior.schedule.timezone === draft.timezone) continue;
+    out.set(draft.workflow_id, {
+      ...prior,
+      confirmed: draft.current_version_id !== null,
+      pending_schedule: {
+        cron: draft.cron,
+        timezone: draft.timezone,
+        workflow_version_id: draft.workflow_version_id,
+        state: "activation_required",
       },
     });
   }
@@ -153,6 +221,8 @@ export function resolveEffectiveTrigger(
   if (schedule?.state === "active") return { kind: "schedule", source: "binding", state: "active" };
   if (binding.webhooks_active > 0) return { kind: "webhook", source: "binding", state: "active" };
   if (schedule) return { kind: "schedule", source: "binding", state: schedule.state };
+  if (binding.pending_schedule && !binding.confirmed)
+    return { kind: "schedule", source: "definition", state: "activation_required" };
   if (definitionTrigger?.kind === "schedule" || definitionTrigger?.kind === "webhook") {
     return { kind: definitionTrigger.kind, source: "definition", state: "declared_unbound" };
   }
@@ -168,6 +238,7 @@ export function workflowTriggerView(
 ): WorkflowTriggerView {
   return {
     schedule: binding.schedule,
+    pending_schedule: binding.pending_schedule,
     webhooks_active: binding.webhooks_active,
     effective_trigger: resolveEffectiveTrigger(definitionTrigger, binding),
   };

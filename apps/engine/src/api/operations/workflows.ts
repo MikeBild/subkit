@@ -361,7 +361,7 @@ export const getWorkflowOperation = defineOperation<WorkflowGetInput, WorkflowGe
   tool: {
     name: "get_workflow",
     description:
-      "Fetch a single workflow by id or slug. `definition` is the active version; pass include_draft to also read the saved inactive draft with its version id. `effective_trigger` says what really starts it (a bound schedule or webhook beats the definition's declared `trigger`); `schedule` is the bound schedule, if any. Transactional email workflows also include their newest durable mail receipts, without applicant data. attempted or delivery_unknown never authorizes resend.",
+      "Fetch a single workflow by id or slug. `definition` is the active version; pass include_draft to also read the saved inactive draft with its version id. `effective_trigger` says what really starts it (a bound schedule or webhook beats the definition's declared `trigger`); `schedule` is the bound schedule, if any; `pending_schedule` is a schedule in the saved draft that starts only after a person confirms it. Transactional email workflows also include their newest durable mail receipts, without applicant data. attempted or delivery_unknown never authorizes resend.",
     input: GetWorkflowToolInput,
     gate: "enforced",
     resolveResourceId: async (ctx, args) => {

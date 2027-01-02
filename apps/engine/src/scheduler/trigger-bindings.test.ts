@@ -35,10 +35,24 @@ const DEF_WEBHOOK: WorkflowTrigger = {
 };
 const DEF_REQUEST: WorkflowTrigger = { kind: "request" };
 
+const bound = (binding: Partial<TriggerBinding>): TriggerBinding => ({
+  schedule: null,
+  pending_schedule: null,
+  webhooks_active: 0,
+  confirmed: true,
+  ...binding,
+});
+const WAITING: TriggerBinding["pending_schedule"] = {
+  cron: "0 7 * * *",
+  timezone: "UTC",
+  workflow_version_id: "draft",
+  state: "activation_required",
+};
+
 const cases: Array<{
   name: string;
   definition: WorkflowTrigger | null;
-  binding: TriggerBinding;
+  binding: Partial<TriggerBinding>;
   expected: EffectiveTrigger;
 }> = [
   {
@@ -138,6 +152,18 @@ const cases: Array<{
     expected: { kind: "request", source: "definition", state: "active" },
   },
   {
+    name: "a first version with a schedule waits for its confirmation",
+    definition: null,
+    binding: { pending_schedule: WAITING, confirmed: false },
+    expected: { kind: "schedule", source: "definition", state: "activation_required" },
+  },
+  {
+    name: "a confirmed workflow stays as it is while a new schedule waits",
+    definition: DEF_REQUEST,
+    binding: { pending_schedule: WAITING },
+    expected: { kind: "request", source: "definition", state: "active" },
+  },
+  {
     name: "nothing declared, nothing bound → request by default",
     definition: null,
     binding: { schedule: null, webhooks_active: 0 },
@@ -148,7 +174,7 @@ const cases: Array<{
 describe("resolveEffectiveTrigger precedence", () => {
   for (const c of cases) {
     test(c.name, () => {
-      expect(resolveEffectiveTrigger(c.definition, c.binding)).toEqual(c.expected);
+      expect(resolveEffectiveTrigger(c.definition, bound(c.binding))).toEqual(c.expected);
     });
   }
 
@@ -184,9 +210,10 @@ describe("resolveEffectiveTrigger precedence", () => {
   });
 
   test("the view carries the binding verbatim next to the resolved trigger", () => {
-    const binding = { schedule: row(), webhooks_active: 3 };
+    const binding = bound({ schedule: row(), webhooks_active: 3 });
     expect(workflowTriggerView(null, binding)).toEqual({
       schedule: binding.schedule,
+      pending_schedule: null,
       webhooks_active: 3,
       effective_trigger: { kind: "schedule", source: "binding", state: "active" },
     });

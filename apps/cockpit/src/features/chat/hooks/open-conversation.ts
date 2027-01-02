@@ -6,6 +6,7 @@ import { type ChatEntry, chatEntry, openConversationFor } from "../model/resume-
 export function useOpenConversationFor(
   workflowId: string | null | undefined,
   enabled = true,
+  awaiting = false,
 ): string | null {
   const session = useOptionalSession();
   const lookup = enabled && Boolean(workflowId) && Boolean(session);
@@ -19,6 +20,7 @@ export function useOpenConversationFor(
     openConversationFor(query.data?.items ?? [], {
       workflowId,
       userId: session.principal.id,
+      awaiting,
     })?.id ?? null
   );
 }

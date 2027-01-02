@@ -36,6 +36,11 @@ test("workflow detail exposes the full active definition for a safe draft edit",
     definition,
     steps: definition.steps,
   } as unknown as WorkflowView;
-  const detail = serializeWorkflowDetail(workflow, { schedule: null, webhooks_active: 0 });
+  const detail = serializeWorkflowDetail(workflow, {
+    schedule: null,
+    pending_schedule: null,
+    webhooks_active: 0,
+    confirmed: true,
+  });
   expect(WorkflowDetailSchema.parse(detail).definition).toEqual(definition);
 });

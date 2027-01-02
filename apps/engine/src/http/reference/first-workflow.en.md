@@ -65,6 +65,8 @@ Choose one of three buttons:
 - **Only save** saves it as a draft. Nothing runs yet.
 - **Not now** turns nothing on. Ask in the chat to run it later, and the card opens again.
 
+Until you confirm, the page of a workflow with a schedule says that the schedule starts after the first confirmation. While the card is open, **Open confirmation** takes you to it. If you change the schedule of a confirmed workflow, the old one keeps running until the change is confirmed, and the page shows both.
+
 If the trial run left no inputs, the first button reads **Turn on in production** or **Turn on in test**: it saves and turns the workflow on without a run.
 
 In Slack, Google Chat and Telegram, use the button to open the card in the Cockpit. Sign in as the conversation owner to confirm.

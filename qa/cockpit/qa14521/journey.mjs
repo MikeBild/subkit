@@ -145,11 +145,11 @@ async function readOnlyJourney(o, closers) {
   o.ask = await askToRun(name, plan, id);
   await passScheduleTime(name, o);
   step(name + ': independent read-back');
-  const { effective_trigger: trigger, schedule } = await session.workflowBySlug(plan.slug);
+  const { effective_trigger: trigger, schedule, pending_schedule: pending } = await session.workflowBySlug(plan.slug);
   await session.visit('/workflows/' + workflow.id);
   await session.page.getByText(plan.name, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 }).catch(() => {});
   await delay(2000);
-  o.end = { ...await cardState(id), ...await stateOf(workflow), reads: fixture.reads().length, readsAtCard, trigger, schedule, page: await session.page.locator('body').innerText() };
+  o.end = { ...await cardState(id), ...await stateOf(workflow), reads: fixture.reads().length, readsAtCard, trigger, schedule: schedule ?? pending, page: await session.page.locator('body').innerText() };
   await session.shot(ids[1]);
   return judgeReadOnlyWaits(o);
 }
