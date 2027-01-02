@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Save a valid body edit then submit an empty replacement.  
 **Read back through:** HTTP on signed Linux Engine  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14523-http`
 
 **Then (acceptance criteria):**
 
 1. A valid body edit changes the working body while retaining the original. An empty replacement returns 400 bad_request and leaves the edited record intact.
 
-Harness: [`qa/exploratory/intake-body-boundaries/journey.mjs`](../../../qa/exploratory/intake-body-boundaries/journey.mjs)
+Harness: [`qa/http-journeys/qa14523/cases.mjs`](../../../qa/http-journeys/qa14523/cases.mjs)
