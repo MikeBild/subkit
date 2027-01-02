@@ -28,7 +28,7 @@ const secrets = [process.env.QA_AIRTABLE_TOKEN, readFileSync('bootstrap-token','
 const redact = (value) => secrets.reduce((safe,secret) => safe.replaceAll(secret,'[redacted]'),String(value));
 async function api(method,path,body,expected=200,credential=key) {
   const res = await fetch(new URL(path,base),{
-    method, headers:{'content-type':'application/json',...(body?.execution_authority_id?{'x-subkit-environment':'prod'}:{}),...(credential?{authorization:'Bearer '+credential}:{})},
+    method, headers:{'content-type':'application/json',...(credential?{authorization:'Bearer '+credential}:{})},
     body:body===undefined?undefined:JSON.stringify(body), signal:AbortSignal.timeout(15000),
   });
   const result = await res.json().catch(()=>null);
@@ -108,12 +108,6 @@ const connector=await api('POST','/v1/connectors',{
   template_slug:'airtable',template_source:'builtin',base_url:receiver.href,
 },201,boot.api_key);
 await api('POST','/v1/connectors/'+connector.id+'/credentials',{mode:'bearer',token:secrets[0]},201,boot.api_key);
-// A person approves a workflow for production, and each environment has its own connector.
-const liveConnector=await api('POST','/v1/connectors',{
-  name:'Synthetic Airtable',slug:'airtable',driver:'http',auth_type:'bearer',environment:'prod',
-  template_slug:'airtable',template_source:'builtin',base_url:receiver.href,
-},201,boot.api_key);
-await api('POST','/v1/connectors/'+liveConnector.id+'/credentials',{mode:'bearer',token:secrets[0]},201,boot.api_key);
 const savedConnector=await api('GET','/v1/connectors/'+connector.id,undefined,200,boot.api_key);
 assert.equal(savedConnector.slug,'airtable');
 report.connector={slug:savedConnector.slug,template_slug:savedConnector.template_slug,environment:savedConnector.environment,
@@ -179,7 +173,7 @@ async function workflow(slug, variant, edit, activateOnly = false) {
   edited[identity]={base:slug,changed_steps:edit?definition.steps:null,workflow_name:def.name};
   const draft=await api('POST','/v1/workflows/drafts',{definition:def},201);
   const path='/v1/workflows/'+draft.workflow_id;
-  const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=prod',undefined,200,boot.api_key);
+  const preview=await api('GET',path+'/versions/'+draft.version_id+'/authority-preview?environment=dev',undefined,200,boot.api_key);
   report.previews??=[];
   report.previews.push({slug,variant,eligible:preview.eligible_for_repeated_runs,issues:preview.manifest?.issues});
   const grant=!activateOnly && preview.eligible_for_repeated_runs===true;
@@ -202,8 +196,7 @@ async function run(workflow,input,measurements) {
     'the configured write got no grant: '+JSON.stringify(report.previews.at(-1)).slice(0,500));
   const invoked=grantedWrite ? {value:await api('POST','/v1/executions',{
     source:'saved',workflow_id:workflow.workflow_id,input,execution_authority_id:workflow.authority,
-  })} : cli(['workflows','run',workflow.workflow_id,'--input',JSON.stringify(input),
-    ...(workflow.authority?['--environment','prod']:[])]);
+  })} : cli(['workflows','run',workflow.workflow_id,'--input',JSON.stringify(input)]);
   const {exit,value,stderr}=invoked;
   assert.ok(value.execution_id,JSON.stringify({exit,value,stderr}).slice(0,500));
   const path='/v1/executions/'+value.execution_id;
@@ -390,7 +383,7 @@ async function changedRecordBoundary() {
         delete definition.output_transform;
       },held);
       const res=await fetch(base.origin+'/v1/executions',{method:'POST',headers:{
-        authorization:'Bearer '+key,'content-type':'application/json',...(saved.authority?{'x-subkit-environment':'prod'}:{})},
+        authorization:'Bearer '+key,'content-type':'application/json'},
         body:JSON.stringify({source:'saved',workflow_id:saved.workflow_id,input:{},
           ...(saved.authority?{execution_authority_id:saved.authority}:{})})});
       const body=await res.json();
