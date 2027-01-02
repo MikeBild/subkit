@@ -10,15 +10,23 @@ import {
   withEgressAudit,
 } from "../../../../connectors/index.ts";
 import type { ResolvedFile } from "../../../../files/index.ts";
-import type { ConnectorResolutionSummary, RequestMeta, StepResult } from "../../../types.ts";
+import type {
+  ConnectorResolutionSummary,
+  PreparedOperation,
+  RequestMeta,
+  StepResult,
+} from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
 import { evidenceFromStatus, evidenceFromThrow } from "../circuit-evidence.ts";
 import { promoteResponseToFile } from "../file-output.ts";
-import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { classifyRequestStepSideEffects } from "../side-effects.ts";
 import {
+  admitOperation,
   egressScope,
   elapsed,
   failedStep,
+  heldOperationResult,
+  payloadFacts,
   type RequestDispatch,
   type RequestStepDriver,
   recordDriverOutcome,
@@ -86,16 +94,29 @@ async function executeSftp(d: RequestDispatch): Promise<StepResult> {
         message:
           "sftp DELETE does not accept a body — remove one file per request (for_each with sftp.path)",
       });
+    const facts = payloadFacts(body);
+    const text = typeof d.parts.body === "string" && !p.resolved_body_file ? d.parts.body : null;
+    const operation: PreparedOperation = {
+      driver: "sftp",
+      method,
+      target: `sftp://${connector.slug}/${path.replace(/^\/+/, "")}`,
+      content: {
+        path,
+        ...(text !== null ? payloadFacts(text) : facts),
+        ...(p.step.sftp?.max_entries === undefined ? {} : { max_entries: p.step.sftp.max_entries }),
+      },
+      opaque: body !== null && text === null,
+      max_attempts: 1,
+    };
     if (d.state.holdThisStep) {
-      return heldStepResult({
-        start: d.start,
-        clock: d.clock,
-        method,
-        url: path,
-        body: body ? { size_bytes: body.byteLength } : null,
-      });
+      return await heldOperationResult(
+        d,
+        operation,
+        { method, url: path, body: body ? { size_bytes: body.byteLength } : null },
+        meta({}),
+      );
     }
-    await d.before_dispatch();
+    await d.before_dispatch(undefined, undefined, await admitOperation(d, operation));
     const res = await withEgressAudit(
       {
         ...egressScope(d),

@@ -74,6 +74,19 @@ function maskSecretFields(value: unknown, depth = 0): unknown {
   );
 }
 
+export function redactedRequestReview(source: unknown) {
+  const json = JSON.stringify(
+    scrubSecrets(maskSecretFields(source), { promptKeys: false }),
+    null,
+    2,
+  );
+  return {
+    redacted_request_json: json.slice(0, MAX_REVIEW_CHARACTERS),
+    request_review_truncated:
+      json.length > MAX_REVIEW_CHARACTERS || json.includes("[depth-exceeded]"),
+  };
+}
+
 export function authorityRequestReview(step: RequestStep) {
   const graphql = graphqlReview(step.graphql);
   const urlQuery: Record<string, string[]> = Object.create(null);
@@ -94,15 +107,8 @@ export function authorityRequestReview(step: RequestStep) {
     header_values_omitted: Object.keys(step.headers ?? {}).length > 0,
     xml_payload_omitted: Boolean(step.xml),
   };
-  const json = JSON.stringify(
-    scrubSecrets(maskSecretFields(source), { promptKeys: false }),
-    null,
-    2,
-  );
   return {
-    redacted_request_json: json.slice(0, MAX_REVIEW_CHARACTERS),
-    request_review_truncated:
-      json.length > MAX_REVIEW_CHARACTERS || json.includes("[depth-exceeded]"),
+    ...redactedRequestReview(source),
     opaque_payload_omitted: Boolean(step.xml || step.sql || step.s3 || step.mcp || graphql.omitted),
   };
 }

@@ -17,8 +17,12 @@ import { decryptPreview } from "../tools/approval-portal.ts";
 import { preparedInputDigest } from "../tools/prepared-workflow-approval.ts";
 import { authorityConnectorDigest } from "../workflows/authority-configuration.ts";
 import { workflowJsonDigest } from "../workflows/canonical-json.ts";
-import { PreparedDispatchSnapshotSchema, preparedRequestProof } from "./prepared-request.ts";
-import type { RequestAuthoritySnapshot } from "./types.ts";
+import {
+  PreparedDispatchSnapshotSchema,
+  preparedOperationProof,
+  preparedRequestProof,
+} from "./prepared-request.ts";
+import type { OperationAdmission, RequestAuthoritySnapshot } from "./types.ts";
 
 class PreparedDispatchDenied extends Error {
   constructor(readonly code: string) {
@@ -33,8 +37,10 @@ export async function assertToolApprovalDispatch(
   db: Db,
   tenant: string,
   executionId: string,
-  snapshot?: RequestAuthoritySnapshot,
+  admitted?: RequestAuthoritySnapshot,
+  operation?: OperationAdmission,
 ): Promise<RequestDispatchPolicy> {
+  const snapshot = admitted && operation ? { ...admitted, ...operation.credential } : admitted;
   return withTenantScope(db, tenant, async (tx): Promise<RequestDispatchPolicy> => {
     if (snapshot && !PreparedDispatchSnapshotSchema.safeParse(snapshot).success)
       denied("prepared_effect_unknown");
@@ -113,14 +119,11 @@ export async function assertToolApprovalDispatch(
     }
     if (!snapshot) return { redirect: "manual" };
     if (snapshot.requires_review === false) return { redirect: "manual" };
-    if (!snapshot.request || !snapshot.step_row_id || !snapshot.request_max_attempts)
-      denied("prepared_effect_unknown");
-    const proof = preparedRequestProof(
-      tenant,
-      snapshot,
-      snapshot.request,
-      snapshot.request_max_attempts,
-    );
+    if (!snapshot.step_row_id || !snapshot.request_max_attempts) denied("prepared_effect_unknown");
+    const proof = operation
+      ? preparedOperationProof(tenant, snapshot, operation.effect)
+      : snapshot.request &&
+        preparedRequestProof(tenant, snapshot, snapshot.request, snapshot.request_max_attempts);
     if (!proof) denied("prepared_effect_unknown");
     const [step] = await tx
       .select({ key: executionSteps.step_key })
