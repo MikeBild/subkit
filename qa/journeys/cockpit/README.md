@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 338 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 340 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -57,13 +57,13 @@
 | [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren | spec only |
 | [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | spec only |
 | [cli-restore-retained-release-after-update](cli-restore-retained-release-after-update.md) | Vorige CLI-Version nach einem Update wiederherstellen | automated |
-| [cli-stale-branding-logo-revision-preserves-local-copy](cli-stale-branding-logo-revision-preserves-local-copy.md) | Keep the exported logo when an obsolete revision is refused | spec only |
+| [cli-stale-branding-logo-revision-preserves-local-copy](cli-stale-branding-logo-revision-preserves-local-copy.md) | Keep the exported logo when an obsolete revision is refused | automated |
 | [cli-start-saved-slug-beyond-first-workflow-page](cli-start-saved-slug-beyond-first-workflow-page.md) | Start an approved workflow by slug beyond the first catalog page | spec only |
 | [cli-submit-local-workbook-for-native-extraction](cli-submit-local-workbook-for-native-extraction.md) | Lokale Excel-Datei mit japanischem Namen über die CLI einreichen | automated |
 | [cockpit-account-install-offers-platform-guidance](cockpit-account-install-offers-platform-guidance.md) | apps/engine/src/http/reference/cockpit-app.en.md:33-46. In a browser profile without an installation, Install SubKit opens installation guidance. | automated |
 | [cockpit-account-docs-link-reflects-current-page](cockpit-account-docs-link-reflects-current-page.md) | Open Help and identify the current guide section | automated |
 | [cockpit-account-release-notes-return-to-current-page](cockpit-account-release-notes-return-to-current-page.md) | apps/engine/src/http/reference/execution-identity-and-permission.en.md:52. Changes opens the release notes from the lower-left account menu. | automated |
-| [cockpit-activate-and-reopen-setting](cockpit-activate-and-reopen-setting.md) | Save an assistant setting and verify that it persists after reload | spec only |
+| [cockpit-activate-and-reopen-setting](cockpit-activate-and-reopen-setting.md) | Save an assistant setting and verify that it persists after reload | automated |
 | [cockpit-appearance-updates-browser-theme-color](cockpit-appearance-updates-browser-theme-color.md) | apps/cockpit/src/lib/theme.ts:5-8,28-36. The theme applies matching browser theme-color metadata. | automated |
 | [cockpit-auto-language-restores-browser-locale](cockpit-auto-language-restores-browser-locale.md) | apps/cockpit/src/lib/locale-store.ts:21-27,35-41,64-69. Choosing automatic language clears the override and uses the browser locale. | automated |
 | [cockpit-auto-language-uses-first-supported-browser-language](cockpit-auto-language-uses-first-supported-browser-language.md) | apps/cockpit/src/lib/locale-store.ts:21-27,35-41. Automatic language skips unsupported entries and uses the first supported language. | automated |

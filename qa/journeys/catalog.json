@@ -7613,6 +7613,30 @@
         "intake-body-edit-rejects-empty-replacement-without-changing-original"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14526-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14526/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-stale-branding-logo-revision-preserves-local-copy",
+        "cockpit-activate-and-reopen-setting"
+      ]
     }
   },
   "journeys": [
@@ -12852,13 +12876,14 @@
       "readback": "The stale CLI and separate member HTTP reads received 404. The existing file kept its original hash. A current-revision download produced a new PNG with the same hash as the independent HTTP response. Cockpit displayed the current revision.",
       "channel": "Signed Linux CLI, independent member HTTP download and Cockpit logo display",
       "source": {
-        "path": "qa/cli/stale-logo/journey.mjs",
-        "line": 129
+        "path": "qa/cockpit/qa14526/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An explicitly obsolete logo revision yields HTTP 404, preserving the existing destination. The current revision returns the same normalized PNG in an independent authenticated HTTP read and CLI export."
-      ]
+      ],
+      "suite": "launcher-qa14526-cockpit"
     },
     {
       "id": "cli-start-saved-slug-beyond-first-workflow-page",
@@ -12954,13 +12979,18 @@
       "goal": "Save an assistant setting and verify that it persists after reload",
       "given": "Synthetic workspace on signed release binary with embedded Cockpit, Chromium, isolated services.",
       "action": "Change the setting, activate its settings revision and reload Cockpit.",
-      "expected": "Nach dem Aktivieren der geänderten Revision meldet die Engine für llm.context_1m den Wert true. Nach Neuladen zeigt das Cockpit denselben Wert.",
+      "expected": "After the changed revision is activated, the Engine reports the value true for llm.context_1m. After a reload, the Cockpit shows the same value.",
       "readback": "The backend readback changed from false to true and the UI retained the new value after reload.",
       "channel": "Released Cockpit browser UI and public HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach dem Aktivieren der geänderten Revision meldet die Engine für llm.context_1m den Wert true. Nach Neuladen zeigt das Cockpit denselben Wert."
-      ]
+        "After the changed revision is activated, the Engine reports the value true for llm.context_1m. After a reload, the Cockpit shows the same value."
+      ],
+      "source": {
+        "path": "qa/cockpit/qa14526/journey.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14526-cockpit"
     },
     {
       "id": "cockpit-appearance-updates-browser-theme-color",

@@ -599,7 +599,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2104
+qa/journeys/catalog.json                                                                                               2100
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -648,7 +648,6 @@ qa/journeys/cockpit/cli-align-installed-version-to-older-engine.md              
 qa/journeys/cockpit/cli-clipper-install-update-preserves-and-selects-profile-destination.md                            5
 qa/journeys/cockpit/cli-restore-retained-release-after-update.md                                                       3
 qa/journeys/cockpit/cli-submit-local-workbook-for-native-extraction.md                                                 2
-qa/journeys/cockpit/cockpit-activate-and-reopen-setting.md                                                             1
 qa/journeys/cockpit/cockpit-catalog-disable-and-reenable-original.md                                                   5
 qa/journeys/cockpit/cockpit-catalog-disambiguate-by-description.md                                                     5
 qa/journeys/cockpit/cockpit-catalog-rename-reindex-original.md                                                         4

@@ -14,6 +14,7 @@ const suites = [
   "qa14516",
   "qa14516-web-watcher",
   "qa14517",
+  "qa14526",
 ];
 // The fixture's python3 stops every launcher at the release lookup, the step after the readiness checks.
 const PAST_READINESS = 91;
