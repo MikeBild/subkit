@@ -1,11 +1,15 @@
 import { z } from "@hono/zod-openapi";
+import { resolveUrl } from "../connectors/public/resolve-url.ts";
 import type { MaterializedRequest } from "../execution/prepared-request.ts";
 import { hasRuntimeValue } from "./report-delivery-boundary.ts";
 import type { RequestStep } from "./types.ts";
 
+const VARIABLE = "subkit_variable_identifier";
+
 export const ReadPathBoundarySchema = z
   .object({
     origin: z.string().url(),
+    base_path: z.string().startsWith("/").optional(),
     segments: z.array(z.string().nullable()).min(2).max(50),
     search: z.string(),
   })
@@ -17,7 +21,7 @@ export function readPathBoundary(
   baseUrl?: string | null,
 ): ReadPathBoundary | null {
   const { path, url, ...fixed } = step;
-  const authored = path ?? url;
+  const template = path ?? url;
   if (
     step.method !== "GET" ||
     step.side_effects === "write" ||
@@ -28,42 +32,57 @@ export function readPathBoundary(
     step.form ||
     step.multipart ||
     hasRuntimeValue(fixed) ||
-    !authored ||
+    !template ||
     (path && url) ||
-    authored.includes("\\") ||
-    authored.includes("%") ||
+    template.includes("\\") ||
+    template.includes("%") ||
     hasRuntimeValue(baseUrl)
   )
     return null;
-  const pieces = authored.split("/");
+  const pieces = template.split("/");
   const positions: number[] = [];
   const mask = pieces
     .map((piece, index) => {
       if (/^\$\{(?:item|input|scope)(?:\.[A-Za-z_][A-Za-z0-9_]*)+\}$/.test(piece)) {
         positions.push(index);
-        return "subkit_variable_identifier";
+        return VARIABLE;
       }
       return piece;
     })
     .join("/");
   if (!positions.length || hasRuntimeValue(mask)) return null;
   try {
-    const resolved = new URL(mask, baseUrl ?? undefined);
+    const authored = resolveUrl(baseUrl ? new URL(baseUrl).origin : null, mask);
+    const authoredSegments = authored.pathname.split("/");
+    if (
+      !authoredSegments[1] ||
+      authoredSegments[1] === VARIABLE ||
+      !authoredSegments.includes(VARIABLE)
+    )
+      return null;
+    const resolved = resolveUrl(baseUrl ?? null, mask);
     if (
       !["http:", "https:"].includes(resolved.protocol) ||
       resolved.username ||
       resolved.password ||
       resolved.hash ||
-      resolved.host.includes("subkit_variable_identifier")
+      resolved.host.includes(VARIABLE)
     )
       return null;
     const segments = resolved.pathname
       .split("/")
-      .map((segment) => (segment === "subkit_variable_identifier" ? null : segment));
+      .map((segment) => (segment === VARIABLE ? null : segment));
     if (segments.filter((segment) => segment === null).length !== positions.length) return null;
-    if (!segments[1] || !segments.some((segment, index) => index > 1 && segment === null))
-      return null;
-    return { origin: resolved.origin, segments, search: resolved.search };
+    const base_path =
+      baseUrl && authored.pathname !== resolved.pathname
+        ? new URL(baseUrl).pathname.replace(/\/+$/, "")
+        : "";
+    return {
+      origin: resolved.origin,
+      ...(base_path ? { base_path } : {}),
+      segments,
+      search: resolved.search,
+    };
   } catch {
     return null;
   }

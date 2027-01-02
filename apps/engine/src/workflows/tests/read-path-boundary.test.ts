@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { resolveUrl } from "../../connectors/drivers/resolve-url.ts";
 import { assertReadPath, readPathBoundary, readPathTarget } from "../read-path-boundary.ts";
 import { WorkflowDefSchema } from "../types.ts";
 
@@ -74,4 +75,47 @@ test("variable writes, hosts, partial segments and unrelated dynamic fields stay
     { path: `/v2/projects/${runtime}/resources`, url: "https://other.test" },
   ])
     expect(readPathBoundary(request(overrides), base)).toBeNull();
+});
+
+for (const connector of [`${base}/v1`, `${base}/v1/`, `${base}/rest/v1`])
+  test(`bug #1878: the review covers the address that ${connector} really calls`, () => {
+    for (const path of ["/pages/${item.id}", "pages/${item.id}"]) {
+      const boundary = readPathBoundary(request({ path }), connector);
+      if (!boundary) throw new Error("missing boundary");
+      const call = (authored: string) => ({
+        method: "GET",
+        url: resolveUrl(connector, authored).href,
+        headers: {},
+        body: null,
+      });
+      expect(readPathTarget(boundary)).toBe(`${connector.replace(/\/$/, "")}/pages/{ID}`);
+      expect(() => assertReadPath(boundary, call("/pages/page-1"))).not.toThrow();
+      expect(() => assertReadPath(boundary, call("/users/page-1"))).toThrow();
+      expect(() =>
+        assertReadPath(boundary, { ...call(""), url: `${base}/pages/page-1` }),
+      ).toThrow();
+      expect(() =>
+        assertReadPath(boundary, { ...call(""), url: `${base}/v2/pages/page-1` }),
+      ).toThrow();
+      expect(
+        readPathBoundary(request({ path }), `${boundary.origin}${boundary.base_path ?? ""}`),
+      ).toEqual(boundary);
+    }
+  });
+test("bug #1878: a path that repeats the base path is reviewed once", () => {
+  const boundary = readPathBoundary(request({ path: "/v1/pages/${item.id}" }), `${base}/v1`);
+  expect(boundary).toEqual({ origin: base, segments: ["", "v1", "pages", null], search: "" });
+});
+for (const prefix of ["/v0", "/v0/", "/rest/v1", "/rest/v1/"])
+  test(`a base path ${prefix} does not make a variable first segment reviewable`, () => {
+    for (const path of ["${item.id}", "/${item.id}/resources", "${item.base}/${item.table}"])
+      expect(readPathBoundary(request({ path }), `${base}${prefix}`)).toBeNull();
+  });
+test("an address of its own keeps its path without the connector's base path", () => {
+  const step = request({ path: undefined, url: `${base}/v2/projects/\${item.id}` });
+  expect(readPathBoundary(step, `${base}/v1`)).toEqual({
+    origin: base,
+    segments: ["", "v2", "projects", null],
+    search: "",
+  });
 });
