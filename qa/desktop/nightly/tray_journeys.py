@@ -62,7 +62,7 @@ def feedback_filed_once(items: list[dict] | None, nonce: str) -> list[dict]:
         return [gap(FILED_NAME, "the feedback Inbox could not be read over HTTP"),
                 gap(CLIENT_NAME, "the feedback Inbox could not be read over HTTP")]
     matching = [row for row in _matching(items, nonce) if row.get("category") == "feedback"]
-    clients = [re.findall(r"^- Client: (\S+)", _text(row), re.MULTILINE) for row in matching]
+    clients = [sorted(set(re.findall(r"^- Client: (\S+)", _text(row), re.MULTILINE))) for row in matching]
     return [ok(FILED_NAME, len(matching) == 1,
                {"count": len(matching), "matching_ids": [row.get("id") for row in matching],
                 "categories": sorted({row.get("category") for row in _matching(items, nonce)})}),

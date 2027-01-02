@@ -31,6 +31,24 @@ export interface IntakeEmbedder {
 
 export interface IntakeDedupeDeps {
   readonly embedder?: IntakeEmbedder;
+  readonly similarityWaitMs?: number;
+}
+
+const SIMILARITY_WAIT_MS = 2000;
+
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, refuse) => {
+    timer = setTimeout(
+      () => refuse(new Error(`the similarity model did not answer within ${ms} ms`)),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function similarOpenIntakeItem(
@@ -42,10 +60,11 @@ export async function similarOpenIntakeItem(
     body: string;
     exclude_request_id?: string | undefined;
   },
-  embedder?: IntakeEmbedder,
+  deps: IntakeDedupeDeps = {},
 ): Promise<string | null> {
-  const activeEmbedder = embedder ?? (await workspaceEmbedder(db, p.tenant_id));
-  if (!(await activeEmbedder.available().catch(() => false))) return null;
+  const waitMs = deps.similarityWaitMs ?? SIMILARITY_WAIT_MS;
+  const activeEmbedder = deps.embedder ?? (await workspaceEmbedder(db, p.tenant_id));
+  if (!(await within(activeEmbedder.available(), waitMs).catch(() => false))) return null;
   const candidates = await recentOpenIntakeTexts(db, {
     tenant_id: p.tenant_id,
     target: p.target,
@@ -63,10 +82,13 @@ export async function similarOpenIntakeItem(
     });
   let vectors: number[][];
   try {
-    vectors = await activeEmbedder.embed([
-      similarityText(p.title, p.body),
-      ...candidates.map((c) => similarityText(c.title, c.body)),
-    ]);
+    vectors = await within(
+      activeEmbedder.embed([
+        similarityText(p.title, p.body),
+        ...candidates.map((c) => similarityText(c.title, c.body)),
+      ]),
+      waitMs,
+    );
   } catch (err) {
     logger.warn({
       module: "knowledge",

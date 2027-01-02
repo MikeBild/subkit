@@ -71,6 +71,16 @@ class FeedbackTest(unittest.TestCase):
         rows = tray.feedback_filed_once([item(f"Bug: {NONCE}", body, "feedback")], NONCE)
         self.assertEqual([r["passed"] for r in rows], [True, True])
 
+    def test_a_report_read_back_with_its_body_and_its_snapshot_passes(self):
+        body = f"{NONCE}\n\n## Diagnostics\n- Client: desktop"
+        row = {**item(f"Bug report: {NONCE}", body, "feedback"), "body": body}
+        rows = tray.feedback_filed_once([row], NONCE)
+        self.assertEqual([r["passed"] for r in rows], [True, True])
+
+    def test_a_report_naming_two_clients_fails_the_client_kind(self):
+        row = {**item(NONCE, f"{NONCE}\n- Client: desktop", "feedback"), "body": f"{NONCE}\n- Client: browser"}
+        self.assertFalse(tray.feedback_filed_once([row], NONCE)[1]["passed"])
+
     def test_a_browser_report_fails_the_client_kind(self):
         body = f"{NONCE}\n\n## Diagnostics\n\n- Client: browser"
         rows = tray.feedback_filed_once([item(NONCE, body, "feedback")], NONCE)
