@@ -59,6 +59,7 @@ export const knEn = {
   "kn.noMatch": "No matching records",
   "kn.noMatchHint": "Try a broader search.",
   "kn.partial": "Showing the first {n} of {total}. Search covers only the loaded entries.",
+  "kn.partial.searchAll": "Showing the first {n} of {total}. Use the search to find the rest.",
   "kn.technical": "Technical",
   "kn.fact.ref": "Reference",
   "kn.fact.version": "Version",
@@ -456,6 +457,8 @@ export const knDe: Record<keyof typeof knEn, string> = {
   "kn.noMatchHint": "Versuch eine allgemeinere Suche.",
   "kn.partial":
     "Angezeigt werden die ersten {n} von {total}. Die Suche umfasst nur die geladenen Einträge.",
+  "kn.partial.searchAll":
+    "Angezeigt werden die ersten {n} von {total}. Die übrigen findest du über die Suche.",
   "kn.technical": "Technisch",
   "kn.fact.ref": "Verweis",
   "kn.fact.version": "Version",

@@ -11,6 +11,15 @@ export const ListKnowledgeSourcesToolInput = z
       .string()
       .optional()
       .describe("Only sources in this catalog block (see `category` on each source)."),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        "Only sources whose name, slug, description, category or address contains this text. The list holds 50 sources at most; use this to reach any other source by its name.",
+      ),
   })
   .openapi("ListKnowledgeSourcesToolInput");
 

@@ -3,12 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { errorText, explainUnreached, installRecipe, verdictFor } from '../recipes-monday/recipe-harness.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 const { QA_BASE: base, QA_RUNTIME: runtime, QA_HISTORY_OUTPUT: evidence, QA_SHOPIFY_SOURCE: source } = process.env;
 assert.equal(new URL(base).hostname, '127.0.0.1');
 const released = JSON.parse(readFileSync(source, 'utf8')).find(row => row.slug === 'shopify');
-const report = { release: process.env.QA_RELEASE_TAG, started: new Date().toISOString(), cases: [] };
+const report = { release: process.env.QA_RELEASE_TAG, started: new Date().toISOString(), cases: [
+  ['shopify-identify-correct-store', 'Two near-name stores return their own identity and use their own credential.'],
+  ['shopify-fulfillment-select-open-orders', 'Only #N-021 and #N-024 are actionable; exclude the similarly named closed order and the canceled order.'],
+  ['shopify-reconcile-product-variant-identities', 'The output keeps product, variant and SKU identities for similarly named products.'],
+].map(([id, expected]) => ({ id, expected, status: 'pending' })) };
 const credentials = { 'north-trading': randomUUID(), 'north-traders': randomUUID() };
 const shops = {
   'north-trading': { id: 6101, name: 'North Trading', myshopify_domain: 'north-trading.myshopify.com' },
@@ -54,6 +59,7 @@ await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
 const origin = 'http://127.0.0.1:' + fixture.address().port;
 let key;
 let current;
+let stage = 'workspace-setup';
 let browser;
 async function api(path, { method = 'GET', status = 200, body, page, csrf } = {}) {
   const options = { method, headers: {
@@ -92,27 +98,32 @@ async function signIn() {
 }
 
 async function runRecipe(recipeName, store, session) {
+  stage = 'catalog';
   const catalog = await api('/v1/connector-templates/shopify/recipes/' + recipeName);
   assert.deepEqual(catalog.workflow, released.recipes.find(row => row.slug === recipeName).workflow);
   assert.equal(catalog.workflow.steps.length, 1);
-  const step = catalog.workflow.steps[0];
-  assert.equal(step.kind, 'request');
-  const { url, ...definitionStep } = step;
-  const prefix = '${connector.shopify.base_url}';
-  assert.ok(url.startsWith(prefix + '/'));
-  const definition = { ...catalog.workflow, slug: 'qa-shopify-' + recipeName + '-' + store,
-    steps: [{ ...definitionStep, connector_id: connectors[store].id, path: url.slice(prefix.length) }] };
+  stage = 'bind';
+  const definition = { ...installRecipe(catalog, 'shopify', connectors[store].id),
+    slug: 'qa-shopify-' + recipeName + '-' + store };
   current.definitions.push({ published: catalog.workflow, bound: definition });
   const count = requests.length;
+  stage = 'save';
   const draft = await api('/v1/workflows/drafts', { method: 'POST', status: 201, body: { definition } });
   const path = '/v1/workflows/' + draft.workflow_id;
+  stage = 'review';
   const review = await api(path + '/versions/' + draft.version_id + '/authority-preview?environment=dev');
+  stage = 'effects';
   assert.equal(requests.length, count, 'review must cause no provider call');
+  stage = 'review';
+  assert.ok(!review.manifest?.issues?.some(issue => issue.code === 'missing_binding'), 'the bound recipe must not miss its connector');
+  stage = 'activate';
   await api(path + '/activate-draft', { ...session, method: 'POST', body: {
     workflow_version_id: draft.version_id, expected_manifest_digest: review.digest,
     execution_environment: 'dev', expected_current_version_id: null,
   } });
+  stage = 'effects';
   assert.equal(requests.length, count, 'approval must cause no provider call');
+  stage = 'run';
   const run = await api('/v1/executions', { method: 'POST', body: { source: 'saved', workflow_id: draft.workflow_id,
     input: {}, idempotency_key: definition.slug } });
   const runPath = '/v1/executions/' + run.execution_id;
@@ -139,16 +150,17 @@ function find(node, key) {
   if (Object.hasOwn(node, key)) return node[key];
   return Object.values(node).map(value => find(value, key)).find(value => value !== undefined);
 }
-async function goal(id, expected, exercise) {
-  current = { id, expected, http: [], definitions: [], executions: [] };
-  report.cases.push(current);
+async function goal(id, exercise) {
+  current = Object.assign(report.cases.find(row => row.id === id), { http: [], definitions: [], executions: [] });
   const before = requests.length;
+  stage = 'prerequisite';
   try {
     await exercise();
     current.status = 'passed';
   } catch (error) {
-    current.status = 'inconclusive';
-    current.error = String(error.message).split('\n').slice(0, 10).join('\n');
+    current.status = verdictFor(error, stage);
+    current.stopped_at = stage;
+    current.error = errorText(error);
     process.exitCode = 1;
   } finally {
     current.wire = requests.slice(before);
@@ -167,7 +179,9 @@ try {
     owner_kind: 'user', owner_id: initialized.user_id, name: 'Synthetic merchant operations',
   } })).plaintext_key;
   await api('/v1/settings/egress.mode', { method: 'PUT', body: { value: 'permissive' } });
+  stage = 'sign-in';
   const session = await signIn();
+  stage = 'connector-setup';
   assert.equal(released.auth_options[0].param_name, 'X-Shopify-Access-Token');
   assert.match(released.base_url, /\/admin\/api\/2026-04$/);
   for (const [slug, token] of Object.entries(credentials)) {
@@ -179,7 +193,7 @@ try {
       body: { mode: 'header', headers: { 'X-Shopify-Access-Token': token } } });
     connectors[slug] = connector;
   }
-  await goal('shopify-identify-correct-store', 'Two near-name stores return their own identity and use their own credential.', async () => {
+  await goal('shopify-identify-correct-store', async () => {
     for (const store of Object.keys(shops)) {
       const result = await runRecipe('shop-info', store, session);
       assert.equal(result.calls[0].resource, 'shop');
@@ -187,14 +201,14 @@ try {
       assert.deepEqual(find(result.persistedOutput, 'shop'), shops[store]);
     }
   });
-  await goal('shopify-fulfillment-select-open-orders', 'Only #N-021 and #N-024 are actionable; exclude the similarly named closed order and the canceled order.', async () => {
+  await goal('shopify-fulfillment-select-open-orders', async () => {
     const result = await runRecipe('list-orders', 'north-trading', session);
     assert.equal(result.calls[0].resource, 'orders');
     assert.deepEqual(result.calls[0].query, { status: 'open', limit: '50' });
     for (const output of [result.output, result.persistedOutput])
       assert.deepEqual(find(output, 'orders')?.map(row => [row.id, row.name]), [[9021, '#N-021'], [9024, '#N-024']]);
   });
-  await goal('shopify-reconcile-product-variant-identities', 'The output keeps product, variant and SKU identities for similarly named products.', async () => {
+  await goal('shopify-reconcile-product-variant-identities', async () => {
     const result = await runRecipe('list-products', 'north-trading', session);
     assert.equal(result.calls[0].resource, 'products');
     assert.deepEqual(result.calls[0].query, { limit: '50' });
@@ -203,7 +217,8 @@ try {
         [[7811, 7811, 8801, 'NC-MOSS-250'], [7811, 7811, 8802, 'NC-MOSS-500'], [7812, 7812, 8803, 'NC-GIFT-250']]);
   });
 } catch (error) {
-  report.fixtureError = String(error.message).split('\n')[0];
+  report.fixtureError = errorText(error);
+  explainUnreached(report.cases, { stage, error: report.fixtureError });
   process.exitCode = 1;
 } finally {
   report.finished = new Date().toISOString();

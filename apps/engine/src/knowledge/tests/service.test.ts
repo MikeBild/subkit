@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
+import { listKnowledgeSourcesOperation } from "../../api/operations/knowledge-sources.ts";
+import { listKnowledgeSourcesTool } from "../../conversations/tools/engine-api/knowledge-sources.ts";
 import {
   auditLog,
   events,
@@ -7,6 +9,7 @@ import {
   knowledgeSources,
   knowledgeSourceVersions,
 } from "../../db/schema/index.ts";
+import { makeToolCtx } from "../../test-helpers/seed.ts";
 import { getKnowledgeSource, knowledgeSourceTotals, listKnowledgeSources } from "../catalog.ts";
 import {
   getKnowledgeSourceContent,
@@ -128,6 +131,42 @@ describe.skipIf(skip)("knowledge/service", () => {
     expect(
       await knowledgeSourceTotals({ ...params, q: "missing-section-totals" }, ctx.testDb.db),
     ).toEqual({ total: 0, sections_total: 0 });
+  });
+
+  test("bug #1853: list_knowledge_sources finds a source behind its first 50 by name", async () => {
+    const row = (name: string, slug: string, index: number) => ({
+      tenant_id: ctx.tenantId,
+      name,
+      slug,
+      source_type: "inline" as const,
+      source_uri: `${slug}.md`,
+      version: slug,
+      status: "active" as const,
+      created_at: new Date(Date.UTC(2020, 0, 1, 0, index)),
+    });
+    await ctx.testDb.db
+      .insert(knowledgeSources)
+      .values([
+        row("Needle handbook", "needle-handbook", 0),
+        ...Array.from({ length: 50 }, (_, index) => row(`Hay ${index}`, `hay-${index}`, index + 1)),
+      ]);
+    const names = async (args: Record<string, unknown>, tenant_id = ctx.tenantId) => {
+      const result = await listKnowledgeSourcesTool.execute(
+        makeToolCtx({ db: ctx.testDb.db, tenant_id }),
+        args,
+      );
+      return (result.data as { sources: { name: string }[] }).sources.map((entry) => entry.name);
+    };
+    expect(await names({})).not.toContain("Needle handbook");
+    expect(await names({ q: "needle" })).toEqual(["Needle handbook"]);
+    expect(await names({ q: "needle" }, nextUuid())).toEqual([]);
+    expect(listKnowledgeSourcesOperation.tool?.toInput?.({ q: "needle" }, {} as never)).toEqual({
+      filter: { q: "needle" },
+    });
+    await ctx.testDb.db.delete(knowledgeSources).where(like(knowledgeSources.slug, "hay-%"));
+    await ctx.testDb.db
+      .delete(knowledgeSources)
+      .where(eq(knowledgeSources.slug, "needle-handbook"));
   });
 
   test("listKnowledgeSources filters by scope", async () => {

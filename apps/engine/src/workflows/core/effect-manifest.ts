@@ -423,7 +423,7 @@ export function compileWorkflowEffectManifest(raw: unknown): {
     }
     const readPath =
       binding.driver === "http" && !step.boundary && binding.read_path
-        ? readPathBoundary(step, binding.read_path.origin)
+        ? readPathBoundary(step, `${binding.read_path.origin}${binding.read_path.base_path ?? ""}`)
         : null;
     const supportedReadPath =
       readPath &&

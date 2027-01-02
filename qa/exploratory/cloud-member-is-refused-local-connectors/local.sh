@@ -20,6 +20,11 @@ sha256sum "$QA_JOURNEY_DIR"/{compose.yml,engine-config.json,onboarding.mjs} "$is
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 [[ $(jq -er .engine_image "$QA_RESULTS/release.json") == "$QA_PIN_ENGINE_IMAGE" ]]
+export QA_ENGINE_CONFIG_DIR="$QA_RUNTIME/engine-config"
+mkdir "$QA_ENGINE_CONFIG_DIR"
+cp "$QA_JOURNEY_DIR/engine-config.json" "$QA_ENGINE_CONFIG_DIR/subkit.config.json"
+chmod 0777 "$QA_ENGINE_CONFIG_DIR"
+chmod 0644 "$QA_ENGINE_CONFIG_DIR/subkit.config.json"
 QA_LAUNCHER_COMPOSE+=(-f "$QA_JOURNEY_DIR/compose.yml")
 qa_launcher_start_docker_engine
 node_env=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine printenv NODE_ENV)
@@ -27,6 +32,14 @@ node_env=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine printenv NODE_ENV)
 jq --arg mode "$node_env" '. + {node_env:$mode, model_provider:"mock", runner:"hosted Linux bulk runner"}' \
   "$QA_RESULTS/runtime.json" > "$QA_RUNTIME/j9-runtime.json"
 mv "$QA_RUNTIME/j9-runtime.json" "$QA_RESULTS/runtime.json"
+# A development Engine seeds its own operator workspace, so the first-run bootstrap is already closed.
+export QA_OPERATOR_KEY
+if ! QA_OPERATOR_KEY=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine engine --issue-admin-key --tenant default |
+    sed -n 's/^ key: *//p') || [[ $QA_OPERATOR_KEY != wf_live_* ]]; then
+  jq -n '{stage:"operator key",exit_code:1,
+    error:"operator key: the Engine did not issue an admin key for the seeded workspace"}' > "$QA_RESULTS/runner.json"
+  exit 1
+fi
 "${QA_LAUNCHER_COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 60 qa-issuer
 "${QA_LAUNCHER_COMPOSE[@]}" run --rm -T --no-deps qa-driver
 qa_launcher_docker_engine_log

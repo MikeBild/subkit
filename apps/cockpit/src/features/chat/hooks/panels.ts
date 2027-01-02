@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   DETAILS_DOCKED_FROM,
+  detailsDockedFrom,
   initialChatPanels,
   LIST_DOCKED_FROM,
   type PanelPreference,
@@ -32,10 +33,6 @@ function docked(min: number): boolean {
     : window.innerWidth >= min;
 }
 
-function detailsDocked(): boolean {
-  return docked(DETAILS_DOCKED_FROM);
-}
-
 export function useChatPanels() {
   const [state, setState] = useState(() =>
     initialChatPanels({
@@ -52,13 +49,13 @@ export function useChatPanels() {
     if (docked(DETAILS_DOCKED_FROM)) write(DETAILS_KEY, open);
     setState((current) => ({ ...current, detailsOpen: open }));
   };
+  const detailsDocked = () => docked(detailsDockedFrom(state.listOpen));
   const revealDetails = () => {
-    if (docked(DETAILS_DOCKED_FROM)) setState((current) => ({ ...current, detailsOpen: true }));
+    if (detailsDocked()) setState((current) => ({ ...current, detailsOpen: true }));
   };
   const dismiss = () => {
     const list = docked(LIST_DOCKED_FROM) ? state.listOpen : false;
-    const details =
-      docked(1280) || (docked(DETAILS_DOCKED_FROM) && !state.listOpen) ? state.detailsOpen : false;
+    const details = detailsDocked() ? state.detailsOpen : false;
     setState({ listOpen: list, detailsOpen: details });
   };
   const afterSelect = () => {

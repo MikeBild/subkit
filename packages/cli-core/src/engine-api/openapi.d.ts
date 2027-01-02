@@ -36488,6 +36488,7 @@ export interface components {
                 read_path?: {
                     /** Format: uri */
                     origin: string;
+                    base_path?: string;
                     segments: (string | null)[];
                     search: string;
                 };

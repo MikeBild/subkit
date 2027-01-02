@@ -10577,6 +10577,9 @@
                       "type": "string",
                       "format": "uri"
                     },
+                    "base_path": {
+                      "type": "string"
+                    },
                     "segments": {
                       "type": "array",
                       "items": {

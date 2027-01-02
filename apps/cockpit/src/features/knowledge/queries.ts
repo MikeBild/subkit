@@ -42,13 +42,15 @@ export function useProposals() {
   return useQuery({ queryKey: KEYS.proposals, queryFn: () => listIntakeProposals() });
 }
 
-export function useSources(enabled = true) {
+export function useSources(enabled = true, search = "") {
   return useQuery({
-    queryKey: KEYS.sources,
+    queryKey: search ? [...KEYS.sources, search] : KEYS.sources,
     enabled,
     queryFn: () =>
       allPages((offset) =>
-        apiCall("get", "/v1/knowledge-sources", { query: { limit: PAGE, offset } }),
+        apiCall("get", "/v1/knowledge-sources", {
+          query: { limit: PAGE, offset, ...(search ? { q: search } : {}) },
+        }),
       ),
   });
 }

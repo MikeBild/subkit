@@ -76,7 +76,7 @@ class FixtureCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.runtime = Path(self.tmp.name, "runtime")
+        self.runtime = Path(self.tmp.name, "runtime").resolve()
         self.app = self.runtime / "SubKit.app"
         self.app.mkdir(parents=True)
         self.env = unittest.mock.patch.dict(os.environ, {}, clear=False)
